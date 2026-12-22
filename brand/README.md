@@ -1,6 +1,6 @@
 # Brand
 
-An H that is also a gateway, with the sun rising through it. Use `icon.svg` from 48 px up and `mark.svg` below.
+An H that is also a gateway, with the sun rising through it. `icon.svg` is the only logo, at every size.
 
 | Name | Hex | Use |
 |---|---|---|

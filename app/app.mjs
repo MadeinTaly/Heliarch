@@ -13,9 +13,8 @@ const ICONS = {
   lightning: '<path d="M13 3 5.500 13.500H11L10 21l8-11h-5.500z"/>', storm: '<path d="M7 15a4 4 0 0 1-.9-7.900 6 6 0 0 1 11.400 1A3.500 3.500 0 0 1 17 15M12 12l-2 4h4l-2 4"/>',
   ripple: '<path d="M3 8c3-2.500 6 2.500 9 0s6-2.500 9 0M3 13c3-2.500 6 2.500 9 0s6-2.500 9 0M3 18c3-2.500 6 2.500 9 0s6-2.500 9 0"/>', fog: '<path d="M4 7h12M8 11h12M4 15h13M9 19h9"/>'
 };
-const LOGO = '<path d="M250 312H452V520Q627 430 802 520V312H1004L914 400V838L1020 926H820V720C820 640 730 590 627 590S434 640 434 720V926H234L340 838V400Z" fill="#f3ecdd"/><path d="M477 926a150 150 0 0 1 300 0Z" fill="#f2a541"/>';
 // Only the fixed drawings above go through innerHTML, never text from a device.
-const svg = (inner, box = '0 0 24 24') => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', box); s.setAttribute('aria-hidden', 'true'); s.innerHTML = inner; return s; };
+const svg = (inner) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = inner; return s; };
 const icon = (name) => svg(ICONS[name]);
 const OUTPUT = new Set(['light', 'uv', 'fan', 'heater', 'cooler', 'pump', 'valve', 'mister', 'other']);
 const word = (s) => t((s[0].toUpperCase() + s.slice(1)).replaceAll('_', ' '));
@@ -146,7 +145,7 @@ export async function start(root, request, speak = (l) => { setLang(l); location
         next.replaceChildren(...(lamps.length && then && then !== now ? [`${t('At {0} comes', hhmm(then.from))} `, el('b', { textContent: t(then.name) }), `, ${t('in {0}', span((then.from - m + 1440) % 1440))}.`] : lamps.length ? [t('No light schedule.')] : []));
         sky.replaceChildren(...(now?.name === 'Night' ? [moon(d)] : [])); sky.firstChild?.classList.add('moon');
       });
-      const brand = el('div', { className: 'brand' }, svg(LOGO, '234 312 786 614'), 'Heliarch');
+      const brand = el('div', { className: 'brand' }, el('img', { src: 'icon.svg', alt: '' }), 'Heliarch');
       return [
         el('section', { className: 'tank' }, ...water(), brand, sky, el('div', { className: 'head' }, el('div', {}, mode, title, since), power), ...(channels.children.length ? [channels] : []), ...(lamps.length ? strip() : [])),
         next, back(),

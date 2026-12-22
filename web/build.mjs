@@ -13,4 +13,4 @@ await build({ entryPoints: [`${root}web/lamp.mjs`], bundle: true, minify: !proce
 cpSync(`${root}web/lamp/index.html`, `${out}/lamp/index.html`);
 for (const f of ['index.html', 'app.css']) cpSync(`${root}app/${f}`, `${out}/app/${f}`);
 cpSync(`${root}web/fonts`, `${out}/app/fonts`, { recursive: true });
-cpSync(`${root}brand/mark.svg`, `${out}/mark.svg`);
+for (const dir of [out, `${out}/app`]) cpSync(`${root}brand/icon.svg`, `${dir}/icon.svg`);
