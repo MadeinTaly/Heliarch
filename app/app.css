@@ -21,7 +21,7 @@ main { max-width: 46rem; margin: 0 auto; padding: 1.1rem 1rem calc(var(--nav) + 
 .shade { position: absolute; inset: 0; z-index: -1; background: linear-gradient(transparent 22%, rgb(5 10 30 / 55%) 62%, rgb(5 10 30 / 82%)); }
 @keyframes rays { from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }
 .brand { position: absolute; top: 1.4rem; left: 1.4rem; display: flex; align-items: center; gap: .55rem; font-size: 1.6rem; line-height: 1; }
-.brand img { width: 2.25rem; height: 2.25rem; }
+.brand img { width: 2.75rem; height: 2.75rem; }
 .moon { position: absolute; top: 1.7rem; right: 1.6rem; width: 4rem; height: 4rem; stroke: none; filter: drop-shadow(0 0 14px rgb(150 185 255 / 55%)); }
 .head { display: flex; justify-content: space-between; align-items: end; gap: 1rem; }
 .head h1 { margin: .2rem 0 .4rem; font-size: clamp(2.5rem, 11vw, 3.8rem); line-height: 1; color: #fff; }
