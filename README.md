@@ -89,7 +89,10 @@ devices. The checker, app and simulator are tested; no device has been built fro
 
 `npm run device -- profiles/terrarium.yaml` opens the [app](app) against a simulated device.
 
-`npm run site` builds it into `dist`, to be served by any static server. It runs the same checker as the command line.
+In the simulator, the three-channel reef light runs the production interface of the original lamp, loaded unchanged and
+connected to the simulated device by [web/lamp.mjs](web/lamp.mjs). The other habitats use the generic app.
+
+`npm run site` builds the simulator into `dist`, to be served by any static server. It runs the same checker as the command line.
 
 ## Safety
 

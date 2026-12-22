@@ -3,6 +3,7 @@ import { parse } from 'yaml';
 import { check, describe, BOARDS } from '../tools/core.mjs';
 import { createDevice } from '../tools/device.mjs';
 import { colourOf, css, mix } from './light.mjs';
+import { isLamp } from './lamp.mjs';
 import { createScene } from './scene.mjs';
 import { lang, setLang, t, translate } from './i18n.mjs';
 
@@ -93,10 +94,11 @@ function read() {
     $('yearBox').hidden = !p.year?.length;
     $('unplug').replaceChildren(new Option(t('All connected'), ''), ...(p.sensors ?? []).map((x) => new Option(t('{0} unplugged', t(x.label)), x.id)));
     $('unplugBox').hidden = !p.sensors?.length;
-    showWiring(); app = null; if ($('frame').src) $('frame').src = 'app/'; stage?.setLamps(lamps()); stage?.setHabitat(profile.kind); refresh();
+    showWiring(); app = null; if ($('frame').src) $('frame').src = page(); stage?.setLamps(lamps()); stage?.setHabitat(profile.kind); refresh();
   }
   verdict(errors);
 }
+const page = () => (isLamp(profile) ? 'lamp/' : 'app/');
 function refresh() {
   const day = Number($('year').value);
   $('yearOut').textContent = new Date(Date.UTC(2001, 0, 1 + day)).toLocaleDateString(lang, { day: 'numeric', month: 'long', timeZone: 'UTC' });
@@ -104,7 +106,7 @@ function refresh() {
   paintStrip(); showNow();
 }
 let told = 0;
-const goTo = (m) => { minute = ((Math.round(m) % 1440) + 1440) % 1440; showNow(); if (Date.now() - told > 150) { told = Date.now(); app?.poll(); } };
+const goTo = (m) => { const before = minute; minute = ((Math.round(m) % 1440) + 1440) % 1440; showNow(); if (minute !== before && Date.now() - told > 150) { told = Date.now(); app?.poll(); } };
 // The lamp's clock is the browser's.
 function tick() { if (live && device) { const d = new Date(); goTo(d.getHours() * 60 + d.getMinutes()); } }
 setInterval(tick, 1000);
@@ -143,7 +145,9 @@ async function copy(text, done) {
 window.heliarch = {
   async request(method, path, body) { const r = device.request(method, path, body); if (method === 'POST') refresh(); return r; },
   ready(a) { app = a; },
-  speak: (l) => speak(l)
+  speak: (l) => speak(l),
+  plan: (m) => at(m), clock,
+  untouched: () => $('yaml').value === PROFILES.marine
 };
 const SIZES = { phone: [375, 740], tablet: [1000, 720], computer: [1280, 760] };
 const small = matchMedia('(max-width: 62rem)');
@@ -171,7 +175,7 @@ $('show-app').onclick = () => view('app'); $('show-tank').onclick = () => view('
 const speak = async (l) => { setLang(l); history.replaceState(null, '', `${location.pathname}#p=${await pack($('yaml').value)}`); location.reload(); };
 $('lang').value = lang; $('lang').onchange = () => speak($('lang').value);
 
-$('example').append(...Object.entries(PROFILES).map(([id, y]) => new Option(t(parse(y).name), id)));
+$('example').append(...Object.entries(PROFILES).sort(([a], [b]) => (b === 'marine') - (a === 'marine')).map(([id, y]) => new Option(t(parse(y).name), id)));
 $('example').onchange = () => { $('yaml').value = PROFILES[$('example').value]; history.replaceState(null, '', location.pathname); read(); };
 let typing;
 $('yaml').oninput = () => { clearTimeout(typing); typing = setTimeout(read, 250); };
@@ -188,10 +192,10 @@ await document.fonts.load('84px Forum').catch(() => {});
 try { stage = createScene($('scene')); } catch (e) { console.error(e); stage = null; $('scene').hidden = true; $('no3d').hidden = false; }
 
 $('year').value = today();
-$('example').value = 'reef-8ch';
-$('yaml').value = PROFILES['reef-8ch'];
+$('example').value = 'marine';
+$('yaml').value = PROFILES.marine;
 read();
-$('frame').src = 'app/';
+$('frame').src = page();
 if (location.hash.startsWith('#p=')) {
   try { $('yaml').value = await unpack(location.hash.slice(3)); read(); } catch { $('said').textContent = t('This link is damaged, so the page shows an example instead.'); }
 }

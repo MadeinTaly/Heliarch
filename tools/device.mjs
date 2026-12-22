@@ -18,7 +18,8 @@ export function createDevice(source, { now = () => new Date(), day = () => null 
   const lightsOnly = (list, keep) => list.map((p) => ({ ...p, values: Object.fromEntries(Object.entries(p.values).filter(([id]) => isLight(id) === keep)) })).filter((p) => Object.keys(p.values).length);
 
   // Readings wander between the thresholds, as they would with the control at work.
-  function loop(c, minute) {
+  function loop(c, minute, light) {
+    if (c.sensor.includes('heatsink')) { const value = 22 + 24 * light + Math.sin(minute / 90); return { value, on: value > thresholds[`${c.id}_low`] }; }
     const night = c.night && inNight(c.night, minute), key = night ? `${c.id}_night` : c.id;
     if (night && c.night.low === undefined) return { value: c.limits.min + 1, on: false };
     const low = thresholds[`${key}_low`], high = thresholds[`${key}_high`], phase = (minute / 40) % 1;
@@ -29,7 +30,7 @@ export function createDevice(source, { now = () => new Date(), day = () => null 
   function reading(s, minute, light) {
     if (unplugged.has(s.id)) return null;
     const c = controls.find((x) => x.sensor === s.id), wave = Math.sin(minute / 90);
-    if (c) return loop(c, minute).value;
+    if (c) return loop(c, minute, light).value;
     if (s.unit === '0/1') return 0;
     if (s.role === 'temperature') return s.id.includes('heatsink') ? 27 + 18 * light + wave : 25.2 + 0.3 * wave;
     return { humidity: 55 + 6 * wave, ph: (profile.kind === 'marine' ? 8.15 : 6.9) + 0.08 * wave, salinity: 35 }[s.role] ?? (s.min + s.max) / 2;
@@ -45,10 +46,11 @@ export function createDevice(source, { now = () => new Date(), day = () => null 
       const c = controls.find((x) => x.output === o.id);
       if (set.mode === 'off') v[o.id] = o.safe;
       else if (o.id in manual) v[o.id] = manual[o.id].value;
-      else if (c) v[o.id] = unplugged.has(c.sensor) ? o.safe : o.type === 'relay' ? loop(c, minute).on : loop(c, minute).on ? c.on_value : 0;
+      else if (c) continue;
       else v[o.id] = o.role === 'light' && o.type === 'pwm' ? at[o.id] * (set.intensity / 100) * (step ? step.from / 100 : 1) * sky : at[o.id];
     }
     const lamps = outputs.filter((o) => o.role === 'light'), light = lamps.reduce((a, o) => a + Number(v[o.id]) / 100, 0) / (lamps.length || 1);
+    for (const c of controls) if (!(c.output in v)) { const o = outputs.find((x) => x.id === c.output), { on } = loop(c, minute, light); v[o.id] = unplugged.has(c.sensor) ? o.safe : o.type === 'relay' ? on : on ? c.on_value : 0; }
     for (const s of sensors) { const x = reading(s, minute, light); v[s.id] = x === null ? null : Math.round(x * 100) / 100; }
     for (const x of protections) {
       const r = v[x.sensor], trip = r === null ? Boolean(x.on_stale) : x.above !== undefined ? r > x.above : r < x.below;

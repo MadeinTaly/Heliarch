@@ -9,6 +9,8 @@ await build({ entryPoints: [`${root}web/app.mjs`], bundle: true, minify: !proces
 for (const f of ['index.html', 'style.css', 'fonts']) cpSync(`${root}web/${f}`, `${out}/${f}`, { recursive: true });
 mkdirSync(`${out}/app`);
 await build({ entryPoints: [`${root}app/app.mjs`], bundle: true, minify: !process.env.DEBUG, format: 'esm', outfile: `${out}/app/app.js` });
+await build({ entryPoints: [`${root}web/lamp.mjs`], bundle: true, minify: !process.env.DEBUG, format: 'iife', outfile: `${out}/lamp/lamp.js` });
+cpSync(`${root}web/lamp/index.html`, `${out}/lamp/index.html`);
 for (const f of ['index.html', 'app.css']) cpSync(`${root}app/${f}`, `${out}/app/${f}`);
 cpSync(`${root}web/fonts`, `${out}/app/fonts`, { recursive: true });
 cpSync(`${root}brand/mark.svg`, `${out}/mark.svg`);

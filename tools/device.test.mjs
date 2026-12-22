@@ -27,6 +27,11 @@ test('a manual hold expires', () => {
   t = new Date(+t + 31 * 60000);
   assert.equal(fields(d).white, before);
 });
+test('a dark lamp is cold and its fan still', () => {
+  const d = make('marine.yaml', () => new Date(2026, 5, 21, 2));
+  assert.ok(fields(d).heatsink_temp < 25);
+  assert.equal(fields(d).fan, 0);
+});
 test('an effect stops by itself', () => {
   let t = noon();
   const d = make('reef-8ch.yaml', () => t);

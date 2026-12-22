@@ -25,8 +25,11 @@ schedule:
     - {at: 20:00, values: {amber: 0, blue: 0, white: 0}, ramp_min: 90}
 effects:
   - clouds
+  - rain
+  - lightning
   - storm
   - ripple
+  - fog
 moon:
   values: {blue: 0.5}
 cycles:
