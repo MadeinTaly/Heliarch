@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=../profile.schema.json
+heliarch: 1
+id: greenhouse
+name: Greenhouse
+kind: greenhouse
+board:
+  chip: esp32c3
+outputs:
+  - {id: grow, label: Grow light, type: pwm, role: light, pin: 0, safe: 0, cct_k: 4000, max_w: 120}
+  - {id: vent, label: Ventilation, type: pwm, role: fan, pin: 1, safe: 0}
+  - {id: irrigation, label: Irrigation, type: relay, role: valve, pin: 3, safe: false, max_w: 10}
+  - {id: heater, label: Heater, type: relay, role: heater, pin: 5, safe: false, max_w: 500, cutoff: independent thermostat in series}
+sensors:
+  - {id: air_temp, label: Air, role: temperature, driver: sht31, sda: 6, scl: 7, address: "0x44", unit: °C, min: -20, max: 80, stale_s: 60}
+  - {id: air_humidity, label: Humidity, role: humidity, driver: sht31, sda: 6, scl: 7, address: "0x44", unit: "%", min: 0, max: 100, stale_s: 60}
+  - {id: soil_moisture, label: Soil, role: moisture, driver: adc, pin: 4, unit: "%", min: 0, max: 100, stale_s: 120}
+controls:
+  - {id: heating, label: Heating, sensor: air_temp, output: heater, action: raise, low: 12, high: 14, limits: {min: 3, max: 22}, max_on_s: 7200, min_off_s: 300}
+  - {id: venting, label: Venting, sensor: air_temp, output: vent, action: lower, low: 24, high: 28, limits: {min: 18, max: 35}, max_on_s: 86400, min_off_s: 0, on_value: 80}
+  - {id: watering, label: Watering, sensor: soil_moisture, output: irrigation, action: raise, low: 35, high: 45, limits: {min: 10, max: 80}, max_on_s: 300, min_off_s: 3600}
+protections:
+  - {id: overheat, label: Air too hot, sensor: air_temp, above: 38, clear: 32, force: {grow: 0, vent: 100}}
+  - {id: heater_stop, label: Heater stopped, sensor: air_temp, above: 30, clear: 25, on_stale: true, latch_after: 3, force: {heater: false}}
+schedule:
+  points:
+    - {at: 07:00, values: {grow: 70}, ramp_min: 30}
+    - {at: 19:00, values: {grow: 0}, ramp_min: 30}
+year:
+  - {on: 12-21, day_min: 720, intensity: 100}
+  - {on: 06-21, day_min: 240, intensity: 40}

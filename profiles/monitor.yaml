@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=../profile.schema.json
+# Drives nothing: readings only.
+heliarch: 1
+id: monitor
+name: Tank monitor
+kind: other
+board: {chip: esp32c3}
+sensors:
+  - {id: water_temp, label: Water, role: temperature, driver: ds18b20, pin: 5, unit: °C, min: -10, max: 110, stale_s: 30}
+  - {id: leak, label: Floor leak, role: leak, driver: switch, pin: 4, unit: 0/1, min: 0, max: 1, stale_s: 10}

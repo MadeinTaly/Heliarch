@@ -1,0 +1,56 @@
+@font-face { font-family: Forum; src: url(fonts/forum-400.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: "Alegreya Sans"; src: url(fonts/alegreya-sans-400.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: "Alegreya Sans"; src: url(fonts/alegreya-sans-700.woff2) format("woff2"); font-weight: 700; font-display: swap; }
+:root { --night: #0A1230; --abyss: #1A2966; --vesper: #6F86F0; --pale: #B4C0F6; --ivory: #F3ECDD; --amber: #F2A541; --ember: #E8432F; color-scheme: dark; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--night); color: var(--ivory); font: 1.0625rem/1.4 "Alegreya Sans", sans-serif; }
+:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+h1, h2, .clock, .reading b { font-family: Forum, serif; font-weight: 400; }
+h1 { margin: 0; font-size: 1.6rem; line-height: 1.1; }
+h2 { margin: 1.75rem 0 .5rem; font-size: 1.35rem; }
+#app { display: flex; flex-direction: column; min-height: 100vh; }
+.top { display: flex; justify-content: space-between; align-items: end; gap: 1rem; padding: 1.1rem 1.1rem .75rem; }
+.top p { margin: .15rem 0 0; color: var(--pale); }
+.clock { font-size: 2.1rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.fault { margin: 0 1.1rem .75rem; padding: .7rem .9rem; background: #7a1c1a; border-radius: .4rem; }
+.sky { position: relative; height: 4.5rem; }
+.sky canvas { display: block; width: 100%; height: 100%; }
+.sky i { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1px; background: var(--ember); box-shadow: 0 0 0 1px var(--night); }
+main { flex: 1; width: 100%; padding: 0 1.1rem 5.5rem; }
+nav { position: fixed; z-index: 1; bottom: 0; left: 0; right: 0; display: flex; background: #101b45; }
+nav button { flex: 1; min-height: 3.5rem; border: 0; border-radius: 0; background: none; color: var(--pale); }
+nav button[aria-current=page] { color: var(--ivory); font-weight: 700; box-shadow: inset 0 3px var(--amber); }
+button, select, input[type=time], input[type=number] { min-height: 2.75rem; padding: .35rem .8rem; font: inherit; color: var(--ivory); background: var(--abyss); border: 1px solid var(--vesper); border-radius: .3rem; }
+button { cursor: pointer; }
+button.go { background: var(--amber); border-color: var(--amber); color: var(--night); font-weight: 700; }
+button:disabled { opacity: .45; cursor: default; }
+.row { display: grid; grid-template-columns: minmax(5.5rem, 8rem) minmax(0, 1fr) 3.4rem; align-items: center; gap: .75rem; min-height: 3rem; }
+.row b { font-weight: 400; text-align: right; font-variant-numeric: tabular-nums; }
+.row.held > span::after { content: " by hand"; color: var(--amber); }
+.row input[type=range] { width: 100%; height: 2.75rem; margin: 0; }
+.row input[type=checkbox] { width: 1.6rem; height: 1.6rem; margin: 0; accent-color: var(--amber); }
+.row select, .row input[type=number] { grid-column: 2 / -1; width: 100%; }
+.readings { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: .5rem 1.25rem; margin: .5rem 0 0; }
+.reading b { display: block; font-size: 2rem; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.reading span { color: var(--pale); }
+.note { color: var(--pale); }
+.note:empty { display: none; }
+details { border-top: 1px solid var(--abyss); }
+summary { display: flex; align-items: center; gap: .9rem; min-height: 3.25rem; cursor: pointer; font-variant-numeric: tabular-nums; }
+summary i { width: 2rem; height: 2rem; border-radius: 50%; border: 1px solid var(--abyss); }
+summary span { color: var(--pale); }
+details > div { padding-bottom: 1rem; }
+.bar { position: sticky; bottom: 3.5rem; display: flex; gap: .75rem; padding: .75rem 0; background: var(--night); }
+@media (min-width: 44rem) {
+  #app { padding-left: 11rem; }
+  nav { top: 0; right: auto; width: 11rem; flex-direction: column; justify-content: start; padding-top: 6rem; }
+  nav button { flex: none; text-align: left; padding-left: 1.4rem; }
+  nav button[aria-current=page] { box-shadow: inset 4px 0 var(--amber); }
+  main { padding: 0 2rem 2rem; }
+  .top { padding: 1.5rem 2rem 1rem; }
+  .fault { margin-inline: 2rem; }
+  .sky { height: 6.5rem; }
+  .bar { bottom: 0; }
+  .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: 0 3rem; }
+}

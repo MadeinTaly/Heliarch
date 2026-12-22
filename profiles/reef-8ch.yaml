@@ -1,0 +1,47 @@
+# yaml-language-server: $schema=../profile.schema.json
+# Eight light channels on a PWM expander, with dosing, top-off and leak detection.
+heliarch: 1
+id: reef-8ch
+name: Reef, eight channels
+kind: marine
+board: {chip: esp32s3}
+expanders:
+  - {id: leds, driver: pca9685, sda: 8, scl: 9, address: "0x40", oe: 10}
+outputs:
+  - {id: uv_a, label: UV-A, type: pwm, role: light, expander: leds, channel: 0, safe: 0, peak_nm: 400, max_w: 20}
+  - {id: violet, label: Violet, type: pwm, role: light, expander: leds, channel: 1, safe: 0, peak_nm: 420, max_w: 25}
+  - {id: royal, label: Royal blue, type: pwm, role: light, expander: leds, channel: 2, safe: 0, peak_nm: 450, max_w: 50}
+  - {id: blue, label: Blue, type: pwm, role: light, expander: leds, channel: 3, safe: 0, peak_nm: 470, max_w: 40}
+  - {id: cyan, label: Cyan, type: pwm, role: light, expander: leds, channel: 4, safe: 0, peak_nm: 495, max_w: 10}
+  - {id: green, label: Green, type: pwm, role: light, expander: leds, channel: 5, safe: 0, peak_nm: 525, max_w: 5}
+  - {id: red, label: Red, type: pwm, role: light, expander: leds, channel: 6, safe: 0, peak_nm: 660, max_w: 5}
+  - {id: white, label: White, type: pwm, role: light, expander: leds, channel: 7, safe: 0, cct_k: 8000, max_w: 40}
+  - {id: doser, label: Dosing pump, type: relay, role: pump, pin: 11, safe: false, max_w: 5, max_on_s: 60}
+  - {id: top_off, label: Top-off pump, type: relay, role: pump, pin: 12, safe: false, max_w: 10}
+sensors:
+  - {id: heatsink_temp, label: Heatsink, role: temperature, driver: ds18b20, pin: 4, unit: °C, min: -10, max: 110, stale_s: 30}
+  # 1 = water at the float. Wrong polarity would keep filling a full sump: test it by hand.
+  - {id: sump_level, label: Sump float, role: level, driver: switch, pin: 5, unit: 0/1, min: 0, max: 1, stale_s: 10}
+  - {id: leak, label: Floor leak, role: leak, driver: switch, pin: 6, unit: 0/1, min: 0, max: 1, stale_s: 10}
+controls:
+  - {id: refill, label: Top-off, sensor: sump_level, output: top_off, action: raise, low: 0.4, high: 0.6, limits: {min: 0.4, max: 0.6}, max_on_s: 60, min_off_s: 1800}
+protections:
+  - {id: overheat, label: Lamp overheating, sensor: heatsink_temp, above: 60, clear: 45, on_stale: true, latch_after: 3, force: {uv_a: 0, violet: 0, royal: 0, blue: 0, cyan: 0, green: 0, red: 0, white: 0}}
+  - {id: flood, label: Water on the floor, sensor: leak, above: 0.5, clear: 0.4, on_stale: true, latch_after: 1, force: {top_off: false, doser: false}}
+schedule:
+  points:
+    - {at: "03:00", values: {doser: true}, for_s: 20}
+    - {at: "10:00", values: {uv_a: 40, violet: 50, royal: 60, blue: 50, cyan: 10, green: 0, red: 0, white: 10}, ramp_min: 60}
+    - {at: "13:00", values: {uv_a: 70, violet: 80, royal: 90, blue: 80, cyan: 30, green: 10, red: 5, white: 40}, ramp_min: 120}
+    - {at: "20:00", values: {uv_a: 0, violet: 0, royal: 0, blue: 0, cyan: 0, green: 0, red: 0, white: 0}, ramp_min: 120}
+presets:
+  - id: blue_evening
+    label: Blue evening
+    points:
+      - {at: "14:00", values: {royal: 80, blue: 80, white: 10}, ramp_min: 60}
+      - {at: "22:00", values: {royal: 0, blue: 0, white: 0}, ramp_min: 60}
+effects: [clouds, storm, ripple]
+moon: {values: {royal: 0.5}}
+cycles:
+  - {id: acclimation, label: New coral acclimation, steps: [{days: 28, from: 50, to: 100}]}
+  - {id: blackout, label: Blackout, steps: [{days: 3, from: 0, to: 0}, {days: 4, from: 0, to: 100}]}

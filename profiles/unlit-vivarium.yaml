@@ -1,0 +1,20 @@
+# yaml-language-server: $schema=../profile.schema.json
+# No lamp and no fan: a heat mat with a cooler night, scheduled misting.
+heliarch: 1
+id: unlit-vivarium
+name: Unlit vivarium
+kind: terrarium
+board: {chip: esp32c3}
+outputs:
+  - {id: heat_mat, label: Heat mat, type: relay, role: heater, pin: 3, safe: false, max_w: 20, cutoff: independent thermostat in series}
+  - {id: mister, label: Misting, type: relay, role: mister, pin: 4, safe: false, max_w: 20, max_on_s: 30}
+sensors:
+  - {id: warm_side, label: Warm side, role: temperature, driver: ds18b20, pin: 5, unit: °C, min: -10, max: 110, stale_s: 30}
+controls:
+  - {id: heating, label: Heating, sensor: warm_side, output: heat_mat, action: raise, low: 27, high: 28, limits: {min: 18, max: 32}, max_on_s: 7200, min_off_s: 60, night: {from: "21:00", to: "08:00", low: 22, high: 23}}
+protections:
+  - {id: overheat, label: Too hot, sensor: warm_side, above: 34, clear: 30, on_stale: true, latch_after: 3, force: {heat_mat: false}}
+schedule:
+  points:
+    - {at: "09:00", values: {mister: true}, for_s: 15}
+    - {at: "19:00", values: {mister: true}, for_s: 15}

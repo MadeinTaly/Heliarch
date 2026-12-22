@@ -1,0 +1,20 @@
+# yaml-language-server: $schema=../profile.schema.json
+# ESP8266, with pins named as printed on the board.
+heliarch: 1
+id: small-tank
+name: Small tank
+kind: freshwater
+board: {model: d1-mini}
+outputs:
+  - {id: white, label: White, type: pwm, role: light, pin: D5, safe: 0, freq_hz: 1000, cct_k: 6500, max_w: 20}
+  - {id: heater, label: Heater, type: relay, role: heater, pin: D6, safe: false, max_w: 50, cutoff: independent thermostat in series}
+sensors:
+  - {id: water_temp, label: Water, role: temperature, driver: ds18b20, pin: D2, unit: °C, min: -10, max: 110, stale_s: 30}
+controls:
+  - {id: heating, label: Water heating, sensor: water_temp, output: heater, action: raise, low: 24, high: 24.5, limits: {min: 18, max: 28}, max_on_s: 7200, min_off_s: 300}
+protections:
+  - {id: overheat, label: Water too warm, sensor: water_temp, above: 29, clear: 27, on_stale: true, latch_after: 3, force: {heater: false}}
+schedule:
+  points:
+    - {at: "10:00", values: {white: 70}, ramp_min: 30}
+    - {at: "18:00", values: {white: 0}, ramp_min: 30}

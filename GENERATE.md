@@ -5,7 +5,8 @@ by a code generator. [SPEC.md](SPEC.md) wins wherever the two disagree.
 
 ## 0. Collect the facts first
 
-Do not guess any of these. Stop and ask when one is missing.
+Do not guess any of these. Ask when one is missing. Without an answer, mark it `# CONFIRM` in the profile and connect
+no load until it is settled; the checker counts what is still open.
 
 - [ ] Exact board and chip, and which pins are really free.
 - [ ] For each output: driver, voltage, maximum power, active level, and **what the hardware does when the pin floats**. Some LED drivers run at full power with no signal.
@@ -14,16 +15,20 @@ Do not guess any of these. Stop and ask when one is missing.
 - [ ] Safe limits for the species and equipment, from the keeper.
 - [ ] Independent hardware protection on every heater.
 
+[references/hardware.md](references/hardware.md) lists the traps by component, [references/habitats.md](references/habitats.md) what to ask for each habitat.
+
 ## 1. Write the profile
 
 Start from the closest file in [profiles](profiles), then run:
 
 ```
-npm run check -- profiles/my-device.json
-npm run describe -- profiles/my-device.json > device.json
+npm run check -- my-device.yaml
+npm run -s describe -- my-device.yaml > device.json
+npm run -s json -- my-device.yaml > profile.json
 ```
 
-Continue only when the check passes. `device.json` is the field list that firmware and UI must match exactly.
+Continue only when the check passes. `device.json` is the field list that firmware and UI must match exactly;
+`profile.json` is the same profile for tools that do not read YAML.
 
 ## 2. Firmware
 
@@ -41,7 +46,7 @@ Rules:
 5. Generate the tables for fields, HTTP and MQTT from the profile. Never list the fields by hand in three places.
 6. Limit flash writes: save on change, with a delay that groups quick changes.
 7. Keep credentials in a file excluded from version control and ship an example of it.
-8. After an update, keep the new image only once Wi-Fi has been up for 60 s; otherwise roll back.
+8. After an update, keep the new image only once Wi-Fi has been up for 60 s; otherwise roll back. An ESP8266 cannot: declare it, keep a serial cable within reach and never update it with loads connected.
 9. When Wi-Fi fails for 30 s, open a password-protected setup access point and keep running the schedule.
 10. Serve a minimal built-in page with state, manual control and "return to auto", so the device stays usable without the full UI.
 
@@ -49,6 +54,7 @@ Rules:
 
 A static page with no framework requirement, served by the device or from any static host the device loads.
 
+- [app](app) is a working starting point; `npm run device -- my-device.yaml` runs it without hardware.
 - Build it from `GET /api/device`. A new field must appear without a code change; add custom views on top of that for the outputs that deserve them.
 - Home shows what is happening now: mode, active values, next schedule change, faults first.
 - The day is one continuous strip showing the light it will really produce, with a marker for the device's own time.
@@ -68,6 +74,9 @@ dummy load, before connecting anything that heats, floods or houses an animal.
 
 - [ ] Schedule across midnight, through a ramp and across both daylight-saving changes.
 - [ ] Each control: both thresholds, `max_on_s` and `min_off_s` (also under manual command), stale sensor.
+- [ ] Night thresholds, and a control without them, across midnight.
+- [ ] A `for_s` pulse: on time, not repeated after a restart, not replayed when missed.
+- [ ] Presets leave pumps and valves alone; effects never exceed the schedule except lightning; cycles across a restart.
 - [ ] Each protection: trip, clear, latch, unlock, and priority over manual, `off` and schedule.
 - [ ] A request with one valid and one invalid field changes nothing.
 - [ ] Without a valid time, scheduled outputs are `safe` and protections still trip.
@@ -76,9 +85,10 @@ dummy load, before connecting anything that heats, floods or houses an animal.
 
 - [ ] Outputs measured during boot, reset, crash and firmware update: never above `safe`.
 - [ ] Sensor unplugged while running: the output reaches `safe` within `stale_s`.
+- [ ] Controller held in reset with an expander fitted: every channel is off.
 - [ ] Wi-Fi and broker switched off for an hour: the schedule continues and the device reconnects by itself.
 - [ ] Power cut and restored: configuration, schedule and manual holds return.
-- [ ] A broken image rolls back.
+- [ ] A broken image rolls back (not on ESP8266).
 - [ ] `GET /api/device` equals `device.json`, apart from `id`, `name` and `fw`.
 - [ ] A client that knows nothing about the device can list, read and write its fields through HTTP and MQTT.
 - [ ] 48 hours of continuous running without a restart or a steady loss of free memory.

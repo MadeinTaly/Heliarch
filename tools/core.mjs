@@ -1,0 +1,159 @@
+// Shared by the command line and the playground.
+import Ajv from 'ajv';
+import schema from '../profile.schema.json' with { type: 'json' };
+import data from '../boards.json' with { type: 'json' };
+
+const valid = new Ajv({ allErrors: true, allowUnionTypes: true }).compile(schema);
+
+// boards.json. avoid: flash, USB and strapping pins. adc: ADC1 only, because ADC2 does not work reliably with Wi-Fi on.
+// pwm: LEDC channels, or a sensible number of software ones on esp8266, where 17 stands for A0.
+export const { chips: CHIPS, boards: BOARDS } = data;
+
+// Fills in the chip and turns the labels printed on the board into GPIO numbers.
+export function resolve(p) {
+  const board = BOARDS[p.board?.model];
+  if (!board) return p;
+  const gpio = (x) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, ['pin', 'sda', 'scl', 'oe'].includes(k) ? board.labels?.[v] ?? v : v]));
+  const q = { ...p, board: { chip: board.chip, ...p.board } };
+  for (const k of ['expanders', 'outputs', 'sensors']) if (p[k]) q[k] = p[k].map(gpio);
+  return q;
+}
+
+export function check(profile) {
+  if (!valid(profile)) return valid.errors.map((e) => `${e.instancePath || '/'} ${e.message}`);
+  const p = resolve(profile), board = BOARDS[p.board.model];
+  const err = [], { outputs = [], expanders = [], sensors = [], controls = [], protections = [], schedule, presets = [], effects, moon, year = [] } = p;
+  const out = new Map(outputs.map((o) => [o.id, o])), sens = new Map(sensors.map((s) => [s.id, s]));
+  const chip = CHIPS[p.board.chip], used = new Map();
+  if (board && board.chip !== p.board.chip) err.push(`board: ${p.board.model} has an ${board.chip}`);
+
+  const usePin = (pin, who, { output = false, shared = '' } = {}) => {
+    if (typeof pin === 'string') return err.push(`${who}: no pin labelled ${pin}${board ? ` on ${p.board.model}` : ', labels need board.model'}`);
+    if (board && !board.pins.includes(pin)) err.push(`${who}: GPIO${pin} is not available on ${p.board.model}`);
+    if (pin > chip.max || chip.avoid.includes(pin)) err.push(`${who}: GPIO${pin} is not safe to use on ${p.board.chip}`);
+    if (output && chip.inputOnly.includes(pin)) err.push(`${who}: GPIO${pin} is input only`);
+    if (used.has(pin) && !(shared && used.get(pin) === shared)) err.push(`${who}: GPIO${pin} is already used`);
+    used.set(pin, shared || who);
+  };
+  const checkValue = (id, v, who) => {
+    const o = out.get(id);
+    if (!o) return err.push(`${who}: unknown output "${id}"`);
+    const ok = o.type === 'relay' ? typeof v === 'boolean' : typeof v === 'number' && v >= 0 && v <= 100;
+    if (!ok) err.push(`${who}: "${id}" needs ${o.type === 'relay' ? 'true or false' : 'a number from 0 to 100'}`);
+  };
+
+  const is8266 = p.board.chip === 'esp8266', analog = ['adc', 'ntc'];
+  const exp = new Map(expanders.map((x) => [x.id, x])), channels = new Set();
+  for (const x of expanders) {
+    usePin(x.sda, x.id, { output: true, shared: 'SDA' });
+    usePin(x.scl, x.id, { output: true, shared: 'SCL' });
+    usePin(x.oe, x.id, { output: true });
+    if ([...expanders.filter((y) => y !== x), ...sensors].some((y) => y.address && Number(y.address) === Number(x.address))) err.push(`${x.id}: address ${x.address} is already used`);
+  }
+  for (const o of outputs) {
+    checkValue(o.id, o.safe, `${o.id}.safe`);
+    if (o.pin !== undefined) {
+      usePin(o.pin, o.id, { output: true });
+      // GPIO16 is high while an esp8266 boots.
+      if (is8266 && o.pin === 16 && !(o.type === 'relay' && o.active_low)) err.push(`${o.id}: GPIO16 on esp8266 only suits an active_low relay`);
+      continue;
+    }
+    if (!exp.has(o.expander)) err.push(`${o.id}: unknown expander "${o.expander}"`);
+    const ch = `${o.expander}/${o.channel}`;
+    if (channels.has(ch)) err.push(`${o.id}: channel ${ch} is already used`);
+    channels.add(ch);
+    // OE is the only thing that stops an expander when the ESP32 crashes, and it can only pull outputs low.
+    if (o.safe || o.active_low) err.push(`${o.id}: an expander output must be off when safe and active high`);
+    if (o.freq_hz) err.push(`${o.id}: freq_hz needs a pin, an expander has one frequency for all channels`);
+  }
+  const pwmPins = outputs.filter((o) => o.type === 'pwm' && o.pin !== undefined).length;
+  if (pwmPins > chip.pwm) err.push(`outputs: ${pwmPins} pwm pins, ${p.board.chip} has ${chip.pwm} channels; use an expander`);
+  for (const s of sensors) {
+    const i2c = s.sda !== undefined && s.scl !== undefined;
+    if (i2c === (s.pin !== undefined)) err.push(`${s.id}: give either pin, or sda and scl`);
+    if (s.pin !== undefined) usePin(s.pin, s.id, { shared: s.driver === 'ds18b20' && s.rom ? '1-Wire' : '' });
+    if (analog.includes(s.driver) && !(s.pin >= chip.adc[0] && s.pin <= chip.adc[1])) err.push(`${s.id}: an analog sensor needs ${is8266 ? 'A0' : `GPIO${chip.adc[0]} to GPIO${chip.adc[1]}`} on ${p.board.chip}`);
+    if (is8266 && ((s.pin === 17 && !analog.includes(s.driver)) || s.pin === 16 || s.sda === 16 || s.scl === 16)) err.push(`${s.id}: GPIO${s.pin ?? 16} on esp8266 does not suit this sensor`);
+    if (i2c) { usePin(s.sda, s.id, { output: true, shared: 'SDA' }); usePin(s.scl, s.id, { output: true, shared: 'SCL' }); }
+    if (s.min >= s.max) err.push(`${s.id}: min must be below max`);
+  }
+  const roms = sensors.map((s) => s.rom).filter(Boolean);
+  if (new Set(roms).size !== roms.length) err.push('sensors: repeated rom');
+  const driven = new Set();
+  for (const c of controls) {
+    if (!sens.has(c.sensor)) err.push(`${c.id}: unknown sensor "${c.sensor}"`);
+    if (!out.has(c.output)) err.push(`${c.id}: unknown output "${c.output}"`);
+    if (driven.has(c.output)) err.push(`${c.id}: "${c.output}" already has a control`);
+    driven.add(c.output);
+    if (out.get(c.output)?.type === 'pwm' && c.on_value === undefined) err.push(`${c.id}: a pwm output needs on_value`);
+    if (!(c.limits.min <= c.low && c.low < c.high && c.high <= c.limits.max)) err.push(`${c.id}: expected limits.min <= low < high <= limits.max`);
+    if (c.night?.from === c.night?.to && c.night) err.push(`${c.id}: night starts and ends at the same time`);
+    if (c.night?.low !== undefined && !(c.limits.min <= c.night.low && c.night.low < c.night.high && c.night.high <= c.limits.max)) err.push(`${c.id}: night thresholds must be ordered and inside limits`);
+  }
+  for (const x of protections) {
+    if (!sens.has(x.sensor)) err.push(`${x.id}: unknown sensor "${x.sensor}"`);
+    if (x.above !== undefined ? x.clear >= x.above : x.clear <= x.below) err.push(`${x.id}: clear must be on the safe side of the limit`);
+    for (const [id, v] of Object.entries(x.force)) checkValue(id, v, x.id);
+  }
+  for (const o of outputs.filter((o) => o.role === 'heater')) {
+    if (o.safe) err.push(`${o.id}: a heater must be off when safe`);
+    if (!protections.some((x) => x.above !== undefined && x.on_stale && !x.force[o.id] && o.id in x.force)) err.push(`${o.id}: a heater needs a protection with on_stale that turns it off`);
+    if (!o.cutoff) err.push(`${o.id}: name in cutoff the independent device that stops this heater`);
+  }
+  const checkPoints = (points, who, lightsOnly) => {
+    const times = new Set();
+    for (const pt of points) {
+      const at = `${who} ${pt.at}`;
+      if (times.has(pt.at)) err.push(`${who}: two points at ${pt.at}`);
+      times.add(pt.at);
+      for (const [id, v] of Object.entries(pt.values)) {
+        checkValue(id, v, at);
+        if (driven.has(id)) err.push(`${at}: "${id}" is driven by a control`);
+        if (lightsOnly && !isLight(id)) err.push(`${at}: "${id}" is not a light`);
+        if (pt.for_s && v !== true) err.push(`${at}: for_s only works with relays set to true`);
+        if (pt.for_s > out.get(id)?.max_on_s) err.push(`${at}: for_s is above max_on_s of "${id}"`);
+      }
+    }
+  };
+  const isLight = (id) => out.get(id)?.role === 'light', hasLight = outputs.some((o) => o.role === 'light');
+  checkPoints(schedule?.points ?? [], 'schedule');
+  for (const x of presets) checkPoints(x.points, `preset ${x.id}`, true);
+  for (const [name, list] of [['presets', presets], ['cycles', p.cycles ?? []]]) {
+    const names = ['none', 'custom', 'default', ...list.map((x) => x.id)];
+    if (new Set(names).size !== names.length) err.push(`${name}: repeated or reserved id`);
+    if (list.length && !(hasLight && schedule)) err.push(`${name}: need a light and a schedule`);
+  }
+  if (effects && !outputs.some((o) => o.role === 'light' && o.type === 'pwm')) err.push('effects: need a pwm light');
+  for (const [id, v] of Object.entries(moon?.values ?? {})) {
+    checkValue(id, v, 'moon');
+    if (!isLight(id)) err.push(`moon: "${id}" is not a light`);
+  }
+  if (year.length && !schedule) err.push('year: needs a schedule');
+  if (new Set(year.map((y) => y.on)).size !== year.length) err.push('year: repeated date');
+
+  const ids = describe(p).fields.map((f) => f.id);
+  for (const id of new Set(ids.filter((x, i) => ids.indexOf(x) !== i))) err.push(`field id "${id}" is not unique`);
+  return err;
+}
+
+export function describe(p) {
+  const pct = { unit: '%', min: 0, max: 100 }, { outputs = [], sensors = [], controls = [], protections = [], presets = [], effects, cycles = [] } = p;
+  const unitOf = (id) => sensors.find((s) => s.id === id)?.unit;
+  const select = (id, label, options) => ({ id, label, type: 'enum', access: 'rw', role: id, options });
+  const fields = [
+    ...(outputs.length ? [select('mode', 'Mode', ['auto', 'manual', 'off'])] : []),
+    ...(outputs.some((o) => o.role === 'light') ? [{ id: 'intensity', label: 'Intensity', type: 'number', access: 'rw', role: 'intensity', ...pct, step: 1 }] : []),
+    ...(presets.length ? [select('preset', 'Preset', ['default', ...presets.map((x) => x.id), 'custom'])] : []),
+    ...(effects ? [select('effect', 'Effect', ['none', ...effects])] : []),
+    ...(cycles.length ? [select('cycle', 'Cycle', ['none', ...cycles.map((x) => x.id)])] : []),
+    ...outputs.map((o) => ({ id: o.id, label: o.label, type: o.type === 'relay' ? 'boolean' : 'number', access: 'rw', role: o.role, ...(o.type === 'pwm' && { ...pct, step: 0.1 }), ...Object.fromEntries(['peak_nm', 'cct_k', 'max_w'].filter((k) => o[k]).map((k) => [k, o[k]])) })),
+    ...sensors.map((s) => ({ id: s.id, label: s.label, type: 'number', access: 'r', role: s.role, unit: s.unit, min: s.min, max: s.max })),
+    ...controls.flatMap((c) => ['low', 'high'].map((k) => ({ id: `${c.id}_${k}`, label: `${c.label}, ${k}`, type: 'number', access: 'rw', role: 'threshold', unit: unitOf(c.sensor), ...c.limits, step: 0.1 }))),
+    ...controls.filter((c) => c.night?.low !== undefined).flatMap((c) => ['low', 'high'].map((k) => ({ id: `${c.id}_night_${k}`, label: `${c.label}, night ${k}`, type: 'number', access: 'rw', role: 'threshold', unit: unitOf(c.sensor), ...c.limits, step: 0.1 }))),
+    ...protections.map((x) => ({ id: `${x.id}_fault`, label: x.label, type: 'boolean', access: 'r', role: 'fault' })),
+    ...(outputs.some((o) => o.max_w) ? [{ id: 'est_power', label: 'Estimated power', type: 'number', access: 'r', role: 'power', unit: 'W' }] : []),
+    { id: 'rssi', label: 'Wi-Fi signal', type: 'number', access: 'r', role: 'signal', unit: 'dBm' },
+    { id: 'uptime', label: 'Uptime', type: 'number', access: 'r', role: 'duration', unit: 's' }
+  ];
+  return { heliarch: p.heliarch, id: p.id, name: p.name, kind: p.kind, fw: '0.0.0', fields };
+}

@@ -1,0 +1,78 @@
+@font-face { font-family: Forum; src: url(fonts/forum-400.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: "Alegreya Sans"; src: url(fonts/alegreya-sans-400.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: "Alegreya Sans"; src: url(fonts/alegreya-sans-700.woff2) format("woff2"); font-weight: 700; font-display: swap; }
+:root { --night: #0A1230; --abyss: #1A2966; --vesper: #6F86F0; --pale: #B4C0F6; --ivory: #F3ECDD; --amber: #F2A541; --ember: #E8432F; --edge: clamp(1rem, 4vw, 3.5rem); color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--night); color: var(--ivory); font: 1.125rem/1.5 "Alegreya Sans", sans-serif; }
+a { color: inherit; text-underline-offset: .2em; text-decoration-color: var(--vesper); }
+:focus-visible { outline: 3px solid var(--amber); outline-offset: 3px; }
+h1, h2, .brand { font-family: Forum, serif; font-weight: 400; }
+h2 { font-size: 1.75rem; line-height: 1.15; margin: 0 0 .75rem; }
+header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .75rem var(--edge); }
+.brand { display: flex; align-items: center; gap: .6rem; font-size: 1.6rem; text-decoration: none; }
+.title { display: grid; grid-template-columns: auto minmax(0, 34rem); align-items: end; justify-content: space-between; gap: 1rem 3rem; padding: 1.25rem var(--edge) 1rem; }
+h1 { font-size: clamp(2.75rem, 6.5vw, 5rem); line-height: .95; margin: 0; }
+.title p { margin: 0; font-size: 1.2rem; line-height: 1.4; }
+.stage { display: grid; grid-template-columns: minmax(0, 1fr) 27rem; align-items: center; background: #070D26; }
+.stage[data-kind=tablet] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.stage[data-kind=computer] { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
+.sky { position: relative; align-self: stretch; min-height: 26rem; }
+#scene { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; }
+#no3d { position: absolute; inset: auto 1rem 1rem; }
+.app { display: grid; justify-items: center; gap: .75rem; min-width: 0; padding: 1rem var(--edge) 1.25rem 0; }
+fieldset { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 1rem; margin: 0; padding: 0; border: 0; }
+legend { float: left; padding: 0; margin-right: .25rem; color: var(--pale); }
+fieldset label { min-height: 2.75rem; cursor: pointer; }
+input[type=radio] { width: 1.2rem; height: 1.2rem; margin: 0; accent-color: var(--amber); }
+#gadget { padding: 10px; overflow: hidden; background: #2B3354; border-radius: 1.9rem; box-shadow: 0 0 0 1px #55619a; }
+#gadget[data-kind=tablet] { border-radius: 1.2rem; }
+#gadget[data-kind=computer] { border-radius: .5rem; border-bottom: 8px solid #55619a; }
+#frame { display: block; border: 0; border-radius: 1.3rem; background: var(--night); transform-origin: 0 0; }
+#gadget:not([data-kind=phone]) #frame { border-radius: .6rem; }
+.day { position: relative; }
+#strip { display: block; width: 100%; height: 9rem; }
+#time { position: absolute; top: 0; left: 0; width: 100%; height: 9rem; margin: 0; appearance: none; background: none; cursor: ew-resize; touch-action: pan-y; }
+#time::-webkit-slider-thumb { appearance: none; width: 3px; height: 9rem; background: var(--ember); box-shadow: 0 0 0 1px var(--night); }
+#time::-moz-range-thumb { width: 3px; height: 9rem; border: 0; border-radius: 0; background: var(--ember); box-shadow: 0 0 0 1px var(--night); }
+#time:focus-visible { outline-offset: -3px; }
+.hours { display: flex; justify-content: space-between; padding: .25rem .5rem; color: var(--pale); }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.75rem; padding: .25rem var(--edge) 0; }
+label { display: inline-flex; align-items: center; gap: .6rem; }
+button, select { min-height: 2.75rem; padding: .4rem 1rem; font: inherit; color: var(--ivory); background: var(--abyss); border: 1px solid var(--vesper); border-radius: .3rem; cursor: pointer; }
+button:hover { background: #26398a; }
+#play { background: var(--amber); border-color: var(--amber); color: var(--night); font-weight: 700; }
+#year { accent-color: var(--amber); width: 9rem; }
+#yearOut { min-width: 6.5rem; }
+.work { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 3.5rem; padding: 4rem var(--edge); }
+.wide { display: block; margin-top: 1rem; color: var(--pale); }
+textarea { display: block; width: 100%; height: 34rem; margin-top: .35rem; padding: 1rem; resize: vertical; color: var(--ivory); background: #060B20; border: 1px solid var(--abyss); border-radius: .3rem; font: .875rem/1.6 ui-monospace, Menlo, Consolas, monospace; tab-size: 2; }
+.actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1rem; }
+#said { min-height: 1.5em; margin: .5rem 0 0; color: var(--pale); }
+#verdict { margin-bottom: 2.25rem; padding: .8rem 1rem; background: var(--abyss); border-radius: .3rem; }
+#verdict.bad { background: #4a1620; }
+#verdict p, #verdict ul { margin: 0; }
+#verdict ul { padding-left: 1.2rem; }
+[hidden] { display: none !important; }
+.scroll { overflow-x: auto; margin-bottom: 2.25rem; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: .45rem 1rem .45rem 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--abyss); }
+th { color: var(--pale); }
+#fields { color: var(--pale); overflow-wrap: anywhere; }
+.build { padding: 4rem var(--edge); background: var(--abyss); }
+.build > * { max-width: 44rem; }
+pre { overflow-x: auto; padding: 1rem; background: var(--night); border-radius: .3rem; font: .9rem/1.6 ui-monospace, Menlo, Consolas, monospace; }
+.care { padding-left: 1rem; border-left: 3px solid var(--amber); }
+footer { padding: 1.5rem var(--edge) 2.5rem; color: var(--pale); max-width: 60rem; }
+@media (max-width: 62rem) {
+  .title { grid-template-columns: minmax(0, 1fr); }
+  .title p { font-size: 1.125rem; }
+  .stage, .stage[data-kind] { grid-template-columns: minmax(0, 1fr); }
+  /* The tank stays in sight while the app scrolls under the thumb. */
+  .sky { position: sticky; z-index: 1; top: 0; height: 40vh; min-height: 0; background: #070D26; }
+  .app { padding: .5rem .75rem 1rem; }
+  .work { grid-template-columns: minmax(0, 1fr); gap: 2.5rem; padding-block: 2.5rem; }
+  textarea { height: 22rem; }
+  #strip, #time { height: 7.5rem; }
+  #time::-webkit-slider-thumb { height: 7.5rem; width: 5px; }
+  #time::-moz-range-thumb { height: 7.5rem; width: 5px; }
+}
