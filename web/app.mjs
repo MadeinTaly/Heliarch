@@ -4,7 +4,9 @@ import { check, describe, BOARDS } from '../tools/core.mjs';
 import { createDevice } from '../tools/device.mjs';
 import { colourOf, css, mix } from './light.mjs';
 import { createScene } from './scene.mjs';
+import { lang, setLang, t, translate } from './i18n.mjs';
 
+translate(document);
 const $ = (id) => document.getElementById(id);
 const el = (tag, text = '', cls = '') => Object.assign(document.createElement(tag), { textContent: text, className: cls });
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -55,7 +57,7 @@ function showNow() {
   const now = clock();
   $('time').value = minute; $('time').setAttribute('aria-valuetext', hhmm(minute));
   $('live').hidden = live;
-  stage?.show(live ? now.toLocaleTimeString('en-GB') : hhmm(minute), live ? now.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }) : 'Preview');
+  stage?.show(live ? now.toLocaleTimeString('en-GB') : hhmm(minute), live ? now.toLocaleDateString(lang === 'it' ? 'it' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }) : t('Preview'));
   stage?.set(sceneState());
 }
 
@@ -64,9 +66,9 @@ function showWiring() {
   const name = (n) => { const l = Object.keys(labels).find((k) => labels[k] === n); return l === 'A0' ? l : l ? `${l} (GPIO${n})` : `GPIO${n}`; };
   const row = (...cells) => { const tr = el('tr'); tr.append(...cells.map((c) => el('td', c))); body.append(tr); };
   body.replaceChildren();
-  for (const x of profile.expanders ?? []) row(`${x.driver.toUpperCase()} ${x.id}`, `SDA ${name(x.sda)}, SCL ${name(x.scl)}, OE ${name(x.oe)}`, '10 kΩ from OE to 3.3 V');
-  for (const o of profile.outputs ?? []) row(o.label, o.pin === undefined ? `${o.expander}, channel ${o.channel}` : name(o.pin), o.note ?? o.cutoff ?? (o.pin !== undefined && o.type === 'pwm' && o.role === 'light' ? 'Dark when the wire is loose?' : o.active_low ? 'Active low' : ''));
-  for (const s of profile.sensors ?? []) row(s.label, s.pin === undefined ? `SDA ${name(s.sda)}, SCL ${name(s.scl)}, ${s.address ?? ''}` : name(s.pin), { ds18b20: '4.7 kΩ to 3.3 V' }[s.driver] ?? s.driver);
+  for (const x of profile.expanders ?? []) row(`${x.driver.toUpperCase()} ${x.id}`, `SDA ${name(x.sda)}, SCL ${name(x.scl)}, OE ${name(x.oe)}`, t('10 kΩ from OE to 3.3 V'));
+  for (const o of profile.outputs ?? []) row(t(o.label), o.pin === undefined ? t('{0}, channel {1}', o.expander, o.channel) : name(o.pin), o.note ?? (o.cutoff && t(o.cutoff)) ?? (o.pin !== undefined && o.type === 'pwm' && o.role === 'light' ? t('Verify output with control signal disconnected') : o.active_low ? t('Active low') : ''));
+  for (const s of profile.sensors ?? []) row(t(s.label), s.pin === undefined ? `SDA ${name(s.sda)}, SCL ${name(s.scl)}, ${s.address ?? ''}` : name(s.pin), s.driver === 'ds18b20' ? t('4.7 kΩ to 3.3 V') : t(s.driver));
   $('fields').textContent = describe(profile).fields.map((f) => f.id).join(', ');
 }
 
@@ -76,10 +78,10 @@ function verdict(errors) {
   if (errors.length) {
     const ul = el('ul');
     ul.append(...errors.slice(0, 8).map((e) => el('li', e)));
-    box.replaceChildren(el('p', `${errors.length === 1 ? 'One thing' : `${errors.length} things`} to fix. The page keeps showing the last valid profile.`), ul);
+    box.replaceChildren(el('p', t('Invalid profile. The simulator is still running the last valid version.')), ul);
   } else {
     const board = BOARDS[profile.board.model]?.name ?? profile.board.chip;
-    box.replaceChildren(el('p', `Checked for ${board}. ${open ? `${open} still to confirm: connect no load yet.` : 'Pins, limits and protections agree.'}`));
+    box.replaceChildren(el('p', `${t('Validated for {0}.', board)} ${open ? t('Values to confirm: {0}. Do not connect any load.', open) : t('Pins, limits and protections are consistent.')}`));
   }
 }
 
@@ -89,7 +91,7 @@ function read() {
   if (!errors.length) {
     raw = p; device = createDevice(p, { now: clock, day: () => (p.year ? Number($('year').value) : null) }); profile = device.profile;
     $('yearBox').hidden = !p.year?.length;
-    $('unplug').replaceChildren(new Option('All connected', ''), ...(p.sensors ?? []).map((x) => new Option(`${x.label} unplugged`, x.id)));
+    $('unplug').replaceChildren(new Option(t('All connected'), ''), ...(p.sensors ?? []).map((x) => new Option(t('{0} unplugged', t(x.label)), x.id)));
     $('unplugBox').hidden = !p.sensors?.length;
     showWiring(); app = null; if ($('frame').src) $('frame').src = 'app/'; stage?.setLamps(lamps()); stage?.setHabitat(profile.kind); refresh();
   }
@@ -97,7 +99,7 @@ function read() {
 }
 function refresh() {
   const day = Number($('year').value);
-  $('yearOut').textContent = new Date(Date.UTC(2001, 0, 1 + day)).toLocaleDateString('en', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+  $('yearOut').textContent = new Date(Date.UTC(2001, 0, 1 + day)).toLocaleDateString(lang, { day: 'numeric', month: 'long', timeZone: 'UTC' });
   at = device.plan();
   paintStrip(); showNow();
 }
@@ -109,9 +111,9 @@ setInterval(tick, 1000);
 
 function play(from, to, ms) {
   live = false; playing = { from, to, ms, start: performance.now() };
-  $('play').textContent = 'Pause';
+  $('play').textContent = t('Pause');
 }
-function stop() { playing = null; $('play').textContent = 'Play the day'; }
+function stop() { playing = null; $('play').textContent = t('Play the day'); }
 
 const today = () => { const d = new Date(); return Math.min(Math.round((Date.UTC(2001, d.getMonth(), d.getDate()) - Date.UTC(2001, 0, 1)) / 864e5), 364); };
 let visible = true;
@@ -122,7 +124,7 @@ function frame(now) {
     goTo(playing.from + (playing.to - playing.from) * Math.max(k, 0));
     if (k === 1) stop();
   }
-  if (visible) stage?.render(still ? 0 : now / 1000);
+  if (visible && !(small.matches && document.querySelector('.stage').dataset.view === 'app')) stage?.render(still ? 0 : now / 1000);
   requestAnimationFrame(frame);
 }
 
@@ -134,27 +136,42 @@ async function unpack(s) {
   return text;
 }
 async function copy(text, done) {
-  try { await navigator.clipboard.writeText(text); $('said').textContent = done; } catch { $('said').textContent = 'The browser blocked the clipboard. Allow it, or select and copy the profile by hand.'; }
+  try { await navigator.clipboard.writeText(text); $('said').textContent = done; } catch { $('said').textContent = t('The browser blocked the clipboard. Allow it, or select and copy the profile by hand.'); }
 }
 
 // The app in the frame talks to this instead of the network.
 window.heliarch = {
   async request(method, path, body) { const r = device.request(method, path, body); if (method === 'POST') refresh(); return r; },
-  ready(a) { app = a; }
+  ready(a) { app = a; },
+  speak: (l) => speak(l)
 };
 const SIZES = { phone: [375, 740], tablet: [1000, 720], computer: [1280, 760] };
+const small = matchMedia('(max-width: 62rem)');
 function dress() {
-  const kind = document.querySelector('[name=kind]:checked').value, [w, h] = SIZES[kind], box = $('gadget'), pad = getComputedStyle(box.parentElement), room = box.parentElement.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight);
-  const small = matchMedia('(max-width: 62rem)').matches, k = kind === 'phone' && small ? 1 : Math.min(1, room / (w + 28), (small ? 560 : Math.max(innerHeight - 290, 430)) / (h + 28));
-  const width = kind === 'phone' && small ? room - 20 : w;
+  const kind = small.matches ? 'phone' : document.querySelector('[name=kind]:checked').value, [w, h] = SIZES[kind], box = $('gadget');
   document.querySelector('.stage').dataset.kind = box.dataset.kind = kind;
-  Object.assign($('frame').style, { width: `${width}px`, height: `${h}px`, transform: `scale(${k})` });
-  Object.assign(box.style, { width: `${width * k + 20}px`, height: `${h * k + (kind === 'computer' ? 28 : 20)}px` });
+  if (small.matches) for (const e of [$('frame'), box]) e.removeAttribute('style');
+  else {
+    const pad = getComputedStyle(box.parentElement), room = box.parentElement.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight);
+    const k = Math.min(1, room / (w + 28), Math.max(innerHeight - 270, 430) / (h + 28));
+    Object.assign($('frame').style, { width: `${w}px`, height: `${h}px`, transform: `scale(${k})` });
+    Object.assign(box.style, { width: `${w * k + 20}px`, height: `${h * k + (kind === 'computer' ? 28 : 20)}px` });
+  }
   stage?.resize();
 }
-for (const r of document.querySelectorAll('[name=kind]')) r.onchange = () => { document.querySelector('.stage').dataset.kind = r.value; dress(); };
+for (const r of document.querySelectorAll('[name=kind]')) r.onchange = dress;
+// On a phone the app and the tank take turns.
+function view(name) {
+  document.querySelector('.stage').dataset.view = name;
+  $('show-app').setAttribute('aria-pressed', name === 'app'); $('show-tank').setAttribute('aria-pressed', name === 'tank');
+  dress();
+}
+$('show-app').onclick = () => view('app'); $('show-tank').onclick = () => view('tank');
+// Reload with the profile in the address, so that edits survive.
+const speak = async (l) => { setLang(l); history.replaceState(null, '', `${location.pathname}#p=${await pack($('yaml').value)}`); location.reload(); };
+$('lang').value = lang; $('lang').onchange = () => speak($('lang').value);
 
-$('example').append(...Object.entries(PROFILES).map(([id, y]) => new Option(parse(y).name, id)));
+$('example').append(...Object.entries(PROFILES).map(([id, y]) => new Option(t(parse(y).name), id)));
 $('example').onchange = () => { $('yaml').value = PROFILES[$('example').value]; history.replaceState(null, '', location.pathname); read(); };
 let typing;
 $('yaml').oninput = () => { clearTimeout(typing); typing = setTimeout(read, 250); };
@@ -163,9 +180,9 @@ $('year').oninput = refresh;
 $('unplug').onchange = () => { device.unplug($('unplug').value); showNow(); app?.poll(); };
 $('play').onclick = () => (playing ? stop() : play(minute, minute + 1440, 24000));
 $('live').onclick = () => { stop(); live = true; $('year').value = today(); refresh(); tick(); };
-$('share').onclick = async () => { const url = `${location.origin}${location.pathname}#p=${await pack($('yaml').value)}`; history.replaceState(null, '', url); copy(url, 'Link copied. It contains the whole profile.'); };
+$('share').onclick = async () => { const url = `${location.origin}${location.pathname}#p=${await pack($('yaml').value)}`; history.replaceState(null, '', url); copy(url, t('Link copied. It contains the whole profile.')); };
 $('save').onclick = () => { const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([$('yaml').value])), download: `${raw.id}.yaml` }); a.click(); URL.revokeObjectURL(a.href); };
-$('prompt').onclick = () => copy(`Use the heliarch skill to build the controller for this profile: firmware, web page and tests. Ask me about anything marked CONFIRM and about the wiring before writing code.\n\n\`\`\`yaml\n${$('yaml').value.trim()}\n\`\`\`\n`, 'Prompt copied. Paste it in Claude Code, with the skill installed.');
+$('prompt').onclick = () => copy(`Use the heliarch skill to build the controller for this profile: firmware, web page and tests. Ask me about anything marked CONFIRM and about the wiring before writing code.\n\n\`\`\`yaml\n${$('yaml').value.trim()}\n\`\`\`\n`, t('Prompt copied. Paste it in Claude Code, with the skill installed.'));
 addEventListener('resize', () => { if (at) paintStrip(); dress(); });
 await document.fonts.load('84px Forum').catch(() => {});
 try { stage = createScene($('scene')); } catch (e) { console.error(e); stage = null; $('scene').hidden = true; $('no3d').hidden = false; }
@@ -176,7 +193,7 @@ $('yaml').value = PROFILES['reef-8ch'];
 read();
 $('frame').src = 'app/';
 if (location.hash.startsWith('#p=')) {
-  try { $('yaml').value = await unpack(location.hash.slice(3)); read(); } catch { $('said').textContent = 'This link is damaged, so the page shows an example instead.'; }
+  try { $('yaml').value = await unpack(location.hash.slice(3)); read(); } catch { $('said').textContent = t('This link is damaged, so the page shows an example instead.'); }
 }
 dress(); tick();
 // Effects move by themselves.

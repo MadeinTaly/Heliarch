@@ -2,24 +2,24 @@
 
 # Heliarch
 
-**Decide the sun.** A blueprint for building ESP32 and ESP8266 controllers, firmware and web UI together, for enclosed
-living worlds: reef tanks, planted freshwater tanks, terrariums, greenhouses.
+Open specification for ESP32 and ESP8266 controllers that manage lighting, temperature, humidity and dosing in
+aquariums, terrariums and greenhouses.
 
-Heliarch is not a ready-made firmware. It is a set of precise instructions: describe your device in one YAML
-file, follow the guide, and you get a controller that behaves and speaks like every other Heliarch device.
+A single YAML profile declares outputs, sensors, automatic controls, protections and the daily schedule. Firmware,
+control app and wiring table are derived from it, and every device exposes the same self-describing interface over HTTP
+and MQTT. Heliarch does not distribute prebuilt firmware.
 
-**[Try it in the browser](https://madeintaly.github.io/Heliarch/)**: write a profile, watch its day in 3D, use its app
-on a simulated phone, tablet or computer, unplug a sensor and see what the protections do, share it all with a link.
-No hardware and nothing to install.
+**[Open the simulator](https://madeintaly.github.io/Heliarch/)**: edit a profile with real-time validation, run its
+24-hour schedule in 3D, operate the control app on a virtual device and verify how the protections respond to a sensor
+failure. It runs in the browser, in English and Italian.
 
-![A reef tank lit by its profile, with the lamp above it](docs/preview.png)
+![Simulator with a reef tank, its lamp and the control app](docs/preview.png)
 
-Everything is optional: any number of light channels or no lamp at all, with or without fans, sensors, pumps and
-heaters.
+All components are optional: any number of light channels, or none, with or without fans, sensors, pumps and heaters.
 
 ## With Claude Code
 
-The repository is also a skill. Install it, then describe what you want in your own words:
+The repository is also a skill. Install it, then describe the device to build:
 
 ```
 git clone https://github.com/MadeinTaly/Heliarch ~/.claude/skills/heliarch
@@ -28,8 +28,8 @@ cd ~/.claude/skills/heliarch && npm install
 
 > I keep a leopard gecko. I have an ESP32-C3, a heat mat and a small LED strip. Build me the controller.
 
-It asks for the facts it cannot guess, writes the profile, builds and tests firmware and UI, and tells you what is left
-to verify on the bench. Without it, the steps below are the same.
+The skill collects the missing details, writes the profile, builds and tests firmware and UI, and lists what remains to
+be verified on the bench. The same steps can be followed manually, as described below.
 
 ## How it works
 
@@ -83,11 +83,11 @@ Pins and thresholds are examples. Choose yours for your wiring, your species and
 ## Status
 
 Version 0.1, a draft. The behaviour comes from a lamp controller in daily use on a reef tank, generalised to other
-devices. The checker, app and playground are tested; no device has been built from these example profiles yet, so expect the contract to change before 1.0.
+devices. The checker, app and simulator are tested; no device has been built from these example profiles yet, so expect the contract to change before 1.0.
 
-## Working on the app and the playground
+## Working on the app and the simulator
 
-`npm run device -- profiles/terrarium.yaml` opens the [app](app) with a pretend device behind it.
+`npm run device -- profiles/terrarium.yaml` opens the [app](app) against a simulated device.
 
 `npm run site` builds it into `dist`, to be served by any static server. It runs the same checker as the command line.
 

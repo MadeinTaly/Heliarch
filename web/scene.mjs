@@ -175,6 +175,7 @@ export function createScene(canvas) {
     // Step back until lamp, tank and display fit.
     const need = 8.2 / (2 * Math.tan((camera.fov * Math.PI) / 360) * camera.aspect), away = Math.max(9, need);
     camera.position.sub(orbit.target).setLength(away).add(orbit.target);
+    scene.fog.near = away + 2; scene.fog.far = away + 13;
     camera.updateProjectionMatrix();
   }
 

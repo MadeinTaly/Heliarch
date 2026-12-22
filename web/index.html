@@ -3,83 +3,130 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Heliarch: decide the sun</title>
-<meta name="description" content="Write a day of light, heat and rain for an aquarium, terrarium or greenhouse, watch it happen, then build the ESP32 or ESP8266 controller that runs it.">
+<title>Heliarch: controllers for aquariums, terrariums and greenhouses</title>
+<meta name="description" content="Open specification, control app and simulator for ESP32 and ESP8266 controllers that manage lighting, temperature, humidity and dosing in aquariums, terrariums and greenhouses.">
 <meta name="theme-color" content="#0A1230">
 <link rel="icon" href="mark.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
-  <a class="brand" href="https://github.com/MadeinTaly/Heliarch"><img src="mark.svg" alt="" width="36" height="36">Heliarch</a>
-  <a href="https://github.com/MadeinTaly/Heliarch">Source and guide on GitHub</a>
+  <a class="brand" href="./"><img src="mark.svg" alt="" width="36" height="36">Heliarch</a>
+  <div class="links">
+    <a href="#guide" data-t>Guide</a>
+    <a href="https://github.com/MadeinTaly/Heliarch" data-t>GitHub</a>
+    <select id="lang" aria-label="Language"><option value="it">IT</option><option value="en">EN</option></select>
+  </div>
 </header>
 <main>
   <div class="title">
-    <h1>Decide the sun</h1>
-    <p>Write the day of a reef, a planted tank, a terrarium or a greenhouse. Try its app here, then build the ESP32 or ESP8266 controller that runs it.</p>
+    <h1 data-t>Controllers for aquariums, terrariums and greenhouses</h1>
+    <p data-t>An open specification for ESP32 and ESP8266 controllers that manage lighting, temperature, humidity and dosing. This simulator runs the control app against a virtual device.</p>
   </div>
-  <section class="stage" data-kind="phone" aria-label="The habitat and its app">
+  <section class="stage" data-kind="phone" data-view="app" aria-label="Heliarch">
+    <div class="swap">
+      <button id="show-app" type="button" aria-pressed="true" data-t>App</button>
+      <button id="show-tank" type="button" aria-pressed="false" data-t>Tank</button>
+    </div>
     <div class="sky">
       <canvas id="scene" aria-hidden="true"></canvas>
-      <p id="no3d" hidden>This browser cannot draw the 3D view. The app and the day still work.</p>
+      <p id="no3d" hidden data-t>This browser cannot draw the 3D view. The app and the day still work.</p>
     </div>
     <div class="app">
       <fieldset>
-        <legend>Open the app on</legend>
-        <label><input type="radio" name="kind" value="phone" checked>Phone</label>
-        <label><input type="radio" name="kind" value="tablet">Tablet</label>
-        <label><input type="radio" name="kind" value="computer">PC</label>
+        <legend data-t>Open the app on</legend>
+        <label><input type="radio" name="kind" value="phone" checked><span data-t>Phone</span></label>
+        <label><input type="radio" name="kind" value="tablet"><span data-t>Tablet</span></label>
+        <label><input type="radio" name="kind" value="computer"><span data-t>PC</span></label>
       </fieldset>
-      <div id="gadget"><iframe id="frame" title="The Heliarch app, connected to the simulated device"></iframe></div>
+      <div id="gadget"><iframe id="frame" title="Heliarch app"></iframe></div>
     </div>
   </section>
 
-  <section class="day" aria-label="Time of day">
+  <section class="day">
     <canvas id="strip" aria-hidden="true"></canvas>
     <input id="time" type="range" min="0" max="1439" step="1" value="720" aria-label="Time of day">
     <div class="hours" aria-hidden="true"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>
     <div class="controls">
-      <button id="play" type="button">Play the day</button>
-      <button id="live" type="button" hidden>Back to now</button>
-      <label id="unplugBox" hidden>Sensors <select id="unplug"></select></label>
-      <label id="yearBox" hidden>Season <input id="year" type="range" min="0" max="364" value="171"><output id="yearOut"></output></label>
+      <button id="play" type="button" data-t>Play the day</button>
+      <button id="live" type="button" hidden data-t>Back to now</button>
+      <label><span data-t>Habitat</span><select id="example"></select></label>
+      <label id="unplugBox" hidden><span data-t>Sensors</span><select id="unplug"></select></label>
+      <label id="yearBox" hidden><span data-t>Season</span><input id="year" type="range" min="0" max="364" value="171"><output id="yearOut"></output></label>
+    </div>
+  </section>
+
+  <section class="guide" id="guide">
+    <div class="lead">
+      <h2 data-t>Overview</h2>
+      <p data-t>Heliarch defines how an environmental controller is described, built and operated. A single YAML profile declares outputs, sensors, automatic controls, protections and the daily schedule. Firmware, control app and wiring table are all derived from that profile.</p>
+      <p data-t>All data on this page is simulated. No physical device is connected.</p>
+    </div>
+    <div>
+      <h2 data-t>Using the simulator</h2>
+      <ol>
+        <li data-t>Select a habitat. Each one loads a complete example profile.</li>
+        <li data-t>Run the 24-hour schedule with Play the day, or move the time cursor to a specific hour.</li>
+        <li data-t>Adjust individual light channels under Colour. Return to the day restores the schedule.</li>
+        <li data-t>Start timed lighting effects from Home.</li>
+        <li data-t>Edit times, levels and ramps under Day, then save.</li>
+        <li data-t>Disconnect a probe under Sensors to verify how the protections respond.</li>
+      </ol>
+    </div>
+    <div>
+      <h2 data-t>Applications</h2>
+      <dl>
+        <dt data-t>Reef</dt><dd data-t>Multichannel lighting, lunar cycle, coral acclimation, dosing, automatic top-off and leak detection.</dd>
+        <dt data-t>Freshwater</dt><dd data-t>Plant lighting, CO₂ injection synchronised with the photoperiod, heating with redundant limits.</dd>
+        <dt data-t>Reptiles</dt><dd data-t>Basking zone control, UVB photoperiod, night temperature drop, timed misting and seasonal variation.</dd>
+        <dt data-t>Plants</dt><dd data-t>Grow lighting, irrigation driven by soil moisture, ventilation and frost protection.</dd>
+      </dl>
+    </div>
+    <div>
+      <h2 data-t>Building a device</h2>
+      <ol>
+        <li data-t>Select a supported ESP32 or ESP8266 board, with drivers or relays rated for the loads and the required sensors.</li>
+        <li data-t>Adapt the profile below to the hardware. Pins, limits and protections are validated in real time.</li>
+        <li><span data-t>Install the Heliarch skill for Claude Code and submit the build prompt. It collects missing details, then generates and tests firmware and app.</span>
+          <pre tabindex="0">git clone https://github.com/MadeinTaly/Heliarch ~/.claude/skills/heliarch
+cd ~/.claude/skills/heliarch &amp;&amp; npm install</pre></li>
+        <li data-t>Validate the device on the bench with dummy loads before installation.</li>
+      </ol>
+      <p><span data-t>For manual development:</span> <a href="https://github.com/MadeinTaly/Heliarch/blob/main/GENERATE.md" data-t>Build guide</a>, <a href="https://github.com/MadeinTaly/Heliarch/blob/main/SPEC.md" data-t>Device contract</a>.</p>
+    </div>
+    <div>
+      <h2 data-t>Technical notes</h2>
+      <details><summary data-t>Firmware availability</summary><p data-t>Heliarch does not distribute prebuilt firmware: each device has its own, generated from its profile. The specification is at version 0.1. Validator, app and simulator are tested; the example profiles have not yet been verified on hardware.</p></details>
+      <details><summary data-t>Existing light fixtures</summary><p data-t>Fixtures with dimmable drivers can usually be integrated. Verify the driver output with the control signal disconnected, since some drivers default to full power.</p></details>
+      <details><summary data-t>Offline operation</summary><p data-t>Schedule, automatic controls and protections run on the device and remain active without a network connection.</p></details>
+      <details><summary data-t>Home Assistant integration</summary><p data-t>The specification includes MQTT discovery: outputs, sensors and thresholds are exposed as entities.</p></details>
+      <details><summary data-t>Electrical safety</summary><p data-t>Software protections do not replace hardware protections. Every heater requires an independent thermal cut-off and every supply a fuse. Mains wiring must be carried out by a qualified electrician.</p></details>
     </div>
   </section>
 
   <div class="work">
     <section class="write" aria-labelledby="h-write">
-      <h2 id="h-write">Describe the device</h2>
-      <label>Start from <select id="example"></select></label>
-      <label class="wide" for="yaml">Profile, in YAML</label>
+      <h2 id="h-write" data-t>Device profile</h2>
+      <label class="wide" for="yaml" data-t>YAML source</label>
       <textarea id="yaml" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" aria-describedby="verdict"></textarea>
       <div class="actions">
-        <button id="share" type="button">Copy link</button>
-        <button id="save" type="button">Download profile</button>
-        <button id="prompt" type="button">Copy build prompt</button>
+        <button id="share" type="button" data-t>Copy link</button>
+        <button id="save" type="button" data-t>Download profile</button>
+        <button id="prompt" type="button" data-t>Copy build prompt</button>
       </div>
       <p id="said" role="status"></p>
     </section>
     <section class="read">
       <div id="verdict" role="status"></div>
-      <h2>How it is wired</h2>
-      <div class="scroll"><table><thead><tr><th>Part</th><th>Connects to</th><th>Remember</th></tr></thead><tbody id="wiring"></tbody></table></div>
-      <h2>What it exposes</h2>
-      <p>Every device lists these fields over HTTP and MQTT, so Home Assistant, your own system or the app above can find and control it.</p>
+      <h2 data-t>Wiring</h2>
+      <div class="scroll"><table><thead><tr><th data-t>Part</th><th data-t>Connects to</th><th data-t>Notes</th></tr></thead><tbody id="wiring"></tbody></table></div>
+      <h2 data-t>Exposed fields</h2>
+      <p data-t>Each device publishes these fields over HTTP and MQTT for discovery and control by Home Assistant or other systems.</p>
       <p id="fields"></p>
     </section>
   </div>
-
-  <section class="build">
-    <h2>Build it</h2>
-    <p>Heliarch is a contract, a checker and a build guide. It is also a skill for Claude Code: install it, paste the build prompt, and it writes and tests firmware and web page for this profile.</p>
-    <pre tabindex="0">git clone https://github.com/MadeinTaly/Heliarch ~/.claude/skills/heliarch
-cd ~/.claude/skills/heliarch &amp;&amp; npm install</pre>
-    <p>Prefer to write it yourself? Follow the <a href="https://github.com/MadeinTaly/Heliarch/blob/main/GENERATE.md">build guide</a> and the <a href="https://github.com/MadeinTaly/Heliarch/blob/main/SPEC.md">device contract</a>.</p>
-    <p class="care">These devices switch heat, water and mains power next to living animals. Fit an independent cut-off on every heater, and test with a dummy load before the habitat.</p>
-  </section>
 </main>
-<footer>Heliarch by MadeinTaly. Contract, guide and brand CC BY 4.0, code MIT. Your profile stays in this page: a copied link carries it after the #, which browsers do not send to the server.</footer>
+<footer data-t>Heliarch by MadeinTaly. Contract, guide and brand CC BY 4.0, code MIT. Your profile stays in this page: a copied link carries it after the #, which browsers do not send to the server.</footer>
 <script type="module" src="app.js"></script>
 </body>
 </html>

@@ -11,7 +11,7 @@ export function createDevice(source, { now = () => new Date(), day = () => null 
   const device = describe(profile), field = new Map(device.fields.map((f) => [f.id, f])), started = Date.now();
   const thresholds = {}, unplugged = new Set(), tripped = new Map();
   const isLight = (id) => outputs.find((o) => o.id === id)?.role === 'light';
-  let points = profile.schedule?.points ?? [], manual = {}, set = { mode: 'auto', intensity: 100, preset: 'default', effect: 'none', cycle: 'none' };
+  let points = profile.schedule?.points ?? [], effectEnds = 0, manual = {}, set = { mode: 'auto', intensity: 100, preset: 'default', effect: 'none', cycle: 'none' };
   for (const c of controls) Object.assign(thresholds, { [`${c.id}_low`]: c.low, [`${c.id}_high`]: c.high }, c.night?.low !== undefined && { [`${c.id}_night_low`]: c.night.low, [`${c.id}_night_high`]: c.night.high });
 
   const plan = () => simulate({ ...profile, schedule: { points } }, { day: day() });
@@ -38,6 +38,7 @@ export function createDevice(source, { now = () => new Date(), day = () => null 
   function values() {
     const time = now(), minute = minuteOf(time), at = plan()(minute), v = {};
     for (const [id, until] of Object.entries(manual)) if (until.until && until.until * 1000 <= time) delete manual[id];
+    if (time / 1000 >= effectEnds) set.effect = 'none';
     const step = cycles.find((c) => c.id === set.cycle)?.steps[0], [depth, pace] = DIM[set.effect] ?? [0, 1], t = Date.now() / 1000 / pace;
     const sky = 1 - depth * (0.5 + 0.3 * Math.sin(t) + 0.2 * Math.sin(t * 2.3 + 1));
     for (const o of outputs) {
@@ -83,7 +84,7 @@ export function createDevice(source, { now = () => new Date(), day = () => null 
     for (const o of outputs) if (o.id in present) manual[o.id] = { value: present[o.id], until: 0 };
     for (const [id, x] of Object.entries(wanted)) {
       if (id in thresholds) thresholds[id] = x;
-      else if (id in set) set[id] = x;
+      else if (id in set) { set[id] = x; if (id === 'effect') effectEnds = now() / 1000 + (hold || 120) * 60; }
       else manual[id] = { value: x, until: hold ? Math.floor(now() / 1000) + hold * 60 : 0 };
     }
     if (wanted.preset) {

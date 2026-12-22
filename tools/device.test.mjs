@@ -27,6 +27,14 @@ test('a manual hold expires', () => {
   t = new Date(+t + 31 * 60000);
   assert.equal(fields(d).white, before);
 });
+test('an effect stops by itself', () => {
+  let t = noon();
+  const d = make('reef-8ch.yaml', () => t);
+  d.request('POST', '/api/fields', { values: { effect: 'clouds' }, hold_min: 30 });
+  assert.equal(fields(d).effect, 'clouds');
+  t = new Date(+t + 31 * 60000);
+  assert.equal(fields(d).effect, 'none');
+});
 test('a protection beats a manual command', () => {
   const d = make('reef-8ch.yaml');
   d.request('POST', '/api/fields', { values: { white: 90 } });
