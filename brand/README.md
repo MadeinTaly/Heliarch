@@ -1,6 +1,7 @@
 # Brand
 
-An H that is also a gateway, with the sun rising through it. `icon.svg` is the only logo, at every size.
+An H that is also a gateway, with the sun rising through it. One drawing, two files:
+`logo.svg`, transparent, inside dark pages; `icon.svg`, with its background, for app icons, favicons and light pages.
 
 | Name | Hex | Use |
 |---|---|---|

@@ -145,7 +145,7 @@ export async function start(root, request, speak = (l) => { setLang(l); location
         next.replaceChildren(...(lamps.length && then && then !== now ? [`${t('At {0} comes', hhmm(then.from))} `, el('b', { textContent: t(then.name) }), `, ${t('in {0}', span((then.from - m + 1440) % 1440))}.`] : lamps.length ? [t('No light schedule.')] : []));
         sky.replaceChildren(...(now?.name === 'Night' ? [moon(d)] : [])); sky.firstChild?.classList.add('moon');
       });
-      const brand = el('div', { className: 'brand' }, el('img', { src: 'icon.svg', alt: '' }), 'Heliarch');
+      const brand = el('div', { className: 'brand' }, el('img', { src: 'logo.svg', alt: '' }), 'Heliarch');
       return [
         el('section', { className: 'tank' }, ...water(), brand, sky, el('div', { className: 'head' }, el('div', {}, mode, title, since), power), ...(channels.children.length ? [channels] : []), ...(lamps.length ? strip() : [])),
         next, back(),
