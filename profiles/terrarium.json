@@ -1,0 +1,74 @@
+{
+  "$schema": "../profile.schema.json",
+  "heliarch": 1,
+  "id": "desert-terrarium",
+  "name": "Desert terrarium",
+  "kind": "terrarium",
+  "board": {
+    "chip": "esp32c3"
+  },
+  "outputs": [
+    {"id": "daylight", "label": "Daylight", "type": "pwm", "role": "light", "pin": 0, "safe": 0, "cct_k": 6500, "max_w": 30},
+    {"id": "uvb", "label": "UVB", "type": "relay", "role": "uv", "pin": 1, "safe": false, "max_w": 24},
+    {"id": "basking", "label": "Basking lamp", "type": "relay", "role": "heater", "pin": 3, "safe": false, "max_w": 75},
+    {"id": "mister", "label": "Misting", "type": "relay", "role": "mister", "pin": 4, "safe": false, "max_w": 20}
+  ],
+  "sensors": [
+    {"id": "basking_temp", "label": "Basking spot", "role": "temperature", "driver": "ds18b20", "pin": 5, "unit": "°C", "min": -10, "max": 110, "stale_s": 30},
+    {"id": "air_temp", "label": "Air", "role": "temperature", "driver": "sht31", "sda": 6, "scl": 7, "address": "0x44", "unit": "°C", "min": -20, "max": 80, "stale_s": 60},
+    {
+      "id": "air_humidity",
+      "label": "Humidity",
+      "role": "humidity",
+      "driver": "sht31",
+      "sda": 6,
+      "scl": 7,
+      "address": "0x44",
+      "unit": "%",
+      "min": 0,
+      "max": 100,
+      "stale_s": 60
+    }
+  ],
+  "controls": [
+    {
+      "id": "basking_heat",
+      "label": "Basking heat",
+      "sensor": "basking_temp",
+      "output": "basking",
+      "action": "raise",
+      "low": 36,
+      "high": 38,
+      "limits": {"min": 25, "max": 42},
+      "max_on_s": 14400,
+      "min_off_s": 60
+    },
+    {
+      "id": "misting",
+      "label": "Humidity",
+      "sensor": "air_humidity",
+      "output": "mister",
+      "action": "raise",
+      "low": 30,
+      "high": 35,
+      "limits": {"min": 20, "max": 70},
+      "max_on_s": 20,
+      "min_off_s": 1800
+    }
+  ],
+  "protections": [
+    {"id": "overheat", "label": "Basking spot too hot", "sensor": "basking_temp", "above": 45, "clear": 38, "on_stale": true, "latch_after": 3, "force": {"basking": false}}
+  ],
+  "schedule": {
+    "points": [
+      {"at": "08:00", "values": {"daylight": 80}, "ramp_min": 30},
+      {"at": "10:00", "values": {"uvb": true}},
+      {"at": "16:00", "values": {"uvb": false}},
+      {"at": "20:00", "values": {"daylight": 0}, "ramp_min": 30}
+    ]
+  },
+  "year": [
+    {"on": "01-15", "day_min": 600, "intensity": 80},
+    {"on": "06-21", "day_min": 840, "intensity": 100}
+  ]
+}

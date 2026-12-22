@@ -1,0 +1,15 @@
+{
+  "name": "heliarch",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Blueprint for ESP32 controllers of aquariums, terrariums and greenhouses",
+  "license": "(CC-BY-4.0 AND MIT)",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "check": "node tools/heliarch.mjs check",
+    "describe": "node tools/heliarch.mjs describe",
+    "test": "node --test"
+  },
+  "devDependencies": { "ajv": "^8.17.1" }
+}
