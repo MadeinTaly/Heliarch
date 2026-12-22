@@ -54,6 +54,6 @@ Specification, guide, schema, profiles and brand are licensed under [CC BY 4.0](
 what you build from them, as long as you credit the source. This line is enough, in the documentation or on the
 device's information page:
 
-> Based on [Heliarch](https://github.com/MadeinTaly/HELIARCH) by MadeinTaly, CC BY 4.0
+> Based on [Heliarch](https://github.com/MadeinTaly/Heliarch) by MadeinTaly, CC BY 4.0
 
 If you changed the specification, say so. The code in `tools` is under the [MIT license](tools/LICENSE).
