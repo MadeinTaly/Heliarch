@@ -1,4 +1,4 @@
-<p align="center"><img src="brand/icon.svg" width="160" alt="Heliarch"></p>
+![Heliarch: controllers for aquariums, terrariums and greenhouses](docs/cover.jpg)
 
 # Heliarch
 
