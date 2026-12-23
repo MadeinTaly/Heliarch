@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=../profile.schema.json
+# A reef lamp the firmware in firmware/ can already run. Passwords go in firmware/heliarch/secrets.h.
+heliarch: 1
+id: reef-lamp
+name: Reef lamp
+kind: marine
+board: {model: esp32-c3-supermini, led: 8}
+outputs:
+  - {id: amber, key: A, label: Amber, type: pwm, role: light, pin: 0, safe: 0, peak_nm: 597, max_w: 11, freq_hz: 1000, max_duty: 95}
+  - {id: blue, key: B, label: Blue, type: pwm, role: light, pin: 6, safe: 0, peak_nm: 470, max_w: 60, freq_hz: 1000, max_duty: 95}
+  - {id: white, key: W, label: White, type: pwm, role: light, pin: 20, safe: 0, cct_k: 10000, max_w: 70, freq_hz: 1000, max_duty: 95}
+  - {id: fan, label: Fan, type: pwm, role: fan, driver: tc664, sda: 21, scl: 5, address: "0x1B", safe: 100, min_on: 35, max_w: 2.6}
+sensors:
+  - {id: lamp_temp, label: Temperature, role: temperature, driver: tcn75a, sda: 21, scl: 5, address: "0x48", unit: °C, min: 0, max: 125, stale_s: 10}
+cooling: {sensor: lamp_temp, output: fan, target: 40, max_target: 45, from: 35, full: 45}
+protections:
+  - {id: overheat, label: Overheating, sensor: lamp_temp, above: 60, clear: 45, on_stale: true, latch_after: 3, force: {amber: 0, blue: 0, white: 0, fan: 100}}
+schedule:
+  points:
+    - {at: "10:00", values: {amber: 0, blue: 100, white: 0}, ramp_min: 30}
+    - {at: "11:00", values: {amber: 0, blue: 100, white: 20}, ramp_min: 60}
+    - {at: "13:00", values: {amber: 100, blue: 100, white: 80}, ramp_min: 120}
+    - {at: "17:00", values: {amber: 50, blue: 100, white: 20}, ramp_min: 240}
+    - {at: "19:00", values: {amber: 5, blue: 25, white: 3}, ramp_min: 120}
+    - {at: "20:30", values: {amber: 0, blue: 0.3, white: 0}, ramp_min: 90}
+effects: [clouds, rain, lightning, storm, ripple, fog]
+cycles:
+  - {id: acclimation, label: Coral acclimation, steps: [{days: 28, from: 30, to: 100}]}
+  - {id: cyano, label: Cyanobacteria, steps: [{days: 3, from: 0, to: 0}, {days: 4, from: 0, to: 100, shorter_min: 120}]}
+  - {id: dino, label: Dinoflagellates, steps: [{days: 3, from: 0, to: 0}, {days: 7, from: 50, to: 100, shorter_min: 240}]}

@@ -13,9 +13,9 @@ export const { chips: CHIPS, boards: BOARDS } = data;
 export function resolve(p) {
   const board = BOARDS[p.board?.model];
   if (!board) return p;
-  const gpio = (x) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, ['pin', 'sda', 'scl', 'oe'].includes(k) ? board.labels?.[v] ?? v : v]));
-  const q = { ...p, board: { chip: board.chip, ...p.board } };
-  for (const k of ['expanders', 'outputs', 'sensors']) if (p[k]) q[k] = p[k].map(gpio);
+  const gpio = (x) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, ['pin', 'sda', 'scl', 'oe', 'led'].includes(k) ? board.labels?.[v] ?? v : v]));
+  const q = { ...p, board: gpio({ chip: board.chip, ...p.board }) };
+  for (const k of ['expanders', 'outputs', 'sensors', 'watch']) if (p[k]) q[k] = p[k].map(gpio);
   return q;
 }
 
@@ -58,6 +58,11 @@ export function check(profile) {
       if (is8266 && o.pin === 16 && !(o.type === 'relay' && o.active_low)) err.push(`${o.id}: GPIO16 on esp8266 only suits an active_low relay`);
       continue;
     }
+    if (o.driver) {
+      usePin(o.sda, o.id, { output: true, shared: 'SDA' });
+      usePin(o.scl, o.id, { output: true, shared: 'SCL' });
+      continue;
+    }
     if (!exp.has(o.expander)) err.push(`${o.id}: unknown expander "${o.expander}"`);
     const ch = `${o.expander}/${o.channel}`;
     if (channels.has(ch)) err.push(`${o.id}: channel ${ch} is already used`);
@@ -77,6 +82,10 @@ export function check(profile) {
     if (i2c) { usePin(s.sda, s.id, { output: true, shared: 'SDA' }); usePin(s.scl, s.id, { output: true, shared: 'SCL' }); }
     if (s.min >= s.max) err.push(`${s.id}: min must be below max`);
   }
+  // Watched pins are never driven, so strapping pins are fine here.
+  for (const w of p.watch ?? []) if (used.has(w.pin)) err.push(`watch: GPIO${w.pin} is already used`);
+  if (p.board.led !== undefined && used.has(p.board.led)) err.push(`board.led: GPIO${p.board.led} is already used`);
+  if (p.cooling && !(sens.has(p.cooling.sensor) && out.has(p.cooling.output))) err.push('cooling: unknown sensor or output');
   const roms = sensors.map((s) => s.rom).filter(Boolean);
   if (new Set(roms).size !== roms.length) err.push('sensors: repeated rom');
   const driven = new Set();

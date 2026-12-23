@@ -1,0 +1,1505 @@
+// Heliarch firmware. Everything that belongs to one device comes from profile.h, generated from its YAML profile.
+#include <WiFi.h>
+#include <WebServer.h>
+#include <ESPmDNS.h>
+#include <ArduinoOTA.h>
+#include <DNSServer.h>
+#include <Preferences.h>
+#include <Update.h>
+#include <ArduinoJson.h>
+#include <HTTPClient.h>
+#include <esp_ota_ops.h>
+#include <Wire.h>
+#include <mqtt_client.h>
+#include <time.h>
+#include <esp_task_wdt.h>
+#include <sys/time.h>
+#if __has_include("secrets.h")
+#include "secrets.h"  // optional: WIFI_SSID, WIFI_PASS and AP_PASS here win over the profile, for profiles that are published
+#endif
+#include "core.h"
+#ifndef AP_PASS
+#error "set firmware.password in the profile, or AP_PASS in secrets.h"
+#endif
+
+#define FW "1.5.1"  // MAJOR.MINOR.PATCH
+const int BITS = 14, MAXD = (1 << BITS) - 1;  // 14 bits = the C3 LEDC maximum
+const int DUTY_MAX = MAXD * MAX_DUTY_PCT / 100;  // some drivers switch off near 100 % duty
+
+WebServer server(80);
+DNSServer dns;
+Preferences prefs;
+bool portal = false;
+uint32_t wifiStart = 0, wifiUpAt = 0;
+
+// ---------- history for the charts ----------
+// One sample every 10 minutes, last 3 days. A copy is kept by the broker as a retained MQTT message: after a restart it is
+// read back from there, without wearing the flash.
+const int HISTN = 432;
+HistRow hist[HISTN];
+uint32_t histSeq = 0;
+enum { HIST_WAIT, HIST_ARRIVED, HIST_DONE };
+volatile int histRx = HIST_WAIT;  // nothing is published until DONE: it would overwrite the copy before it is read
+HistRow *histIn = nullptr;
+volatile int histInN = 0;
+volatile uint32_t mqttUpAt = 0;
+const char *HIST_TOPIC = P_TOPIC "/history";
+
+// ---------- MQTT (Home Assistant) ----------
+esp_mqtt_client_handle_t mqtt = nullptr;
+volatile bool mqttUp = false;
+String mqttUri = P_MQTT;
+String uiUrl = P_UI_URL;  // must end with /
+// Time zone as a POSIX rule (the one the ESP understands) and an IANA name (only shown in the interface).
+String tzRule = P_TZ_RULE, tzName = P_TZ_NAME;
+void mqttPub(const char *topic, const String &payload, bool retain = false) {
+  if (mqtt && mqttUp) esp_mqtt_client_enqueue(mqtt, topic, payload.c_str(), payload.length(), 0, retain, true);  // queued: the loop does not wait for the network
+}
+
+// ---------- log with sequence numbers ----------
+const int LOGN = 150;
+String logBuf[LOGN];
+uint32_t logSeq = 0;
+uint32_t logFirst() { return logSeq > LOGN ? logSeq - LOGN : 0; }  // oldest line still in memory
+bool timeOk = false;
+struct tm localNow() { time_t now = time(nullptr); struct tm t; localtime_r(&now, &t); return t; }
+const char *tf(bool b) { return b ? "true" : "false"; }
+String jnum(float v, int dec = 2) { return isnan(v) ? String("null") : String(v, (unsigned)dec); }
+String chText(const Color &c) { String s; for (int i = 0; i < NCH; i++) s += String(i ? " " : "") + CH_KEY[i] + String(c.v[i], 0u); return s; }
+void logf(const char *fmt, ...) {
+  char b[200];
+  va_list a; va_start(a, fmt); vsnprintf(b, sizeof b, fmt, a); va_end(a);
+  char ts[24];
+  if (timeOk) { struct tm t = localNow(); strftime(ts, sizeof ts, "%d/%m %H:%M:%S", &t); }
+  else snprintf(ts, sizeof ts, "+%lus", millis() / 1000);
+  String line = String(ts) + " " + b;
+  Serial.println(line);
+  logBuf[logSeq % LOGN] = line;
+  logSeq++;
+  if (mqttUp) mqttPub(P_TOPIC "/log", b);
+}
+
+// ---------- state ----------
+const int MAX_STEPS = 64, MAX_FX = 32;
+Step sched[MAX_STEPS];
+int nSteps = 0;
+uint32_t schedHash = 0;
+Color lastSaved{}, out{}, manualTarget{};
+float master = 100, cal[NCH], gammaV = 1.0f;
+bool effectsEnabled = true;
+int effectsCap = 100, pwmHz = PWM_HZ;
+bool manual = false;
+uint32_t manualUntil = 0;  // millis; 0 = until it returns to AUTO
+uint32_t manualExp = 0;    // epoch; survives a restart, 0 = no expiry
+Color blendFrom{};
+uint32_t blendStart = 0, blendDur = 0;
+int lastDuty[NCH];
+
+// Effect windows from the schedule.
+struct FxWin { uint32_t start, len; uint8_t id, intensity, speed; };
+FxWin fxWin[MAX_FX];
+int nFx = 0;
+const char *FXN[] = {"clouds", "rain", "lightning", "storm", "ripple", "fog", "moon"};
+int fxId(const char *n) { for (int i = 0; i <= FX_MOON; i++) if (!strcmp(n, FXN[i])) return i; return -1; }
+
+uint32_t fnv(const uint8_t *p, size_t n) { uint32_t h = 2166136261u; while (n--) { h ^= *p++; h *= 16777619u; } return h; }
+
+const uint32_t BOOT_RAMP_MS = 60000;
+void startBlend(uint32_t ms) { blendFrom = out; blendStart = millis(); blendDur = ms; }
+
+uint64_t uptimeMs() { return esp_timer_get_time() / 1000; }  // millis() wraps after 49.7 days
+uint32_t sodSaved = 43200;  // time of day saved every 10 minutes: the internal clock when the real time is missing
+uint32_t secOfDay() {
+  if (!timeOk) return virtualSec(sodSaved, uptimeMs());
+  struct tm t = localNow();
+  return t.tm_hour * 3600 + t.tm_min * 60 + t.tm_sec;
+}
+
+// ---------- experimental: acclimation and algae treatments ----------
+// The start is stored as a local civil day; today's light factor and photoperiod cut are recomputed every minute.
+// *Pause = day the cycle was stopped (0 = not paused): paused days do not count when it resumes.
+struct ExpCfg { uint8_t accOn, accWeeks, accStartPct, trOn, trType, pad[3]; int32_t accStart, trStart, accPause, trPause; };
+const ExpCfg EXP_DEF{0, ACC_WEEKS, ACC_START, 0, 0, {}, 0, 0, 0, 0};
+ExpCfg expCfg = EXP_DEF;
+long expToday = 0;  // today's civil day (0 = the time was never known)
+float expK = 1;
+uint32_t expCut = 0, litD0 = 0, litLen = 0;
+bool expActive() { return expCfg.accOn || expCfg.trOn; }
+void saveExp() { prefs.putBytes("exp", &expCfg, sizeof expCfg); }
+void schedChanged() { schedHash = fnv((const uint8_t *)sched, nSteps * sizeof(Step)); litWindow(sched, nSteps, litD0, litLen); }
+void expUpdate() {
+  float k = 1; uint32_t cut = 0;
+  if (timeOk) {
+    struct tm t = localNow();
+    expToday = civilDays(t.tm_year + 1900, t.tm_mon + 1, t.tm_mday);
+    if (expCfg.trOn) {
+      int day = cycleDay(expCfg.trStart, expToday);
+      if (trPhase(expCfg.trType, day) == TR_DONE) { expCfg.trOn = 0; expCfg.trPause = 0; saveExp(); logf("treatment %s finished", TRN[expCfg.trType]); }
+      else { k = trFactor(expCfg.trType, day); cut = trCutSec(expCfg.trType, day); }
+    }
+    int accDay = cycleDay(expCfg.accStart, expToday);
+    if (expCfg.accOn && accDay > expCfg.accWeeks * 7) { expCfg.accOn = 0; expCfg.accPause = 0; saveExp(); logf("acclimation finished"); }
+    if (!expCfg.trOn && expCfg.accOn) k = accFactor(expCfg.accWeeks, expCfg.accStartPct, accDay);  // the treatment wins
+    static float savedK = -1; static uint32_t savedCut;
+    if (expActive() && (k != savedK || cut != savedCut)) { savedK = k; savedCut = cut; prefs.putFloat("expk", k); prefs.putUInt("expcut", cut); }
+  } else if (expActive()) {
+    // Without the time the day is unknown: the light of the last known day stays, never the full day.
+    k = prefs.getFloat("expk", expCfg.trOn ? 0 : expCfg.accStartPct / 100.0f); cut = prefs.getUInt("expcut", 0);
+  }
+  if (k != expK || cut != expCut) {
+    logf("experimental: light %d%%, photoperiod -%u min", (int)roundf(k * 100), (unsigned)(cut / 60));
+    expK = k; expCut = cut;
+    if (!manual) startBlend(3000);
+  }
+}
+// A manual colour or a new schedule replaces the experimental cycle: it stops but keeps its start (it can be resumed).
+void expStop(const char *why) {
+  if (!expActive()) return;
+  if (expCfg.accOn) expCfg.accPause = expToday;
+  if (expCfg.trOn) expCfg.trPause = expToday;
+  expCfg.accOn = expCfg.trOn = 0; saveExp(); expK = 1; expCut = 0;
+  logf("experimental stopped: %s", why);
+}
+uint32_t schedSec() { return warpSec(secOfDay(), litD0, litLen, expCut); }
+
+// "Moon" slot active: slot light x tonight's moon (without the time the phase is unknown: full slot).
+float moonK(uint32_t sec) {
+  if (!timeOk) return 1;
+  for (int i = 0; i < nFx; i++) {
+    if (fxWin[i].id != FX_MOON) continue;
+    uint32_t pos = (sec + DAY - fxWin[i].start) % DAY;
+    if (pos < fxWin[i].len) return moonFactor(moonAge((long long)time(nullptr) - pos), pos, fxWin[i].len);
+  }
+  return 1;
+}
+
+Color base() {
+  if (manual) return manualTarget;
+  switch (baseSource(timeOk, uptimeMs(), nSteps)) {
+    case BASE_SCHEDULE: { uint32_t s = schedSec(); return scaled(scheduleAt(sched, nSteps, s), expK * moonK(s)); }
+    case BASE_DARK: return Color{};
+    default: return lastSaved;
+  }
+}
+
+float dutyF(int c, const Color &o) {
+  float x = o.v[c] / 100 * master / 100 * cal[c] / 100;
+  if (x <= 0) return 0;
+  if (x >= 1) return DUTY_MAX;
+  return powf(x, gammaV) * DUTY_MAX;
+}
+int dutyOf(int c, const Color &o) { return (int)(dutyF(c, o) + 0.5f); }
+// Dithering: the fraction accumulates and now and then adds +1 -> no visible steps in dim light.
+float ditherAcc[NCH] = {};
+int dither(int c, float d) {
+  int n = (int)d;
+  ditherAcc[c] += d - n;
+  if (ditherAcc[c] >= 1) { ditherAcc[c] -= 1; n++; }
+  return n > DUTY_MAX ? DUTY_MAX : n;
+}
+
+// ---------- thermal failsafe (independent of mode/schedule/effects/master) ----------
+// > TH_CRIT: lights at zero and fan at 100%, output only: mode/schedule/manual stay as they were. Below TH_OK it resumes gently.
+// 3 trips, each within 24 h of the previous one = locked until released (cleared 24 h after the last trip).
+// Silent sensor: fan at 100% and lights capped at 50%; if the fan does not take the command (dead I2C bus) lights at zero.
+bool thermTrip = false, thermLock = false, sensorLost = false;
+uint32_t thermChange = 0, tripLast = 0;  // tripLast: seconds of the last trip (epoch if tripEpoch, otherwise uptime)
+int tripCount = 0;
+bool tripEpoch = false;
+float thermK = 1;  // final multiplier of the lights, 2 s ramp
+bool tc664 = false, fanOff = false, fanErr = false;  // fanOff: TC664 in shutdown (CONFIG bit0), fan stopped; fanErr: last command not delivered
+float thermTarget() { return thermTrip || thermLock || (sensorLost && tc664 && (fanOff || fanErr)) ? 0 : 1; }
+
+// ---------- effects ----------
+// Manual (API) wins over the schedule's windows. 4 s fade in, 5 s fade out, never a jump except lightning.
+struct Fx { int id = -1, in = 50, sp = 50; uint32_t seed = 1, start = 0, dur = 0, stopAt = 0; bool manual = false; } fx;
+Color shown{};
+
+// elapsedMs/seed: in schedule slots the pattern follows the clock (same again after a restart).
+void fxStart(int id, int in, int sp, uint32_t durMs, bool man, uint32_t elapsedMs = 0, uint32_t seed = 0) {
+  if (fx.id == id && fx.in == in && fx.sp == sp && !fx.stopAt && fx.manual == man && fx.dur == durMs) return;
+  fx.id = id; fx.in = in; fx.sp = sp; fx.dur = durMs; fx.manual = man; fx.stopAt = 0;
+  fx.start = millis() - elapsedMs; fx.seed = seed ? seed : esp_random();
+  logf("effect %s int %d speed %d %s%s", FXN[id], in, sp, man ? "manual" : "from schedule", durMs ? "" : " (endless)");
+}
+void fxStop(const char *why) {
+  if (fx.id < 0 || fx.stopAt) return;
+  fx.stopAt = millis();
+  logf("effect %s stop (%s)", FXN[fx.id], why);
+}
+
+// Effect window of the schedule active now, if any.
+int fxWindowNow() {
+  if (!timeOk) return -1;
+  uint32_t sec = schedSec();
+  for (int i = 0; i < nFx; i++) if (fxWin[i].id != FX_MOON && (sec + DAY - fxWin[i].start) % DAY < fxWin[i].len) return i;
+  return -1;
+}
+
+const uint32_t FX_OUT_MS = 5000;
+void fxTick() {
+  uint32_t now = millis();
+  if (expActive()) fxStop("experimental");  // the cycle is strict: no effects over it
+  if (fx.id >= 0 && !fx.stopAt && fx.manual && fx.dur && now - fx.start >= fx.dur) fxStop("duration over");
+  if (fx.stopAt && now - fx.stopAt >= FX_OUT_MS) { fx.id = -1; fx.stopAt = 0; }
+  if (!fx.manual || fx.id < 0) {
+    int w = effectsEnabled && !manual && !expActive() ? fxWindowNow() : -1;
+    if (w >= 0) {
+      const FxWin &f = fxWin[w];
+      uint32_t inWin = (schedSec() + DAY - f.start) % DAY;
+      // duration = the whole slot (the storm spreads arrival/peak/departure over it)
+      fxStart(f.id, f.intensity, f.speed, f.len * 1000UL, false, inWin * 1000UL, f.start * 31 + f.id + 1);
+    }
+    else if (fx.id >= 0 && !fx.manual) fxStop("window over");
+  }
+}
+
+void writeDuty(int c, int d) { if (d != lastDuty[c]) { ledcWrite(CH[c], d); lastDuty[c] = d; } }
+
+void render() {
+  Color b = base();
+  if (blendDur) {
+    float k = (float)(millis() - blendStart) / blendDur;
+    if (k >= 1) { blendDur = 0; out = b; }
+    else for (int i = 0; i < NCH; i++) out.v[i] = lerpf(blendFrom.v[i], b.v[i], k);
+  } else out = b;
+
+  shown = out;
+  bool flash = false; float peak = 0;
+  if (fx.id >= 0 && effectsEnabled) {
+    uint32_t now = millis(), el = now - fx.start;
+    float mix = fx.stopAt ? 1 - (now - fx.stopAt) / (float)FX_OUT_MS : el / 4000.0f;
+    mix = mix < 0 ? 0 : mix > 1 ? 1 : mix;
+    FxOut o = applyFx(fx.id, out, fx.seed, el, fx.in, fx.sp, fx.dur, mix);
+    shown = o.c;
+    // lightning: at most 45 min in a row, then a 15 min pause (repeats like this for hours)
+    bool rest = (fx.id == FX_LIGHTNING || fx.id == FX_STORM) && (el / 60000) % 60 >= 45;
+    if (o.flash && !rest) { flash = true; peak = o.flashPeak; }
+  }
+  float tt = thermTarget();
+  static uint32_t lastTherm;
+  uint32_t nowT = millis();
+  thermK = thermStep(thermK, tt, (nowT - lastTherm) / 1000.0f);  // down in ~1 s, up in ~5 s: after the failsafe the light comes back gently
+  lastTherm = nowT;
+  if (thermK < 1 || tt < 1) { flash = false; shown = scaled(shown, thermK); }
+  for (int c = 0; c < NCH; c++) {
+    int d = dither(c, dutyF(c, shown));
+    if (flash) {
+      // peak outside master/gamma, but capped: master < 50 -> at most master x 2
+      float cap = effectsCap / 100.0f, lim = master < 50 ? master * 2 / 100 : 1;
+      float top = (cap < lim ? cap : lim) * CH_FLASH[c] * cal[c] / 100 * DUTY_MAX;
+      d = (int)flashDuty(d, peak, top);
+    }
+    writeDuty(c, thermalDuty(d, DUTY_MAX, thermTrip || thermLock, sensorLost, thermK));  // last step: applies to everything
+  }
+}
+
+void saveLast(bool force, const Color *src = nullptr) {  // src: destination colour (out is still ramping)
+  const Color &o = src ? *src : out;
+  Color c;
+  for (int i = 0; i < NCH; i++) c.v[i] = roundf(o.v[i]);
+  if (!force && memcmp(&c, &lastSaved, sizeof c) == 0) return;
+  lastSaved = c;
+  prefs.putBytes("last2", &lastSaved, sizeof lastSaved);
+}
+
+// Before an intended restart: ramp to dark in 1 s, dark is better than a flash.
+void fadeToBlack() {
+  saveLast(true);
+  prefs.putUInt("sod", secOfDay());
+  Color f = scaled(out, thermK);
+  for (int i = 20; i >= 0; i--) {
+    Color c = scaled(f, i / 20.0f);
+    for (int k = 0; k < NCH; k++) ledcWrite(CH[k], thermalDuty(dutyOf(k, c), DUTY_MAX, thermTrip || thermLock, sensorLost, thermK));
+    delay(50);
+  }
+  for (int k = 0; k < NCH; k++) lastDuty[k] = -1;
+}
+
+// Current colour of the schedule saved at once as the last colour (needs a valid time).
+void saveBaseNow() {
+  if (manual || !timeOk || !nSteps) return;
+  Color b = scheduleAt(sched, nSteps, secOfDay());
+  saveLast(false, &b);
+}
+
+// Manual survives a restart (smart plug on a timer): flag, colour and expiry as epoch.
+// keepExp: a manual that does not replace the cycle (protective switch-off by the interface). A hold is temporary: the cycle stays.
+void persistManual(int holdMin, bool keepExp = false) {
+  if (!holdMin && !keepExp) expStop("manual colour");
+  manualExp = manualExpiryEpoch(holdMin, timeOk, time(nullptr));
+  if (holdMin > 0 && !manualExp) logf("hold not saved: time unknown, manual stays until AUTO");
+  prefs.putBool("man", true);
+  prefs.putBytes("mantgt", &manualTarget, sizeof manualTarget);
+  prefs.putUInt("manexp", manualExp);
+}
+void clearManual() { manualExp = 0; prefs.putBool("man", false); prefs.putUInt("manexp", 0); }
+bool manualIsOff() { return manual && bright(manualTarget) == 0; }
+
+void saveConfig() {
+  prefs.putFloat("master", master);
+  prefs.putFloat("gamma", gammaV);
+  prefs.putBytes("cal", cal, sizeof cal);
+  prefs.putBool("fxon", effectsEnabled);
+  prefs.putInt("fxcap", effectsCap);
+  prefs.putInt("pwmhz", pwmHz);
+}
+
+// ---------- I2C: TCN75A temperature, TC664 fan ----------
+int i2cSda = -1, i2cScl = -1, tcnAddr = -1, i2cErr = 0;
+float tempC = NAN;
+String i2cFound;
+void i2cOpen(int sda, int scl) { Wire.end(); Wire.begin(sda, scl, 50000); Wire.setTimeOut(20); }
+bool i2cScanWith(int sda, int scl) {
+  i2cOpen(sda, scl);
+  String f; bool any = false;
+  for (int a = 0x08; a < 0x78; a++) {
+    Wire.beginTransmission(a);
+    if (Wire.endTransmission() == 0) { any = true; f += String(f.length() ? "," : "") + "0x" + String(a, HEX); if (a == TEMP_ADDR) tcnAddr = a; if (a == TC664) tc664 = true; }
+  }
+  if (any) { i2cSda = sda; i2cScl = scl; i2cFound = f; }
+  return any;
+}
+void i2cInit() {
+  if (!HAS_TEMP) return;
+  if (!i2cScanWith(I2C_SDA, I2C_SCL)) { Wire.end(); sensorLost = true; logf("FAILSAFE: I2C silent on GPIO%d/%d, lights at 50%%", I2C_SDA, I2C_SCL); return; }
+  logf("I2C SDA=%d SCL=%d: %s%s%s", i2cSda, i2cScl, i2cFound.c_str(), tcnAddr >= 0 ? " (TCN75A)" : "", tc664 ? " (TC664)" : "");
+  if (tcnAddr < 0) { sensorLost = true; logf("FAILSAFE: no temperature sensor, lights at 50%%"); }
+}
+int i2cRead(int addr, int reg, int n, uint8_t *buf) {
+  Wire.beginTransmission(addr); Wire.write(reg);
+  if (Wire.endTransmission(false)) return -1;
+  if (Wire.requestFrom(addr, n) != n) return -1;
+  for (int i = 0; i < n; i++) buf[i] = Wire.read();
+  return n;
+}
+void thermCheck() {
+  uint32_t now = millis();
+  if (!thermTrip && tempC > TH_CRIT) {
+    thermTrip = true; thermChange = now;
+    bool ep = timeOk; long long tn = ep ? (long long)time(nullptr) : (long long)(uptimeMs() / 1000);
+    tripCount = tripCountNext(tripCount, tripLast, tripEpoch, tn, ep);
+    tripLast = (uint32_t)tn; tripEpoch = ep;
+    prefs.putInt("thcnt", tripCount); prefs.putUInt("thlast", tripLast); prefs.putBool("thepo", tripEpoch);
+    if (tripCount >= THERM_LOCK_TRIPS) { thermLock = true; prefs.putBool("thlock", true); }
+    logf("FAILSAFE: %.1f C > %.0f: lights off, fan 100%%%s", tempC, TH_CRIT, thermLock ? " - LOCKED (3 times in 24 h)" : "");
+  } else if (thermTrip && tempC < TH_OK) {
+    thermTrip = false; thermChange = now;
+    logf("failsafe: %.1f C < %.0f, lights back on%s", tempC, TH_OK, thermLock ? " - still LOCKED" : "");
+  }
+}
+
+void readTemp() {
+  uint8_t b[2];
+  if (tcnAddr < 0) return;
+  float t = i2cRead(tcnAddr, 0x00, 2, b) == 2 ? (int16_t)((b[0] << 8) | b[1]) / 256.0f : NAN;
+  if (!(t >= 0 && t <= 125)) {  // failed or out of range reading = silent sensor
+    bool wasLost = sensorLost;
+    if (!sensorLost) logf("FAILSAFE: temperature sensor silent, fan 100%% and lights at 50%%");
+    sensorLost = true; tempC = NAN;
+    if (!wasLost) fanApply();
+    if (++i2cErr % 3 == 0) {  // stuck bus: restart it every 3 errors in a row
+      i2cOpen(i2cSda, i2cScl);
+      if (i2cErr == 3) logf("I2C restarted");
+    }
+    return;
+  }
+  i2cErr = 0;
+  if (sensorLost) { sensorLost = false; logf("temperature sensor back"); }
+  if (isnan(tempC) || fabsf(t - tempC) >= 1.0f) logf("temperature %.1f C", t);
+  tempC = t;
+  thermCheck();
+}
+// Fan through the TC664: CONFIG 0x04 bit5 DUTYC=1 -> duty from register 0x06 (0..15 = 30..100%). RPM 0x00 x 50.
+// Speed = max(user minimum, need from temperature, need from light): the minimum is only a floor,
+// if it heats up it rises by itself to 100%. Below 30% the TC664 does not run. No temperature -> hardware control (VIN).
+int fanMode = FAN_AUTO, fanMargin = 0, fanForced = -1, fanNeed = 0, stallBoost = 0;  // fanForced: calibration only (-1 = none), never saved
+float fanT0 = FAN_T0, fanT1 = FAN_T1;
+int fanDuty = -1, fanRpm = -1, fanNeedT = 0, fanNeedL = 0, fanNeedM = 0;
+
+// ---------- thermal model (from calibration) ----------
+// kCal[i] = steady degrees above ambient with 100% light and the fan at FAN_LV[i] (0, 35, 50, 75, 100). Without a full calibration (NAN) the model is off.
+// The lowest level that keeps the lamp below tTarget is the "need from the model". kLive/quality = health of the cooling.
+float kCal[5] = {NAN, NAN, NAN, NAN, NAN}, tTarget = TARGET_DEF, tAmb = NAN, kLive = NAN;
+int coolQ = -1;
+uint32_t darkSince = 0;
+float tHist[10]; int tHistN = 0;
+bool calibrated() { return fanKFull(kCal); }
+bool kLegacy() { return !isnan(kCal[2]) && !isnan(kCal[3]) && !isnan(kCal[4]); }  // old calibration: only 50/75/100
+bool i2cWrite(int addr, int reg, uint8_t v) { Wire.beginTransmission(addr); Wire.write(reg); Wire.write(v); return Wire.endTransmission() == 0; }
+float lightPct() {  // real light output 0..100
+  return bright(shown) * master / 100;
+}
+void fanApply() {
+  if (!tc664) return;
+  bool failsafe = isnan(tempC) || thermTrip || thermLock;  // wins over mode, forced minimum and model (fanPctFor)
+  int need = 0;
+  if (!failsafe) {
+    float l = lightPct(), amb = isnan(tAmb) ? 25 : tAmb;
+    fanNeedT = tempC <= fanT0 ? 0 : tempC >= fanT1 ? 100 : (int)((tempC - fanT0) / (fanT1 - fanT0) * 100);
+    fanNeedL = l > 1 ? max(1, (int)(l * 0.5f)) : 0;  // lights on -> the fan never stops without a calibrated model
+    fanNeedM = 0;
+    if (calibrated()) {
+      fanNeedM = fanModelLevel(kCal, amb, l, tTarget);
+      need = max(fanNeedM, fanNeedT);
+    } else {
+      if (kLegacy() && l > 1) {  // old 50/75/100 calibration: model from 40%
+        fanNeedM = 100;
+        for (int f = 40; f <= 100; f += 5) if (amb + l / 100 * fanKAt(kCal, f) <= tTarget) { fanNeedM = f; break; }
+      }
+      need = max(fanNeedT, max(fanNeedL, fanNeedM));
+    }
+    fanNeed = need;
+  }
+  int forced = fanForced >= 0 && !(tempC >= 58) ? fanForced : -1;  // above 58 C the calibration's forced value is dropped
+  int pct = fanPctFor(fanMode, fanMargin, need, forced, failsafe);
+  if (pct > 0) { if (pct + stallBoost < 100) pct += stallBoost; else pct = 100; } else stallBoost = 0;
+  if (pct == 0) {
+    if (!fanOff && i2cWrite(TC664, 0x04, 0x2B)) { fanOff = true; logf("fan off (need 0)"); }  // CONFIG: DUTYC + SDM
+    return;
+  }
+  int reg = fanReg(pct);
+  if (reg == fanDuty && !fanOff) { fanErr = false; return; }
+  fanErr = !(i2cWrite(TC664, 0x04, 0x2A) && i2cWrite(TC664, 0x06, reg));
+  if (!fanErr) {
+    fanDuty = reg; fanOff = false;
+    logf("fan %d%% (%s, need %d, temp %.1f C -> %d, light -> %d)%s", fanRegPct(reg), fanMode == FAN_MARGIN ? "margin" : "auto", need, tempC, fanNeedT, fanNeedL, failsafe ? " FAILSAFE" : "");
+  }
+}
+// Ambient = temperature after 60 min with the lights almost off. Real k = (T - ambient) / light, only when steady.
+void coolingTick() {
+  if (isnan(tempC)) return;
+  uint32_t now = millis();
+  float l = lightPct();
+  if (l < 2) { if (!darkSince) darkSince = now; if (now - darkSince > 3600000UL) tAmb = tempC; }
+  else {
+    // Saved once a night: without it, after a restart 25 C is assumed and the fan stays at 100% until the next night.
+    if (darkSince && now - darkSince > 3600000UL) prefs.putFloat("tamb", tAmb);
+    darkSince = 0;
+  }
+  // 10 min history (one sample a minute)
+  static uint32_t lastH; static float lastL; static int lastF;
+  if (now - lastH < 60000) return;
+  lastH = now;
+  bool stable = fabsf(l - lastL) < 2 && fanPct() == lastF;
+  lastL = l; lastF = fanPct();
+  if (!stable) { tHistN = 0; return; }
+  for (int i = 9; i > 0; i--) tHist[i] = tHist[i - 1];
+  tHist[0] = tempC; if (tHistN < 10) tHistN++;
+  if (tHistN == 10 && fabsf(tHist[0] - tHist[9]) < 0.3f && l > 30 && !isnan(tAmb) && fanPct() > 0) {
+    kLive = (tempC - tAmb) / (l / 100);
+    if ((calibrated() || kLegacy()) && kLive > 0.5f) coolQ = constrain((int)roundf(100 * fanKAt(kCal, fanPct()) / kLive), 0, 150);
+  }
+}
+
+void readFan() {
+  uint8_t v;
+  if (!tc664 || i2cRead(TC664, 0x00, 1, &v) != 1) return;
+  fanRpm = v * 50;
+  if (fanDuty >= 0 && !fanOff && fanRpm < 400 && stallBoost < 60) { stallBoost += 20; logf("fan stalled: boost +%d", stallBoost); }
+  else if (fanRpm >= 400) stallBoost = 0;
+}
+int fanPct() { return fanOff ? 0 : fanDuty >= 0 ? fanRegPct(fanDuty) : -1; }
+void apiFan() {
+  JsonDocument d; if (!body(d)) return;
+  JsonObject k = d["k"];
+  if (!k.isNull()) {
+    float v[5]; memcpy(v, kCal, sizeof v);  // may be partial: levels not given stay
+    const char *ks[5] = {"0", "35", "50", "75", "100"};
+    bool any = false;
+    for (int i = 0; i < 5; i++) if (!k[ks[i]].isNull()) { if (!k[ks[i]].is<float>()) return bad("k: numbers required"); v[i] = k[ks[i]]; any = true; }
+    if (!any || !fanKValid(v)) return bad("k.0/35/50/75/100: degrees above ambient 1..200, never rising with the fan");
+    memcpy(kCal, v, sizeof kCal); prefs.putBytes("kcal2", kCal, sizeof kCal);
+    logf("thermal model: k0 %.1f k35 %.1f k50 %.1f k75 %.1f k100 %.1f", kCal[0], kCal[1], kCal[2], kCal[3], kCal[4]);
+  }
+  if (!d["target"].isNull()) { float t = d["target"] | 40.0f; if (t < 30 || t > TARGET_MAX) return bad("target out of range"); tTarget = t; prefs.putFloat("ttarget", t); }
+  if (!d["mode"].isNull()) {
+    const char *m = d["mode"] | "";
+    if (!strcmp(m, "auto")) fanMode = FAN_AUTO; else if (!strcmp(m, "margin")) fanMode = FAN_MARGIN; else return bad("mode: auto|margin");
+    prefs.putUChar("fanmode", fanMode);
+  }
+  if (!d["margin"].isNull()) {
+    int v = d["margin"] | -1;
+    if (v < 0 || v > 60) return bad("margin 0..60");
+    fanMargin = v; prefs.putInt("fanmargin", v);
+  }
+  if (!d["min"].isNull()) {  // temporary forced speed (calibration): not saved, -1 removes it, 0 = fan off
+    int v = d["min"] | -2;
+    if (v < -1 || v > 100) return bad("min -1..100");
+    fanForced = v;
+  }
+  if (!d["t0"].isNull() || !d["t1"].isNull()) {
+    float a = d["t0"] | fanT0, b = d["t1"] | fanT1;
+    if (a < 20 || b > 70 || b <= a + 2) return bad("t0 >= 20, t1 <= 70, t1 > t0 + 2");
+    fanT0 = a; fanT1 = b; prefs.putFloat("fant0", a); prefs.putFloat("fant1", b);
+  }
+  stallBoost = 0;
+  logf("fan: %s, margin %d%%, forced %d, thresholds %.0f-%.0f C", fanMode == FAN_MARGIN ? "margin" : "auto", fanMargin, fanForced, fanT0, fanT1);
+  fanApply();
+  apiState();
+}
+
+void apiI2c() {
+  String s = "{\"sda\":" + String(i2cSda) + ",\"scl\":" + i2cScl + ",\"found\":\"" + i2cFound + "\",\"temp\":" + jnum(tempC, 2);
+  if (tc664) {
+    s += ",\"tc664\":[";
+    for (int r = 0; r < 16; r++) { uint8_t v; s += String(r ? "," : "") + (i2cRead(TC664, r, 1, &v) == 1 ? String(v) : String(-1)); }
+    s += "]";
+  }
+  sendJson(200, s + "}");
+}
+
+// MQTT commands: the MQTT task queues them, the loop runs them (no races with render/web).
+struct MqttCmd { char topic[48], data[256]; };
+QueueHandle_t mqttCmdQ;
+volatile bool mqttJustUp = false;
+
+void mqttDiscovery() {
+  const String dev = "\"dev\":{\"ids\":[\"" P_TOPIC "_pwm\"],\"name\":\"" P_NAME "\",\"mdl\":\"" P_CHIP "\",\"mf\":\"" P_MAKER "\",\"sw\":\"" FW "\"},\"avty_t\":\"" P_TOPIC "/status\"}";
+  auto pub = [&](const char *kind, const char *id, const char *name, const String &rest) {
+    mqttPub((String("homeassistant/") + kind + "/" P_TOPIC "_" + id + "/config").c_str(), String("{\"name\":\"") + name + "\",\"uniq_id\":\"" P_TOPIC "_" + id + "\"," + rest + "," + dev, true);
+  };
+  const String st = "\"stat_t\":\"" P_TOPIC "/state\",\"val_tpl\":\"{{ ";
+  mqttPub("homeassistant/light/" P_TOPIC "/config", "{\"name\":\"" L_LIGHT "\",\"uniq_id\":\"" P_TOPIC "_light\",\"schema\":\"json\",\"cmd_t\":\"" P_TOPIC "/light/set\",\"stat_t\":\"" P_TOPIC "/light/state\",\"brightness\":true,\"effect\":true,"
+    "\"effect_list\":[\"none\",\"clouds\",\"rain\",\"lightning\",\"storm\",\"ripple\",\"fog\"]," + dev, true);
+  auto sensor = [&](const char *id, const char *name, const char *key, const char *unit, const char *dc) {
+    String c = st + "value_json." + key + " }}\"";
+    if (*unit) c += String(",\"unit_of_meas\":\"") + unit + "\",\"stat_cla\":\"measurement\"";
+    if (*dc) c += String(",\"dev_cla\":\"") + dc + "\"";
+    pub("sensor", id, name, c);
+  };
+  if (HAS_TEMP) sensor("temp", L_TEMP, "temp", "°C", "temperature");
+  if (HAS_FAN) sensor("fan_rpm", L_FAN_RPM, "fan_rpm", "rpm", "");
+  if (HAS_FAN) sensor("fan_pct", L_FAN, "fan_pct", "%", "");
+  if (HAS_FAN) sensor("cooling", L_COOLING, "cooling", "%", "");
+  sensor("rssi", L_RSSI, "rssi", "dBm", "signal_strength");
+  sensor("mode", L_MODE, "mode", "", "");
+  sensor("effect", L_EFFECT, "effect", "", "");
+  sensor("light", L_OUTPUT, "light", "%", "");
+  for (int i = 0; i < NCH; i++) { String id = CH_KEY[i]; id.toLowerCase(); sensor(id.c_str(), CH_LABEL[i], CH_KEY[i], "%", ""); }
+  pub("sensor", "log", L_LOG, "\"stat_t\":\"" P_TOPIC "/log\"");
+  if (HAS_TEMP) pub("binary_sensor", "trip", L_TRIP, "\"dev_cla\":\"heat\"," + st + "'ON' if value_json.trip else 'OFF' }}\"");
+  if (HAS_TEMP) pub("binary_sensor", "lock", L_LOCK, "\"dev_cla\":\"problem\"," + st + "'ON' if value_json.lock else 'OFF' }}\"");
+  if (HAS_FAN) pub("select", "fan_mode", L_FAN_MODE, "\"cmd_t\":\"" P_TOPIC "/fan_mode/set\"," + st + "value_json.fan_mode }}\",\"options\":[\"auto\",\"margin\"]");
+  if (HAS_FAN) pub("number", "fan_margin", L_FAN_MARGIN, "\"cmd_t\":\"" P_TOPIC "/fan_margin/set\"," + st + "value_json.fan_margin }}\",\"min\":0,\"max\":60,\"unit_of_meas\":\"%\"");
+  pub("button", "auto", L_AUTO, "\"cmd_t\":\"" P_TOPIC "/auto\"");
+}
+
+void mqttState() {
+  if (!mqttUp) return;
+  char b[448 + 24 * NCH];
+  const Color s = withMaster(shown);
+  const char *fxName = fx.id >= 0 ? FXN[fx.id] : "none";
+  snprintf(b, sizeof b, "{\"mode\":\"%s\",%s,\"light\":%.1f,\"master\":%.0f,\"effect\":\"%s\",\"temp\":%s,\"fan_pct\":%d,\"fan_rpm\":%d,\"fan_mode\":\"%s\",\"fan_margin\":%d,"
+    "\"cooling\":%s,\"trip\":%s,\"lock\":%s,\"sensor_lost\":%s,\"rssi\":%d,\"uptime\":%lu}",
+    manual ? "MANUAL" : "AUTO", chList(s.v, 1).c_str(), lightPct(), master, fxName,
+    jnum(tempC, 1).c_str(), fanPct(), fanRpm, fanMode == FAN_MARGIN ? "margin" : "auto", fanMargin, coolQ >= 0 ? String(coolQ).c_str() : "null",
+    tf(thermTrip), tf(thermLock), tf(sensorLost), WiFi.RSSI(), millis() / 1000);
+  mqttPub(P_TOPIC "/state", b, true);
+  snprintf(b, sizeof b, "{\"state\":\"%s\",\"brightness\":%d,\"effect\":\"%s\"}", manualIsOff() ? "OFF" : "ON", (int)roundf(master * 2.55f), fxName);
+  mqttPub(P_TOPIC "/light/state", b, true);
+}
+
+// The history arrives in pieces (the topic only in the first). true = the message was for it.
+bool histChunk(esp_mqtt_event_handle_t e) {
+  static bool mine = false;
+  if (!e->current_data_offset) mine = e->topic_len == (int)strlen(HIST_TOPIC) && !strncmp(e->topic, HIST_TOPIC, e->topic_len);
+  if (!mine) return false;
+  const int total = e->total_data_len;
+  if (histRx != HIST_WAIT || total <= 0 || total > (int)sizeof hist || total % sizeof(HistRow)) return true;
+  if (!histIn) histIn = (HistRow *)malloc(sizeof hist);
+  if (!histIn || e->current_data_offset + e->data_len > total) return true;
+  memcpy((uint8_t *)histIn + e->current_data_offset, e->data, e->data_len);
+  if (e->current_data_offset + e->data_len == total) { histInN = total / sizeof(HistRow); histRx = HIST_ARRIVED; }
+  return true;
+}
+
+void mqttEvent(void *, esp_event_base_t, int32_t id, void *data) {
+  auto *e = (esp_mqtt_event_handle_t)data;
+  if (id == MQTT_EVENT_CONNECTED) {
+    mqttUpAt = millis(); mqttUp = true;
+    if (histRx == HIST_WAIT) esp_mqtt_client_subscribe(mqtt, HIST_TOPIC, 0);
+    esp_mqtt_client_publish(mqtt, P_TOPIC "/status", "online", 0, 0, 1);
+    esp_mqtt_client_subscribe(mqtt, P_TOPIC "/light/set", 0);
+    esp_mqtt_client_subscribe(mqtt, P_TOPIC "/fan_mode/set", 0);
+    esp_mqtt_client_subscribe(mqtt, P_TOPIC "/fan_margin/set", 0);
+    esp_mqtt_client_subscribe(mqtt, P_TOPIC "/auto", 0);
+    mqttJustUp = true;  // the loop publishes discovery and state
+  } else if (id == MQTT_EVENT_DISCONNECTED) mqttUp = false;
+  else if (id == MQTT_EVENT_DATA && histChunk(e)) return;
+  else if (id == MQTT_EVENT_DATA && e->topic_len < (int)sizeof(MqttCmd::topic) && e->data_len < (int)sizeof(MqttCmd::data)) {
+    MqttCmd c;
+    memcpy(c.topic, e->topic, e->topic_len); c.topic[e->topic_len] = 0;
+    memcpy(c.data, e->data, e->data_len); c.data[e->data_len] = 0;
+    xQueueSend(mqttCmdQ, &c, 0);
+  }
+}
+
+void mqttStart() {
+  if (mqtt) { esp_mqtt_client_stop(mqtt); esp_mqtt_client_destroy(mqtt); mqtt = nullptr; mqttUp = false; }
+  if (!mqttUri.length()) { logf("MQTT off"); return; }
+  esp_mqtt_client_config_t c = {};
+  c.broker.address.uri = mqttUri.c_str();
+  c.credentials.client_id = P_HOST;
+  c.session.last_will.topic = P_TOPIC "/status";
+  c.session.last_will.msg = "offline";
+  c.session.last_will.retain = 1;
+  c.outbox.limit = 16384;  // slow broker: the queue must not eat the heap
+  mqtt = esp_mqtt_client_init(&c);
+  esp_mqtt_client_register_event(mqtt, MQTT_EVENT_ANY, mqttEvent, nullptr);
+  esp_mqtt_client_start(mqtt);
+  logf("MQTT to %s", mqttUri.c_str());
+}
+
+void mqttCommand() {
+  if (mqttJustUp) { mqttJustUp = false; mqttDiscovery(); mqttState(); logf("MQTT connected"); }
+  MqttCmd c;
+  if (xQueueReceive(mqttCmdQ, &c, 0) != pdTRUE) return;
+  String t = c.topic, d = c.data;
+  if (t == P_TOPIC "/auto") { goAuto("MQTT"); }
+  else if (t == P_TOPIC "/fan_mode/set") { fanMode = d == "margin" ? FAN_MARGIN : FAN_AUTO; prefs.putUChar("fanmode", fanMode); fanApply(); }
+  else if (t == P_TOPIC "/fan_margin/set") { fanMargin = max(0, min(60, (int)d.toInt())); prefs.putInt("fanmargin", fanMargin); fanApply(); }
+  else if (t == P_TOPIC "/light/set") {
+    JsonDocument j; if (deserializeJson(j, d)) return;
+    const char *st = j["state"] | "";
+    if (!strcmp(st, "OFF")) { manualTarget = Color{}; manual = true; manualUntil = 0; persistManual(0, true); saveLast(false, &manualTarget); startBlend(2000); logf("MQTT: off"); }
+    else if (!strcmp(st, "ON") && manualIsOff()) goAuto("MQTT on");
+    if (!j["brightness"].isNull()) { master = constrain((int)roundf((float)j["brightness"] / 2.55f), 1, 100); saveConfig(); }
+    if (!j["effect"].isNull()) { int id = fxId(j["effect"] | ""); if (id >= 0 && id != FX_MOON) { if (expActive()) logf("MQTT: effect refused, experimental active"); else fxStart(id, 50, 50, 0, true); } else { fxStop("MQTT"); fx.manual = false; } }
+  }
+  mqttState();
+}
+
+// ---------- pins only watched: logged when they change, never driven ----------
+int watchLast[NWATCH + 1], gpioChanges = 0;
+void monitor() {
+  static bool first = true;
+  for (int i = 0; i < NWATCH; i++) {
+    const Watch &w = WATCH[i];
+    int v = w.analog ? analogReadMilliVolts(w.pin) : digitalRead(w.pin);
+    if (!first && (w.analog ? abs(v - watchLast[i]) > 150 : v != watchLast[i])) { logf("GPIO%d %d -> %d%s", w.pin, watchLast[i], v, w.analog ? " mV" : ""); gpioChanges++; }
+    watchLast[i] = v;
+  }
+  first = false;
+}
+
+// ---------- JSON helpers ----------
+Color withMaster(const Color &c) { Color o; for (int i = 0; i < NCH; i++) o.v[i] = c.v[i] * master / 100; return o; }
+// "A":1.0,"B":2.0
+String chList(const float *v, int dec) {
+  String s;
+  for (int i = 0; i < NCH; i++) s += String(i ? ",\"" : "\"") + CH_KEY[i] + "\":" + String(v[i], (unsigned)dec);
+  return s;
+}
+String colorJson(const Color &c) {
+  return "{" + chList(c.v, 1) + "}";
+}
+void sendJson(int code, const String &s) { server.send(code, "application/json", s); }
+void bad(const char *msg) { logf("400: %s", msg); sendJson(400, String("{\"error\":\"") + msg + "\"}"); }
+bool body(JsonDocument &d) {
+  if (deserializeJson(d, server.arg("plain"))) { bad("invalid JSON"); return false; }
+  return true;
+}
+bool pct(JsonVariant v, float &dst) {  // missing = leaves dst; present and outside 0..100 = error
+  if (v.isNull()) return true;
+  if (!v.is<float>()) return false;
+  float x = v.as<float>();
+  if (x < 0 || x > 100) return false;
+  dst = x; return true;
+}
+
+// ---------- API ----------
+String fxJson() {
+  if (fx.id < 0) return "null";
+  long rem = fx.dur ? ((long)fx.dur - (long)(millis() - fx.start)) / 1000 : -1;
+  return String("{\"name\":\"") + FXN[fx.id] + "\",\"intensity\":" + fx.in + ",\"speed\":" + fx.sp +
+         ",\"remaining_s\":" + rem + ",\"source\":\"" + (fx.manual ? "manual" : "schedule") + "\",\"stopping\":" + tf(fx.stopAt) + "}";
+}
+
+// POST /api/effect {"name":"storm","intensity":60,"speed":50,"duration_s":1200}; duration_s 0 = until stopped (even for hours)
+void apiEffect() {
+  JsonDocument d; if (!body(d)) return;
+  int id = fxId(d["name"] | ""), in = d["intensity"] | 50, sp = d["speed"] | 50;
+  long dur = d["duration_s"] | (id == FX_STORM ? 1200L : 0L);
+  if (id < 0 || id == FX_MOON) return bad("name: clouds|rain|lightning|storm|ripple|fog");
+  if (in < 0 || in > 100 || sp < 0 || sp > 100) return bad("intensity/speed 0..100");
+  if (dur < 0 || dur > 7 * 86400L) return bad("duration_s 0..604800");
+  if (expActive()) { sendJson(409, "{\"error\":\"experimental active: no effects\"}"); return; }
+  fxStart(id, in, sp, dur * 1000UL, true);
+  apiState();
+}
+
+String dutyList() { String s; for (int i = 0; i < NCH; i++) s += String(i ? "," : "") + lastDuty[i]; return s; }
+void apiState() {
+  struct tm t = localNow();
+  char ts[12]; strftime(ts, sizeof ts, "%H:%M:%S", &t);
+  String s = "{\"fw\":\"" FW "\",\"mode\":\"" + String(manual ? "MANUAL" : "AUTO") + "\",\"time\":\"" + ts +
+             "\",\"time_ok\":" + tf(timeOk) + ",\"base\":" + colorJson(base()) + ",\"out\":" + colorJson(withMaster(out)) +
+             ",\"duty\":[" + dutyList() + "],\"masterPower\":" + master +
+             ",\"effect\":" + fxJson() + ",\"temp\":" + jnum(tempC, 1) +
+             ",\"thermal\":{\"trip\":" + tf(thermTrip) + ",\"lock\":" + tf(thermLock) + ",\"sensor_lost\":" + tf(sensorLost) + ",\"crit\":" + TH_CRIT + ",\"ok\":" + TH_OK + "}" +
+             ",\"cooling\":{\"calibrated\":" + tf(calibrated()) + ",\"k\":{\"0\":" + jnum(kCal[0]) + ",\"35\":" + jnum(kCal[1]) + ",\"50\":" + jnum(kCal[2]) + ",\"75\":" + jnum(kCal[3]) + ",\"100\":" + jnum(kCal[4]) +
+             "},\"target\":" + tTarget + ",\"t_amb\":" + jnum(tAmb) + ",\"k_live\":" + jnum(kLive) + ",\"quality\":" + coolQ + "}" +
+             ",\"fan\":{\"pct\":" + fanPct() + ",\"rpm\":" + fanRpm + ",\"mode\":\"" + (fanMode == FAN_MARGIN ? "margin" : "auto") + "\",\"margin\":" + fanMargin + ",\"need\":" + fanNeed + (fanForced >= 0 ? ",\"forced\":" + String(fanForced) : String("")) + ",\"need_temp\":" + fanNeedT + ",\"need_light\":" + fanNeedL + ",\"need_model\":" + fanNeedM + ",\"t0\":" + fanT0 + ",\"t1\":" + fanT1 + ",\"boost\":" + stallBoost + "},\"schedule\":{\"steps\":" + nSteps + ",\"hash\":" + schedHash + "},\"uptime\":" + millis() / 1000 +
+             ",\"rssi\":" + WiFi.RSSI() + ",\"heap\":" + ESP.getFreeHeap() + ",\"reset_reason\":" + (int)esp_reset_reason() +
+             ",\"exp\":{\"active\":" + tf(expActive()) + ",\"factor\":" + String((int)roundf(expK * 100)) + ",\"cut_min\":" + expCut / 60 + "}" +
+             ",\"manual_left_s\":" + (manual && manualUntil ? (int32_t)(manualUntil - millis()) / 1000 : manual && manualExp && timeOk ? (int32_t)(manualExp - time(nullptr)) : 0) + "}";
+  sendJson(200, s);
+}
+
+String ymdOf(long day) {
+  if (!day) return "null";
+  int y, m, d; civilFromDays(day, y, m, d);
+  char b[16]; snprintf(b, sizeof b, "\"%04d-%02d-%02d\"", y, m, d);
+  return b;
+}
+// State of the experimental cycles, also returned by GET /api/experimental.
+String accJson() {
+  int td = expCfg.accWeeks * 7, day = expToday && expCfg.accStart ? min(cycleDay(expCfg.accStart, expToday), td) : 1;
+  return String("{\"active\":") + tf(expCfg.accOn) + ",\"weeks\":" + expCfg.accWeeks + ",\"startPct\":" + expCfg.accStartPct +
+         ",\"startDate\":" + ymdOf(expCfg.accStart) + ",\"totalDays\":" + td + ",\"currentDay\":" + day +
+         ",\"factorPct\":" + (int)roundf(accFactor(expCfg.accWeeks, expCfg.accStartPct, day) * 100) + "}";
+}
+String trJson() {
+  int t = expCfg.trType, day = expToday && expCfg.trStart ? cycleDay(expCfg.trStart, expToday) : 1, ph = trPhase(t, day);
+  return String("{\"active\":") + tf(expCfg.trOn) + ",\"type\":\"" + TRN[t] + "\",\"startDate\":" + ymdOf(expCfg.trStart) +
+         ",\"currentDay\":" + day + ",\"totalDays\":" + trTotal(t) + ",\"phase\":\"" + (ph == TR_BLACKOUT ? "blackout" : ph == TR_RECOVERY ? "recovery" : "done") +
+         "\",\"factorPct\":" + (int)roundf(trFactor(t, day) * 100) + ",\"cutMin\":" + trCutSec(t, day) / 60 + "}";
+}
+void apiExpGet() {
+  sendJson(200, "{\"acclimation\":" + accJson() + ",\"treatment\":" + trJson() + ",\"treatmentCompleted\":false,\"today\":" + ymdOf(expToday) + "}");
+}
+// day = day of the cycle to (re)start from today; without day and without a start the cycle begins today.
+bool expStart(JsonVariant day, int32_t &start) {
+  if (!expToday && (!day.isNull() || !start)) { bad("time never received: needed to count the days"); return false; }
+  if (!day.isNull()) { int v = day | 0; if (v < 1 || v > 9999) { bad("day 1..9999"); return false; } start = expToday - (v - 1); }
+  else if (!start) start = expToday;
+  return true;
+}
+void expReply(const String &summary, bool apply) {
+  expUpdate();
+  sendJson(200, "{\"ok\":true,\"summary\":" + summary + (apply ? String(",\"applied\":{\"steps\":") + nSteps + "}" : String("")) + "}");
+}
+void apiExpAcc() {
+  JsonDocument d; if (!body(d)) return;
+  ExpCfg c = expCfg;
+  if (!d["weeks"].isNull()) { int w = d["weeks"] | 0; if (w < 1 || w > 26) return bad("weeks 1..26"); c.accWeeks = w; }
+  if (!d["startPct"].isNull()) { int p = d["startPct"] | 0; if (p < 5 || p > 100) return bad("startPct 5..100"); c.accStartPct = p; }
+  if (!d["active"].isNull()) c.accOn = d["active"].as<bool>();
+  if ((c.accOn || !d["day"].isNull()) && !expStart(d["day"], c.accStart)) return;
+  if (!c.accOn && expCfg.accOn) c.accPause = expToday;
+  if (!d["day"].isNull()) c.accPause = 0;
+  // Re-enabled without day: resumes from the day it stopped; if it had already finished it restarts today.
+  if (c.accOn && !expCfg.accOn && d["day"].isNull()) {
+    c.accStart = resumeStart(c.accStart, c.accPause, expToday); c.accPause = 0;
+    if (cycleDay(c.accStart, expToday) > c.accWeeks * 7) c.accStart = expToday;
+  }
+  if (c.accOn && !timeOk) return bad("time unknown: the cycle cannot start");
+  expCfg = c; saveExp();
+  if (c.accOn && manual) goAuto("acclimation");
+  logf("acclimation %s, %d weeks from %d%%", c.accOn ? "active" : "stopped", c.accWeeks, c.accStartPct);
+  expReply(accJson(), d["apply"] | false);
+}
+void apiExpTr() {
+  JsonDocument d; if (!body(d)) return;
+  ExpCfg c = expCfg;
+  if (!d["type"].isNull()) { const char *t = d["type"] | ""; int i = 0; while (i < NTR && strcmp(t, TRN[i])) i++; if (i == NTR) return bad("invalid treatment type"); c.trType = i; }
+  if (!d["active"].isNull()) c.trOn = d["active"].as<bool>();
+  if ((c.trOn || !d["day"].isNull()) && !expStart(d["day"], c.trStart)) return;
+  if (!c.trOn && expCfg.trOn) c.trPause = expToday;
+  if (!d["day"].isNull()) c.trPause = 0;
+  if (c.trOn && !expCfg.trOn && d["day"].isNull()) {
+    c.trStart = resumeStart(c.trStart, c.trPause, expToday); c.trPause = 0;
+    if (trPhase(c.trType, cycleDay(c.trStart, expToday)) == TR_DONE) c.trStart = expToday;
+  }
+  if (c.trOn && !timeOk) return bad("time unknown: the cycle cannot start");
+  expCfg = c; saveExp();
+  if (c.trOn && manual) goAuto("treatment");
+  logf("treatment %s %s, day %d", TRN[c.trType], c.trOn ? "active" : "stopped", cycleDay(c.trStart, expToday));
+  expReply(trJson(), d["apply"] | false);
+}
+
+void apiColor() {
+  JsonDocument d; if (!body(d)) return;
+  Color c = manual ? manualTarget : out;
+  for (int i = 0; i < NCH; i++) if (!pct(d[CH_KEY[i]], c.v[i])) return bad("channels: 0..100");
+  for (const char *k : {"fade_ms", "hold_min"}) if (!d[k].isNull() && !d[k].is<int>()) return bad("fade_ms and hold_min: integers");
+  int fade = d["fade_ms"] | 800, hold = d["hold_min"] | 0;
+  if (fade < 0 || fade > 600000 || hold < 0 || hold > 10080) return bad("fade_ms 0..600000, hold_min 0..10080");
+  manualTarget = c; manual = true;
+  manualUntil = hold ? millis() + hold * 60000UL : 0;
+  persistManual(hold, d["keep_exp"] | false); saveLast(false, &manualTarget);
+  if (fade) startBlend(fade); else blendDur = 0;
+  logf("manual %s fade %d ms hold %d min", chText(c).c_str(), fade, hold);
+  apiState();
+}
+
+void goAuto(const char *why) {
+  manual = false; manualUntil = 0; clearManual(); startBlend(3000);
+  saveBaseNow();
+  logf("AUTO (%s)", why);
+}
+
+bool parseHHMM(const char *t, uint32_t &sec) {
+  int h, m, s = 0;
+  if (sscanf(t, "%d:%d:%d", &h, &m, &s) < 2 || h < 0 || h > 23 || m < 0 || m > 59 || s < 0 || s > 59) return false;
+  sec = h * 3600 + m * 60 + s; return true;
+}
+
+// Current format: {"name":"..","points":[{"at":"07:30","A":0,"B":100,"W":20,"ramp_min":90,"fx":{"name":"clouds","intensity":40,"speed":50}}]}
+// At "at" the ramp starts from the previous point's colour and lasts ramp_min, then the colour holds until the next point. fx lasts until the next point.
+bool schedulePoints(JsonArray pts) {
+  if (pts.size() < 1 || pts.size() > MAX_FX) { bad("points: 1 to 32"); return false; }
+  static Point p[MAX_FX]; static FxWin fw[MAX_FX];
+  int n = 0, nf = 0;
+  for (JsonObject o : pts) {
+    Point &q = p[n];
+    if (!parseHHMM(o["at"] | "", q.at)) { bad("at HH:MM"); return false; }
+    float pw = 100;  // optional P, only for old clients
+    if (!pct(o["P"], pw)) { bad("P 0..100"); return false; }
+    for (int k = 0; k < NCH; k++) {
+      float v = -1;
+      if (!pct(o[CH_KEY[k]], v) || v < 0) { bad("channels 0..100 required"); return false; }
+      q.c[k] = foldPower(v, pw);
+    }
+    long r = o["ramp_min"] | 0L;
+    if (r < 0 || r > 1440) { bad("ramp_min 0..1440"); return false; }
+    q.ramp = r * 60;
+    for (int j = 0; j < n; j++) if (p[j].at == q.at) { bad("duplicate at"); return false; }
+    JsonObject f = o["fx"];
+    if (!f.isNull()) {
+      int id = fxId(f["name"] | ""), in = f["intensity"] | 50, sp = f["speed"] | 50;
+      if (id < 0) { bad("unknown fx.name"); return false; }
+      if (in < 0 || in > 100 || sp < 0 || sp > 100) { bad("fx intensity/speed 0..100"); return false; }
+      fw[nf++] = FxWin{q.at, 0, (uint8_t)id, (uint8_t)in, (uint8_t)sp};
+    }
+    n++;
+  }
+  // end of the effect window = next point
+  for (int i = 0; i < nf; i++) {
+    uint32_t best = DAY;
+    for (int j = 0; j < n; j++) { uint32_t dlt = (p[j].at + DAY - fw[i].start) % DAY; if (dlt && dlt < best) best = dlt; }
+    fw[i].len = best;
+  }
+  nSteps = pointsToSteps(p, n, sched, MAX_STEPS);
+  memcpy(fxWin, fw, nf * sizeof(FxWin)); nFx = nf;
+  return true;
+}
+
+void apiSchedulePost() {
+  JsonDocument d; if (!body(d)) return;
+  if (!d["points"].isNull()) {
+    if (schedulePoints(d["points"])) saveSchedule(server.arg("plain"));
+    return;
+  }
+  // Older format (ColorTransitionList), still accepted.
+  JsonArray l = d["ColorTransitionList"];
+  if (l.isNull()) return bad("points required (or a legacy ColorTransitionList)");
+  if (l.size() < 1 || l.size() > MAX_STEPS) return bad("1 to 64 steps");
+  static Step tmp[MAX_STEPS];
+  static FxWin fw[MAX_FX];
+  int n = 0, nf = 0;
+  for (JsonObject s : l) {
+    int h, m, sec;
+    const char *tm = s["Time"] | "";
+    const char *sp = strrchr(tm, ' ');  // some clients send "2015/12/01 - 07:30:00"
+    if (sp) tm = sp + 1;
+    if (sscanf(tm, "%d:%d:%d", &h, &m, &sec) != 3 || h < 0 || h > 23 || m < 0 || m > 59 || sec < 0 || sec > 59) return bad("Time HH:MM:SS");
+    long delta = s["DeltaSeconds"] | -1L;
+    if (delta < 0 || delta > (long)DAY) return bad("DeltaSeconds 0..86400");
+    Step &st = tmp[n];
+    st.start = h * 3600 + m * 60 + sec; st.delta = delta;
+    // Optional slot effect: {"Effect":{"name":"clouds","intensity":40,"speed":70}} lasts for the whole step.
+    JsonObject e = s["Effect"];
+    if (!e.isNull()) {
+      int id = fxId(e["name"] | ""), in = e["intensity"] | 50, spd = e["speed"] | 50;
+      if (id < 0) return bad("unknown Effect.name");
+      if (in < 0 || in > 100 || spd < 0 || spd > 100) return bad("Effect intensity/speed 0..100");
+      // consecutive steps with the same effect = one window (the pattern does not restart at each step)
+      FxWin *last = nf ? &fw[nf - 1] : nullptr;
+      if (last && last->id == id && last->intensity == in && last->speed == spd && (last->start + last->len) % DAY == st.start) last->len += delta;
+      else if (nf < MAX_FX) fw[nf++] = FxWin{st.start, (uint32_t)delta, (uint8_t)id, (uint8_t)in, (uint8_t)spd};
+    }
+    float pf = 100, pt = 100;  // optional Power, only for old clients
+    if (!pct(s["From"]["Power"], pf) || !pct(s["To"]["Power"], pt)) return bad("Power 0..100");
+    for (int k = 0; k < NCH; k++) {
+      float f = -1, t = -1;
+      if (!pct(s["From"][CH_LONG[k]], f) || !pct(s["To"][CH_LONG[k]], t) || f < 0 || t < 0) return bad("From/To: channels 0..100");
+      st.from[k] = foldPower(f, pf); st.to[k] = foldPower(t, pt);
+    }
+    n++;
+  }
+  memcpy(sched, tmp, n * sizeof(Step));
+  memcpy(fxWin, fw, nf * sizeof(FxWin));
+  nSteps = n; nFx = nf;
+  saveSchedule(server.arg("plain"));
+}
+
+void saveSchedule(const String &src) {
+  expStop("new schedule");
+  schedChanged();
+  bool ok = (!nSteps || prefs.putBytes("sched3", sched, nSteps * sizeof(Step))) && prefs.putInt("nsteps3", nSteps);  // nsteps after the blob
+  ok = ok && (!nFx || prefs.putBytes("fxw", fxWin, nFx * sizeof(FxWin))) && prefs.putInt("nfx2", nFx);
+  if (src.length() >= 3900) logf("schedule: source too large for the editor (%u bytes), saving only the steps", (unsigned)src.length());
+  ok = ok && prefs.putString("schedsrc", src.length() < 3900 ? src : String("{}"));
+  logf("schedule loaded: %d steps, %d effects, hash %u%s", nSteps, nFx, schedHash, ok ? "" : " - NVS: save failed");
+  saveBaseNow();
+  if (!manual) startBlend(3000);
+  if (!ok) { sendJson(500, "{\"error\":\"schedule applied but not saved (memory)\"}"); return; }
+  sendJson(200, String("{\"ok\":true,\"steps\":") + nSteps + ",\"fx\":" + nFx + ",\"hash\":" + schedHash + "}");
+}
+
+void apiScheduleGet() {
+  if (server.hasArg("src")) { sendJson(200, prefs.getString("schedsrc", "{}")); return; }
+  String s = "{\"Period\":86400,\"Steps\":" + String(nSteps) + ",\"hash\":" + schedHash + ",\"ColorTransitionList\":[";
+  for (int i = 0; i < nSteps; i++) {
+    const Step &st = sched[i];
+    auto side = [](const float *v) { String o = "{"; char n[24]; for (int k = 0; k < NCH; k++) { snprintf(n, sizeof n, "%g", (double)v[k]); o += String(k ? ",\"" : "\"") + CH_LONG[k] + "\":" + n; } return o + "}"; };
+    char b[64];
+    snprintf(b, sizeof b, ",\"DeltaSeconds\":%u,\"Time\":\"%02u:%02u:%02u\"}", (unsigned)st.delta, (unsigned)(st.start / 3600), (unsigned)(st.start / 60 % 60), (unsigned)(st.start % 60));
+    s += String(i ? "," : "") + "{\"From\":" + side(st.from) + ",\"To\":" + side(st.to) + b;
+  }
+  sendJson(200, s + "]}");
+}
+
+// These end up in HTML, JS and JSON unescaped: no quotes, backslashes, <>, spaces.
+bool plainText(const String &u) {
+  if (u.length() > 120) return false;
+  for (char c : u) if (c <= ' ' || strchr("\"'\\<>", c)) return false;
+  return true;
+}
+bool uiUrlOk(const String &u) { return plainText(u) && (u.startsWith("http://") || u.startsWith("https://")) && u.endsWith("/"); }
+void apiConfigGet() {
+  char b[640];
+  snprintf(b, sizeof b, "{\"masterPower\":%.1f,\"gamma\":%.2f,\"cal\":{%s},\"effects_enabled\":%s,\"effects_cap\":%d,\"pwm_hz\":%d,\"mqtt\":\"%s\",\"mqtt_up\":%s,\"ui_url\":\"%s\",\"tz\":\"%s\",\"tz_name\":\"%s\"}",
+           master, gammaV, chList(cal, 0).c_str(), tf(effectsEnabled), effectsCap, pwmHz,
+           mqttUri.c_str(), tf(mqttUp), uiUrl.c_str(), tzRule.c_str(), tzName.c_str());
+  sendJson(200, b);
+}
+
+void apiConfigPost() {
+  JsonDocument d; if (!body(d)) return;
+  float m = master, g = gammaV, c[NCH];
+  memcpy(c, cal, sizeof c);
+  if (!pct(d["masterPower"], m)) return bad("masterPower 0..100");
+  if (!d["gamma"].isNull()) { g = d["gamma"].as<float>(); if (g < 0.5f || g > 3.0f) return bad("gamma 0.5..3"); }
+  for (int i = 0; i < NCH; i++) if (!pct(d["cal"][CH_KEY[i]], c[i])) return bad("cal 0..100");
+  int cap = d["effects_cap"] | effectsCap, hz = d["pwm_hz"] | pwmHz;
+  if (cap < 0 || cap > 100) return bad("effects_cap 0..100");
+  if (hz < 100 || hz > 4800) return bad("pwm_hz 100..4800");  // 14 bits: 80 MHz / 16384
+  String ui = d["ui_url"] | "", mq = d["mqtt"] | "";
+  if (!d["ui_url"].isNull() && !uiUrlOk(ui)) return bad("ui_url: http(s)://.../");
+  if (!d["mqtt"].isNull() && mq.length() && !(plainText(mq) && mq.startsWith("mqtt://"))) return bad("mqtt: mqtt://host:port or empty to switch off");
+  String tz = d["tz"] | "", tzn = d["tz_name"] | "";
+  if (!d["tz"].isNull() && (!tzRuleOk(tz.c_str()) || !tzNameOk(tzn.c_str()))) return bad("tz: POSIX rule with IANA tz_name");
+  master = m; gammaV = g; memcpy(cal, c, sizeof cal); effectsCap = cap;
+  if (!d["effects_enabled"].isNull()) effectsEnabled = d["effects_enabled"].as<bool>();
+  if (!d["ui_url"].isNull()) { uiUrl = ui; prefs.putString("uiurl", ui); }
+  if (tz.length() && (tz != tzRule || tzn != tzName)) {
+    tzRule = tz; tzName = tzn; prefs.putString("tz", tz); prefs.putString("tzname", tzn);
+    setenv("TZ", tz.c_str(), 1); tzset();
+    if (timeOk) prefs.putUInt("sod", secOfDay());
+    expUpdate();  // the civil day may change
+    if (!fx.manual) fx.id = -1;  // fxTick restarts it with the phase of the new time
+    if (!manual) startBlend(3000);  // the schedule jumps to another time: a ramp, not a step
+    logf("time zone %s (%s)", tzn.c_str(), tz.c_str());
+  }
+  if (!d["mqtt"].isNull()) { mqttUri = mq; prefs.putString("mqtt", mq); mqttStart(); }
+  if (hz != pwmHz) { pwmHz = hz; for (int k = 0; k < NCH; k++) { ledcChangeFrequency(CH[k], pwmHz, BITS); lastDuty[k] = -1; } }
+  saveConfig();
+  logf("config: master %.0f gamma %.2f cal {%s} fx %d cap %d hz %d", master, gammaV, chList(cal, 0).c_str(), effectsEnabled, effectsCap, pwmHz);
+  apiConfigGet();
+}
+
+const long long EPOCH_MIN = 1700000000;  // below = invalid time
+void setClock(long long e) { struct timeval tv{(time_t)e, 0}; settimeofday(&tv, nullptr); }
+void apiTime() {
+  JsonDocument d; if (!body(d)) return;
+  long long e = d["epoch"] | 0LL;
+  if (e < EPOCH_MIN) return bad("invalid epoch");
+  if ((d["soft"] | false) && timeOk) { sendJson(200, "{\"ok\":true,\"skipped\":true}"); return; }  // the browser sends the time only if it is missing
+  setClock(e);
+  logf("time set by the browser/API (no NTP)");
+  sendJson(200, "{\"ok\":true}");
+}
+
+// No Internet means no NTP: the time comes from the HTTP Date header of a device on the network.
+const char *TIME_URL = P_TIME_URL;
+// Short timeouts: the loop stops for ~1 s at most.
+void httpTime() {
+  HTTPClient h;
+  h.setTimeout(500); h.setConnectTimeout(500);
+  const char *keys[] = {"Date"};
+  long long e = -1;
+  if (h.begin(TIME_URL)) {
+    h.collectHeaders(keys, 1);
+    int code = h.sendRequest("HEAD");
+    e = code > 0 ? httpDateToEpoch(h.header("Date").c_str()) : -1;
+    h.end();
+  }
+  if (e > EPOCH_MIN) {
+    setClock(e);
+    logf("time from %s (NTP unavailable)", TIME_URL);
+  } else logf("time: no source (NTP, HTTP)");
+}
+
+void apiLog() {
+  uint32_t since = server.arg("since").toInt();
+  uint32_t first = logFirst();
+  if (since < first) since = first;
+  JsonDocument d;
+  d["seq"] = logSeq;
+  JsonArray a = d["lines"].to<JsonArray>();
+  for (uint32_t i = since; i < logSeq; i++) { JsonObject o = a.add<JsonObject>(); o["s"] = i; o["t"] = logBuf[i % LOGN]; }
+  String s; serializeJson(d, s); sendJson(200, s);
+}
+
+void histPublish() {
+  if (!mqttUp || histRx != HIST_DONE || !histSeq) return;
+  const int n = min(histSeq, (uint32_t)HISTN);
+  HistRow *b = (HistRow *)malloc(n * sizeof(HistRow));
+  if (!b) return;
+  for (int i = 0; i < n; i++) b[i] = hist[(histSeq - n + i) % HISTN];
+  esp_mqtt_client_enqueue(mqtt, HIST_TOPIC, (const char *)b, n * sizeof(HistRow), 0, 1, true);
+  free(b);
+}
+// In the loop: merges the copy received from the broker. If none arrives within 60 s of connection there is none: start from here.
+void histRestore() {
+  if (histRx == HIST_DONE) return;
+  if (histRx == HIST_ARRIVED) {
+    logf("history restored from MQTT: %d samples", histMerge(hist, HISTN, histSeq, histIn, histInN));
+    free(histIn); histIn = nullptr;
+  } else if (!mqttUp || millis() - mqttUpAt < 60000) return;
+  histRx = HIST_DONE;
+  if (mqttUp) esp_mqtt_client_unsubscribe(mqtt, HIST_TOPIC);  // otherwise our own copies would come back
+  histPublish();
+}
+void histTick() {
+  const Color s = withMaster(shown);
+  HistRow &h = hist[histSeq++ % HISTN];
+  h = {(uint32_t)time(nullptr), {}, isnan(tempC) ? HIST_NONE : (int16_t)lroundf(tempC * 10), (int16_t)fanRpm, (int8_t)fx.id, manual};
+  for (int i = 0; i < NCH; i++) h.v10[i] = lroundf(s.v[i] * 10);
+  histPublish();
+}
+// In pages: a response fits the TCP buffer, so a client that vanished does not stall the loop (and the failsafe).
+void apiHistory() {
+  const uint32_t first = histSeq > HISTN ? histSeq - HISTN : 0;
+  uint32_t i = constrain((uint32_t)server.arg("since").toInt(), first, histSeq);
+  const uint32_t end = min(i + 40, histSeq);
+  String s = "{\"seq\":" + String(histSeq) + ",\"next\":" + end + ",\"samples\":[";
+  for (bool sep = false; i < end; i++, sep = true) {
+    const HistRow &h = hist[i % HISTN];
+    char b[120 + 24 * NCH];
+    Color c; for (int k = 0; k < NCH; k++) c.v[k] = h.v10[k] / 10.0f;
+    snprintf(b, sizeof b, "%s{\"at\":%lu,%s,\"temp\":%s,\"rpm\":%d,\"mode\":\"%s\",\"effect\":%s%s%s}", sep ? "," : "",
+      (unsigned long)h.at, chList(c.v, 1).c_str(), h.t10 == HIST_NONE ? "null" : String(h.t10 / 10.0f, 1).c_str(), h.rpm,
+      h.manual ? "MANUAL" : "AUTO", h.fx >= 0 ? "\"" : "", h.fx >= 0 ? FXN[h.fx] : "null", h.fx >= 0 ? "\"" : "");
+    s += b;
+  }
+  sendJson(200, s + "]}");
+}
+
+void apiGpio() {
+  String s = "{\"pins\":{";
+  for (int i = 0; i < NWATCH; i++) s += String(i ? ",\"" : "\"") + WATCH[i].pin + "\":" + watchLast[i];
+  sendJson(200, s + "},\"changes\":" + gpioChanges + "}");
+}
+
+// ---------- page ----------
+const char PAGE[] PROGMEM = R"HTML(<!doctype html><meta name=viewport content="width=device-width,initial-scale=1">
+<title>%TITLE%</title><style>body{font-family:sans-serif;background:#111;color:#eee;max-width:32rem;margin:auto;padding:1rem}
+.r{display:flex;align-items:center;gap:.6rem;margin:1rem 0}input[type=range]{flex:1}b{width:4.5rem}span{width:3rem;text-align:right}
+button{padding:.6rem 1rem;margin:.2rem;font-size:1rem}a{color:#6cf}.m{color:#aaa;font-size:.9rem}</style>
+<h2>%TITLE%</h2><p id=st class=m></p><button id=auto onclick="post('/api/auto',{})">Back to schedule</button><div id=s></div>
+<h3>Effects</h3><div class=r><b>Intensity</b><input id=fi type=range min=0 max=100 value=50><b>Speed</b><input id=fs type=range min=0 max=100 value=50></div>
+<div><button onclick="fxs('clouds')">Clouds</button><button onclick="fxs('rain')">Rain</button><button onclick="fxs('lightning')">Lightning</button><button onclick="fxs('storm')">Storm</button><button onclick="fxs('ripple')">Ripple</button><button onclick="fxs('fog')">Fog</button><button onclick="post('/api/effect/stop',{})">Stop</button></div>
+<p class=m id=fxst></p><p id=th style="color:#f55;font-weight:bold"></p><h3>Fan</h3><p class=m id=fan></p>
+<div class=r><b>Margin</b><input type=range min=0 max=60 id=fm oninput="this.nextElementSibling.textContent=this.value+'%'" onchange="busy=0;post('/api/fan',{mode:'margin',margin:+this.value})" onpointerdown="busy=1"><span></span></div><p class=m id=g></p><p><a href=/log>Log</a> · <a href=/api/schedule>Schedule</a> · <a href=/api/config>Config</a> · <a href=/wifi>Wi-Fi, IP and interface address</a></p>
+<script>
+const K=%KEYS%;let busy=0;
+const post=(u,b)=>fetch(u,{method:'POST',body:JSON.stringify(b)}).then(load);
+function row(n,v,call){return `<div class=r><b>${n}</b><input type=range min=0 max=100 value=${Math.round(v)} oninput="this.nextElementSibling.textContent=this.value" onchange="busy=0;${call}" onpointerdown="busy=1"><span>${Math.round(v)}</span></div>`}
+function col(k,v){post('/api/color',{[k]:+v,fade_ms:300})}
+function mp(v){post('/api/config',{masterPower:+v})}
+function fxs(n){post('/api/effect',{name:n,intensity:+fi.value,speed:+fs.value,duration_s:n=='storm'?1200:0})}
+function load(){if(busy)return;fetch('/api/state').then(r=>r.json()).then(x=>{
+st.textContent=`${x.time} ${x.time_ok?'':'(time unknown) '}· ${x.mode} · schedule ${x.schedule.steps} steps · fw ${x.fw}`;
+auto.style.display=x.mode=='MANUAL'?'':'none';
+if(!busy){fm.value=x.fan.margin;fm.nextElementSibling.textContent=x.fan.margin+'%'}
+th.textContent=x.thermal.lock?'THERMAL LOCK: lights off until released':x.thermal.trip?'FAILSAFE: too hot, lights off':x.thermal.sensor_lost?'Temperature sensor silent: lights at 50%':'';
+fan.textContent=`Temperature ${x.temp==null?'?':x.temp+' C'} · fan ${x.fan.pct<0?'hardware':x.fan.pct+'%'} · ${x.fan.rpm<0?'?':x.fan.rpm} rpm · needed for temperature ${x.fan.need_temp}%, for light ${x.fan.need_light}%`;
+fxst.textContent=x.effect?`Effect: ${x.effect.name} (${x.effect.source}) int ${x.effect.intensity} speed ${x.effect.speed}${x.effect.remaining_s>=0?' · '+Math.round(x.effect.remaining_s/60)+' min':''}`:'No effect';
+s.innerHTML=K.map(([k,n])=>row(n,x.out[k],`col('${k}',this.value)`)).join('')+row('Master',x.masterPower,'mp(this.value)')});
+fetch('/api/gpio').then(r=>r.json()).then(m=>g.textContent=Object.entries(m.pins).map(([k,v])=>`GPIO${k} ${v}`).join(' · '))}
+load();setInterval(()=>{if(!document.hidden)load()},2000);
+fetch('/api/time',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({epoch:Math.floor(Date.now()/1000),soft:true})});</script>)HTML";
+
+// ---------- Wi-Fi / portal ----------
+void startPortal() {
+  WiFi.mode(WIFI_AP_STA);
+  WiFi.softAP(P_AP, AP_PASS);
+  // A station that retries by itself changes channel and drops whoever is on the portal: the loop does the retries.
+  WiFi.setAutoReconnect(false);
+  dns.start(53, "*", WiFi.softAPIP());
+  portal = true;
+  logf("LAN down, portal " P_AP " on 192.168.4.1");
+}
+
+String wcfg(const char *k, const char *def) { Preferences w; w.begin("wifi", true); String v = w.getString(k, def); w.end(); v.replace("'", ""); return v; }
+bool staticIp = false;
+String wSsid, wPass;  // for WiFi.begin: wcfg strips apostrophes
+
+void wifiPage() {
+  // Asynchronous scan: a blocking one froze light and portal for ~2 s. Networks appear on reload.
+  static uint32_t scanAt;
+  int n = WiFi.scanComplete();
+  String o;
+  for (int i = 0; i < n; i++) { String s = WiFi.SSID(i); s.replace("<", ""); o += "<option>" + s + "</option>"; }
+  if (n == WIFI_SCAN_FAILED || (n >= 0 && millis() - scanAt > 60000)) { WiFi.scanDelete(); WiFi.scanNetworks(true); scanAt = millis(); }
+  server.send(200, "text/html", "<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'>"
+    "<style>body{font-family:sans-serif;background:#111;color:#eee;max-width:24rem;margin:auto;padding:1rem}"
+    "input,button{width:100%;padding:.7rem;margin:.4rem 0;font-size:1rem;box-sizing:border-box}</style>"
+    "<h2>Wi-Fi</h2><form method=post action=/wifi><input name=s list=n placeholder='Network (SSID)' value='" + wcfg("ssid", WIFI_SSID) + "' required>"
+    "<datalist id=n>" + o + "</datalist><input name=p type=password placeholder='Password (empty = keep it)'>"
+    "<h3>Fixed IP (empty = DHCP)</h3><input name=ip placeholder='IP, e.g. 192.168.1.50' value='" + wcfg("ip", "") + "'>"
+    "<input name=gw placeholder='Gateway, e.g. 192.168.1.1' value='" + wcfg("gw", "") + "'><input name=mask placeholder='Mask (255.255.255.0)' value='" + wcfg("mask", "") + "'>"
+    "<input name=dns placeholder='DNS (empty = gateway)' value='" + wcfg("dns", "") + "'>"
+    "<h3>Interface address</h3><input name=ui placeholder='https://.../' value='" + uiUrl + "'>"
+    "<button>Save and restart</button></form><p><a style='color:#6cf' href=/mini>Emergency page (colours, effects, fan)</a></p>"
+    "<script>fetch('/api/time',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({epoch:Math.floor(Date.now()/1000),soft:true})})</script>");
+}
+
+// Rollback: new firmware stays only if Wi-Fi and page have been up for 60 s within 5 min; otherwise the previous one returns.
+bool otaPending() {
+  esp_ota_img_states_t st;
+  return esp_ota_get_state_partition(esp_ota_get_running_partition(), &st) == ESP_OK && st == ESP_OTA_IMG_PENDING_VERIFY;
+}
+bool pendingVerify = false;
+
+// Values loaded from memory out of range (corrupt flash, old versions): safe fallback + log.
+template <typename T> T fb(const char *name, T v, T lo, T hi, T def) {
+  if (v >= lo && v <= hi) return v;
+  logf("memory: %s out of range, using the default", name);
+  return def;
+}
+void sanitizeLoaded() {
+  master = fb("master", master, 0.0f, 100.0f, 100.0f);
+  gammaV = fb("gamma", gammaV, 0.5f, 3.0f, 1.0f);
+  for (float &c : cal) c = fb("cal", c, 0.0f, 100.0f, 100.0f);
+  effectsCap = fb("effects_cap", effectsCap, 0, 100, 100);
+  pwmHz = fb("pwm_hz", pwmHz, 100, 4800, PWM_HZ);
+  fanMode = fb("fan_mode", fanMode, 0, 1, 0);
+  fanMargin = fb("fan_margin", fanMargin, 0, 60, 0);
+  fanT0 = fb("fan_t0", fanT0, 20.0f, 68.0f, 35.0f);
+  fanT1 = fb("fan_t1", fanT1, fanT0 + 2, 70.0f, fanT0 + 10);
+  tTarget = fb("target", tTarget, 30.0f, TARGET_MAX, TARGET_DEF);
+  if (!fanKValid(kCal)) {
+    logf("memory: invalid calibration, model off"); for (float &x : kCal) x = NAN;
+  }
+  for (float &x : lastSaved.v) x = fb("ultimo colore", x, 0.0f, 100.0f, 0.0f);
+  for (int i = 0; i < nSteps; i++) {
+    const Step &st = sched[i];
+    bool ok = st.start < DAY && st.delta <= DAY;
+    for (int k = 0; k < NCH; k++) ok = ok && st.from[k] >= 0 && st.from[k] <= 100 && st.to[k] >= 0 && st.to[k] <= 100;
+    if (!ok) { logf("memory: corrupt schedule (step %d), dropped", i); nSteps = 0; nFx = 0; break; }
+  }
+  for (int i = 0; i < nFx; i++)
+    if (fxWin[i].id > FX_MOON || fxWin[i].start >= DAY || fxWin[i].len > DAY || fxWin[i].intensity > 100 || fxWin[i].speed > 100) {
+      logf("memory: corrupt schedule effects, dropped"); nFx = 0; break;
+    }
+}
+
+void loadLast() {
+  if (prefs.getBytesLength("last2") == sizeof lastSaved) { prefs.getBytes("last2", &lastSaved, sizeof lastSaved); return; }
+}
+
+void loadSched() {
+  nSteps = 0;
+  if (prefs.isKey("nsteps3")) {
+    int n = prefs.getInt("nsteps3", 0);
+    if (n > 0 && n <= MAX_STEPS && prefs.getBytesLength("sched3") == n * sizeof(Step)) { prefs.getBytes("sched3", sched, n * sizeof(Step)); nSteps = n; }
+    else if (n) logf("corrupt schedule, dropped");
+    return;
+  }
+}
+
+void loadFx() {
+  nFx = 0;
+  if (prefs.isKey("nfx2")) {
+    int n = prefs.getInt("nfx2", 0);
+    if (n > 0 && n <= MAX_FX && prefs.getBytesLength("fxw") == n * sizeof(FxWin)) { prefs.getBytes("fxw", fxWin, n * sizeof(FxWin)); nFx = n; }
+    return;
+  }
+}
+
+void loadKCal() {
+  if (prefs.getBytesLength("kcal2") == sizeof kCal) { prefs.getBytes("kcal2", kCal, sizeof kCal); return; }
+}
+
+bool colorOk(const Color &c) { for (float x : c.v) if (!(x >= 0 && x <= 100)) return false; return true; }
+void loadManual() {
+  if (!prefs.getBool("man", false)) return;
+  Color t;
+  if (prefs.getBytesLength("mantgt") != sizeof t || prefs.getBytes("mantgt", &t, sizeof t) != sizeof t || !colorOk(t)) {
+    clearManual(); logf("invalid saved manual, dropped"); return;
+  }
+  manualTarget = t; manual = true; manualExp = prefs.getUInt("manexp", 0);
+  logf("manual restored %s%s", chText(t).c_str(), manualExp ? " (with expiry)" : "");
+}
+
+void setup() {
+  // First of all: outputs low (LEDs off), never floating = 100%.
+  for (int p : CH) { pinMode(p, OUTPUT); digitalWrite(p, LOW); }
+  for (int i = 0; i < NWATCH; i++) pinMode(WATCH[i].pin, INPUT);
+  for (int i = 0; i < NCH; i++) { cal[i] = 100; lastDuty[i] = -1; }
+  prefs.begin(P_TOPIC, false);
+  loadLast();
+  master = prefs.getFloat("master", 100);
+  gammaV = prefs.getFloat("gamma", 1.0f);
+  prefs.getBytes("cal", cal, sizeof cal);
+  if (prefs.isKey("fxon")) effectsEnabled = prefs.getBool("fxon", true);
+  mqttUri = prefs.getString("mqtt", mqttUri);
+  uiUrl = prefs.getString("uiurl", uiUrl);
+  tzRule = prefs.getString("tz", tzRule); tzName = prefs.getString("tzname", tzName);
+  effectsCap = prefs.getInt("fxcap", 100);
+  pwmHz = prefs.getInt("pwmhz", PWM_HZ);
+  loadSched();
+  sodSaved = prefs.getUInt("sod", 43200) % DAY;
+  schedChanged();
+  loadFx();
+  if (prefs.getBytesLength("exp") == sizeof expCfg) prefs.getBytes("exp", &expCfg, sizeof expCfg);
+  if (expCfg.trType >= NTR || expCfg.accWeeks < 1 || expCfg.accWeeks > 26 || expCfg.accStartPct < 5 || expCfg.accStartPct > 100) { expCfg = EXP_DEF; logf("invalid saved experimental, reset"); }
+  expUpdate();
+  if (pwmHz < 100 || pwmHz > 4800) pwmHz = 1000;  // must be valid before the attach
+  for (int p : CH) { ledcAttach(p, pwmHz, BITS); ledcWrite(p, 0); }
+  out = Color{};
+  loadManual();
+  startBlend(BOOT_RAMP_MS);  // ALWAYS from dark: full colour in 1 minute
+
+  Serial.begin(115200);
+  mqttCmdQ = xQueueCreate(4, sizeof(MqttCmd));
+  pendingVerify = otaPending();
+  logf("boot fw " FW "%s, reset %d, last %s, schedule %d steps", pendingVerify ? " (on trial)" : "", (int)esp_reset_reason(),
+       chText(lastSaved).c_str(), nSteps);
+
+  thermLock = prefs.getBool("thlock", false);
+  tripCount = prefs.getInt("thcnt", 0); tripLast = prefs.getUInt("thlast", 0); tripEpoch = prefs.getBool("thepo", false);
+  loadKCal(); tTarget = constrain(prefs.getFloat("ttarget", TARGET_DEF), 30.0f, TARGET_MAX);
+  tAmb = prefs.getFloat("tamb", NAN); if (!(tAmb >= 0 && tAmb <= 45)) tAmb = NAN;
+  fanMode = prefs.getUChar("fanmode", FAN_AUTO); fanMargin = prefs.getInt("fanmargin", 0); fanT0 = prefs.getFloat("fant0", FAN_T0); fanT1 = prefs.getFloat("fant1", FAN_T1);
+  sanitizeLoaded();
+  if (!nSteps) {  // after sanitizeLoaded: a corrupt schedule that was dropped ends up here
+    memcpy(sched, DEFAULT_STEPS, sizeof DEFAULT_STEPS); nSteps = DEFAULT_N; logf("no schedule: day from the profile");
+    schedChanged();
+  }
+  i2cInit();
+  configTzTime(tzRule.c_str(), "pool.ntp.org", "time.google.com", P_NTP);
+
+  Preferences w; w.begin("wifi", true);
+  wSsid = w.getString("ssid", WIFI_SSID); wPass = w.getString("pass", WIFI_PASS);
+  w.end();
+  WiFi.setHostname(P_HOST);
+  WiFi.persistent(false);  // WiFi.begin retries do not rewrite the flash
+  WiFi.mode(WIFI_STA);
+  // Optional fixed IP (/wifi page). If it does not connect within 30 s it goes back to DHCP (see loop).
+  IPAddress ip, gw, mask(255, 255, 255, 0), dns;
+  if (ip.fromString(wcfg("ip", "")) && gw.fromString(wcfg("gw", ""))) {
+    mask.fromString(wcfg("mask", "255.255.255.0"));
+    if (!dns.fromString(wcfg("dns", ""))) dns = gw;
+    staticIp = WiFi.config(ip, gw, mask, dns);
+    logf("fixed IP %s", ip.toString().c_str());
+  }
+  WiFi.begin(wSsid.c_str(), wPass.c_str());  // non-blocking: rendering starts at once
+  wifiStart = millis();
+
+  ArduinoOTA.setHostname(P_HOST);
+  ArduinoOTA.onStart([] { logf("OTA start"); fadeToBlack(); });
+  ArduinoOTA.onError([](ota_error_t e) { logf("OTA error %d", (int)e); });
+  ArduinoOTA.onProgress([](unsigned, unsigned) { esp_task_wdt_reset(); });  // the OTA holds the loop for the whole transfer
+
+  // "/" = stub that loads the real interface from uiUrl (no weight on the ESP, updates by itself); no network -> /mini.
+  server.on("/", [] {
+    if (portal) { server.sendHeader("Location", "/wifi"); server.send(302); return; }  // no Internet on the portal: local page
+    server.send(200, "text/html", String("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>" P_TITLE "</title>"
+      "<body style='background:#0f2a2b;color:#eee;font-family:sans-serif'>Loading...<script>var s=document.createElement('script');s.src='") + uiUrl +
+      "app.js';s.onerror=function(){location.href='/mini'};setTimeout(function(){if(!window." P_UI_READY "&&!document.querySelector('nav'))location.href='/mini'},8000);document.head.appendChild(s)</script>");
+  });
+  server.on("/mini", [] { String p = PAGE; p.replace("%TITLE%", P_TITLE); p.replace("%KEYS%", P_KEYS_JS); server.send(200, "text/html", p); });
+  // Saved days: opaque JSON for the ESP (the interface manages it), only the size is limited.
+  server.on("/api/days", HTTP_GET, [] { sendJson(200, prefs.getString("days", "{\"days\":[]}")); });
+  server.on("/api/days", HTTP_POST, [] {
+    JsonDocument d; if (!body(d)) return;
+    if (!d["days"].is<JsonArray>()) return bad("{days:[...]} required");
+    String raw = server.arg("plain");
+    if (raw.length() > 3800) return bad("too many saved days (max ~3.8 KB)");
+    if (!prefs.putString("days", raw)) { logf("days: NVS save failed"); return sendJson(500, "{\"error\":\"memory full or faulty\"}"); }
+    logf("days saved: %u", (unsigned)d["days"].size());
+    sendJson(200, "{\"ok\":true}");
+  });
+  server.on("/api/state", HTTP_GET, apiState);
+  server.on("/api/color", HTTP_POST, apiColor);
+  server.on("/api/auto", HTTP_POST, [] { goAuto("API"); apiState(); });
+  server.on("/api/schedule", HTTP_GET, apiScheduleGet);
+  server.on("/api/schedule", HTTP_POST, apiSchedulePost);
+  server.on("/api/config", HTTP_GET, apiConfigGet);
+  server.on("/api/config", HTTP_POST, apiConfigPost);
+  server.on("/api/time", HTTP_POST, apiTime);
+  server.on("/api/log", HTTP_GET, apiLog);
+  server.on("/api/history", HTTP_GET, apiHistory);
+  server.on("/api/gpio", HTTP_GET, apiGpio);
+  server.on("/api/i2c", HTTP_GET, apiI2c);
+  server.on("/api/fan", HTTP_POST, apiFan);
+  server.on("/api/experimental", HTTP_GET, apiExpGet);
+  server.on("/api/experimental/acclimation", HTTP_POST, apiExpAcc);
+  server.on("/api/experimental/treatment", HTTP_POST, apiExpTr);
+  server.on("/api/thermal/unlock", HTTP_POST, [] {
+    if (isnan(tempC)) return bad("temperature sensor silent: cannot unlock");
+    if (tempC >= TH_OK) return bad("still too hot to unlock");
+    thermLock = false; prefs.putBool("thlock", false); tripCount = 0; prefs.putInt("thcnt", 0);
+    logf("thermal lock released by hand"); apiState();
+  });
+  server.on("/api/effect", HTTP_POST, apiEffect);
+  server.on("/api/effect/stop", HTTP_POST, [] { fxStop("API"); fx.manual = false; apiState(); });
+  server.on("/api/effects", HTTP_GET, [] {
+    sendJson(200, "[{\"name\":\"clouds\",\"desc\":\"scattered clouds (speed: slow/fast)\"},{\"name\":\"rain\",\"desc\":\"overcast with rain\"},"
+      "{\"name\":\"lightning\",\"desc\":\"lightning, never at night, 15 min pause every 45\"},{\"name\":\"storm\",\"desc\":\"storm: arrival, peak, departure over duration_s\"},"
+      "{\"name\":\"ripple\",\"desc\":\"water ripples\"},{\"name\":\"fog\",\"desc\":\"fog\"}]");
+  });
+  server.on("/log", [] {
+    uint32_t first = logFirst();
+    server.setContentLength(CONTENT_LENGTH_UNKNOWN);
+    server.send(200, "text/plain; charset=utf-8", "");
+    for (uint32_t i = first; i < logSeq; i++) server.sendContent(logBuf[i % LOGN] + "\n");
+    server.sendContent("");
+  });
+  // /update: firmware by POST from a computer (curl -u admin:... -F image=@fw.bin), no inbound port needed there
+  static bool updDone = false;  // true only with a file received whole and valid
+  server.on("/update", HTTP_POST, [] {
+    if (!server.authenticate("admin", AP_PASS)) return server.requestAuthentication();
+    bool ok = updDone;
+    logf(ok ? "web update ok, restarting" : "web update failed");
+    server.send(ok ? 200 : 500, "text/plain", ok ? "OK, restarting" : Update.errorString());
+    if (ok) { delay(300); ESP.restart(); }
+  }, [] {
+    if (!server.authenticate("admin", AP_PASS)) return;
+    HTTPUpload &u = server.upload();
+    if (u.status == UPLOAD_FILE_START) { logf("web update start"); updDone = false; fadeToBlack(); Update.begin(UPDATE_SIZE_UNKNOWN); }
+    else if (u.status == UPLOAD_FILE_WRITE) { Update.write(u.buf, u.currentSize); esp_task_wdt_reset(); }
+    else if (u.status == UPLOAD_FILE_END) updDone = Update.end(true);
+    else if (u.status == UPLOAD_FILE_ABORTED) { Update.abort(); logf("web update aborted"); }
+  });
+  server.on("/wifi", HTTP_GET, wifiPage);
+  server.on("/wifi", HTTP_POST, [] {
+    Preferences w; w.begin("wifi", false);
+    IPAddress a;
+    for (const char *k : {"ip", "gw", "mask", "dns"}) if (server.arg(k).length() && !a.fromString(server.arg(k))) { w.end(); return bad("invalid IP address"); }
+    if (server.arg("ip").length() && !server.arg("gw").length()) { w.end(); return bad("a fixed IP needs the gateway"); }
+    String u = server.arg("ui");
+    if (u.length() && !uiUrlOk(u)) { w.end(); return bad("interface address: http(s)://.../"); }
+    w.putString("ssid", server.arg("s"));
+    if (server.arg("p").length()) w.putString("pass", server.arg("p"));
+    for (const char *k : {"ip", "gw", "mask", "dns"}) w.putString(k, server.arg(k));
+    w.end();
+    if (u.length()) { uiUrl = u; prefs.putString("uiurl", u); }
+    logf("new network %s, restarting", server.arg("s").c_str());
+    server.send(200, "text/html", "Saved, restarting...");
+    fadeToBlack();
+    ESP.restart();
+  });
+  server.onNotFound([] {
+    if (!portal) { server.send(404, "text/plain", "?"); return; }
+    server.sendHeader("Location", "http://192.168.4.1/wifi");
+    server.send(302);
+  });
+  server.begin();
+  esp_task_wdt_config_t wdt{30000, 0, true};  // loop stuck for 30 s = restart
+  esp_task_wdt_reconfigure(&wdt);
+  enableLoopWDT();
+}
+
+void loop() {
+  static uint32_t lastRender, lastMon, lastSave, lastAlive, lastEmpty;
+  static bool wasUp = false, netStarted = false, firstEmpty = true;
+  uint32_t now = millis();
+
+  if (now - lastRender >= 5) { lastRender = now; fxTick(); render(); }
+
+  bool up = WiFi.status() == WL_CONNECTED;
+  if (up != wasUp) {
+    wasUp = up;
+    if (up) {
+      logf("Wi-Fi up, IP %s", WiFi.localIP().toString().c_str());
+      wifiUpAt = now;
+      if (!netStarted) { MDNS.begin(P_HOST); ArduinoOTA.begin(); mqttStart(); netStarted = true; }
+      if (portal) { dns.stop(); WiFi.softAPdisconnect(true); WiFi.mode(WIFI_STA); WiFi.setAutoReconnect(true); portal = false; logf("portal closed"); }
+    } else logf("Wi-Fi down");
+  }
+  static uint32_t lastUp, lastTry;
+  if (up || !lastUp) lastUp = now;
+  // Only if it never connected: a Wi-Fi drop is not a wrong fixed IP.
+  if (!up && staticIp && !wifiUpAt && now - wifiStart > 30000) {  // wrong fixed IP: back to DHCP, the device stays reachable
+    logf("fixed IP does not work: back to DHCP");
+    staticIp = false;
+    WiFi.config(INADDR_NONE, INADDR_NONE, INADDR_NONE);
+    WiFi.disconnect(); WiFi.begin(wSsid.c_str(), wPass.c_str());
+    wifiStart = lastUp = now;
+  }
+  if (!up && !portal && (!staticIp || wifiUpAt) && now - lastUp > 30000) { startPortal(); lastTry = now; }
+  // On the portal the network is retried every minute, every 5 if someone is connected to the AP (so as not to drop them).
+  if (portal && !up && now - lastTry > (WiFi.softAPgetStationNum() ? 300000u : 60000u)) {
+    lastTry = now;
+    WiFi.begin(wSsid.c_str(), wPass.c_str());
+  }
+  if (portal) dns.processNextRequest();
+  server.handleClient();
+  if (netStarted) ArduinoOTA.handle();
+
+  if (!timeOk && time(nullptr) > EPOCH_MIN) {
+    timeOk = true;
+    logf("time ok");
+    expUpdate();  // at once: during a blackout the boot ramp must aim at dark
+    // from the waiting dark or the internal clock to the real schedule, always in a slow ramp
+    if (!manual) startBlend(BOOT_RAMP_MS);
+  }
+  // Board LED, active low: off once Wi-Fi and time are there
+  static bool boardLedOff;
+  if (BOARD_LED >= 0 && !boardLedOff && up && timeOk) { pinMode(BOARD_LED, OUTPUT); digitalWrite(BOARD_LED, HIGH); boardLedOff = true; logf("board LED off"); }
+  // No NTP 20 s after Wi-Fi: try HTTP Date every 5 minutes until the time is known.
+  static uint32_t lastHttpTime;
+  if (*TIME_URL && !timeOk && up && now - wifiUpAt > 20000 && (!lastHttpTime || now - lastHttpTime > 300000)) { lastHttpTime = now; httpTime(); }
+  if (manual && manualUntil && (int32_t)(now - manualUntil) >= 0) goAuto("hold over");
+  if (manual && manualExpired(manualExp, timeOk, time(nullptr))) goAuto("manual expired");
+  // Time not recovered: the schedule resumes from where it was (even over a manual), in a slow ramp.
+  static bool virtStarted;
+  if (!timeOk && !virtStarted && nSteps && now >= TIME_FALLBACK_MS) {
+    virtStarted = true;
+    uint32_t s = secOfDay();
+    logf("time not recovered: schedule on the internal clock from %02u:%02u", (unsigned)(s / 3600), (unsigned)(s / 60 % 60));
+    if (manual && manualExp) goAuto("time unknown");  // expiry cannot be evaluated; a manual without expiry (e.g. off) stays
+    startBlend(BOOT_RAMP_MS);
+  }
+  static uint32_t lastSod, lastExp;
+  if (now - lastExp >= 60000) { lastExp = now; expUpdate(); }
+  if (now - lastSod >= 600000) { lastSod = now; prefs.putUInt("sod", secOfDay()); }  // every 10 min: flash wear
+
+  if (pendingVerify) {
+    if (up && now - wifiUpAt > 60000) { esp_ota_mark_app_valid_cancel_rollback(); pendingVerify = false; logf("new firmware confirmed"); }
+    else if (now > 300000) { logf("new firmware not healthy: back to the previous one"); fadeToBlack(); esp_ota_mark_app_invalid_rollback_and_reboot(); }
+  }
+  if (now - lastMon >= 200) { lastMon = now; monitor(); }
+  mqttCommand();
+  histRestore();
+  static uint32_t lastState;
+  if (now - lastState >= 30000) { lastState = now; mqttState(); }
+  static uint32_t lastHist;
+  if (timeOk && now > 90000 && (!histSeq || now - lastHist >= 600000)) { lastHist = now; histTick(); }
+  static uint32_t lastTemp;
+  if (now - lastTemp >= 10000) { lastTemp = now; if (tcnAddr >= 0) readTemp(); readFan(); fanApply(); coolingTick(); }
+  if (now - lastSave >= 600000) { lastSave = now; saveLast(false); }
+  if (firstEmpty ? now > 30000 : now - lastEmpty >= 3600000) {
+    firstEmpty = false; lastEmpty = now;
+    if (!nSteps) logf("empty schedule: keeping the last colour");
+    else if (!timeOk) logf(baseSource(timeOk, uptimeMs(), nSteps) == BASE_SCHEDULE ? "time unknown: schedule on the internal clock" : "time unknown: waiting in the dark");
+  }
+  if (now - lastAlive >= 600000) { lastAlive = now; logf("alive, heap %u (largest block %u, minimum %u), rssi %d", ESP.getFreeHeap(), (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT), ESP.getMinFreeHeap(), up ? WiFi.RSSI() : 0); }
+}

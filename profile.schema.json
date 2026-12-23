@@ -77,6 +77,9 @@
             "esp32c3",
             "esp32c6"
           ]
+        },
+        "led": {
+          "$ref": "#/definitions/pin"
         }
       }
     },
@@ -220,6 +223,40 @@
           },
           "note": {
             "type": "string"
+          },
+          "key": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9]{0,7}$"
+          },
+          "max_duty": {
+            "type": "number",
+            "minimum": 50,
+            "maximum": 100
+          },
+          "flash": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "driver": {
+            "enum": [
+              "tc664"
+            ]
+          },
+          "sda": {
+            "$ref": "#/definitions/pin"
+          },
+          "scl": {
+            "$ref": "#/definitions/pin"
+          },
+          "address": {
+            "type": "string",
+            "pattern": "^0x[0-9a-fA-F]{2}$"
+          },
+          "min_on": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 100
           }
         },
         "oneOf": [
@@ -232,6 +269,14 @@
             "required": [
               "expander",
               "channel"
+            ]
+          },
+          {
+            "required": [
+              "driver",
+              "sda",
+              "scl",
+              "address"
             ]
           }
         ]
@@ -646,8 +691,237 @@
                   "type": "number",
                   "minimum": 0,
                   "maximum": 100
+                },
+                "shorter_min": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 720
                 }
               }
+            }
+          }
+        }
+      }
+    },
+    "cooling": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sensor",
+        "output",
+        "target",
+        "max_target",
+        "from",
+        "full"
+      ],
+      "properties": {
+        "sensor": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "output": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "target": {
+          "type": "number",
+          "minimum": 20,
+          "maximum": 80
+        },
+        "max_target": {
+          "type": "number",
+          "minimum": 20,
+          "maximum": 80
+        },
+        "from": {
+          "type": "number",
+          "minimum": 20,
+          "maximum": 68
+        },
+        "full": {
+          "type": "number",
+          "minimum": 22,
+          "maximum": 70
+        }
+      }
+    },
+    "watch": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "pin",
+          "read"
+        ],
+        "properties": {
+          "pin": {
+            "$ref": "#/definitions/pin"
+          },
+          "read": {
+            "enum": [
+              "analog",
+              "digital"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "firmware": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "topic": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]{0,14}$"
+        },
+        "hostname": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{0,30}$"
+        },
+        "access_point": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 31
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "maker": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ui_url": {
+          "type": "string",
+          "pattern": "^https?://[^\"'\\\\<> ]+/$"
+        },
+        "ui_ready": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+        },
+        "mqtt": {
+          "type": "string",
+          "pattern": "^mqtt://[^\"'\\\\<> ]+$"
+        },
+        "ntp": {
+          "type": "string",
+          "minLength": 1
+        },
+        "time_url": {
+          "type": "string",
+          "pattern": "^http://[^\"'\\\\<> ]+$"
+        },
+        "timezone": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "rule",
+            "name"
+          ],
+          "properties": {
+            "rule": {
+              "type": "string",
+              "minLength": 1
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "names": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "light": {
+              "type": "string",
+              "minLength": 1
+            },
+            "temperature": {
+              "type": "string",
+              "minLength": 1
+            },
+            "fan_rpm": {
+              "type": "string",
+              "minLength": 1
+            },
+            "fan": {
+              "type": "string",
+              "minLength": 1
+            },
+            "cooling": {
+              "type": "string",
+              "minLength": 1
+            },
+            "rssi": {
+              "type": "string",
+              "minLength": 1
+            },
+            "mode": {
+              "type": "string",
+              "minLength": 1
+            },
+            "effect": {
+              "type": "string",
+              "minLength": 1
+            },
+            "output": {
+              "type": "string",
+              "minLength": 1
+            },
+            "log": {
+              "type": "string",
+              "minLength": 1
+            },
+            "overheat": {
+              "type": "string",
+              "minLength": 1
+            },
+            "lock": {
+              "type": "string",
+              "minLength": 1
+            },
+            "fan_mode": {
+              "type": "string",
+              "minLength": 1
+            },
+            "fan_margin": {
+              "type": "string",
+              "minLength": 1
+            },
+            "auto": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "password": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 63
+        },
+        "wifi": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ssid",
+            "password"
+          ],
+          "properties": {
+            "ssid": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 32
+            },
+            "password": {
+              "type": "string",
+              "maxLength": 63,
+              "pattern": "^(.{8,})?$"
             }
           }
         }

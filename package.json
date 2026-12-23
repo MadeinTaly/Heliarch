@@ -12,6 +12,7 @@
     "check": "node tools/heliarch.mjs check",
     "describe": "node tools/heliarch.mjs describe",
     "json": "node tools/heliarch.mjs json",
+    "header": "node tools/heliarch.mjs header",
     "test": "node --test",
     "site": "node web/build.mjs",
     "device": "npm run -s site && node tools/serve.mjs"
