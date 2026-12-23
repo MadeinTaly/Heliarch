@@ -3,6 +3,9 @@
 #include <cmath>
 #include <cstdio>
 
+// Order of the treatments in the profile.
+enum { TR_CYANO, TR_DINO };
+
 static bool near(float a, float b) { return std::fabs(a - b) < 0.01f; }
 
 int main() {
