@@ -71,6 +71,7 @@ from the same list.
 | Profile | Controls |
 |---|---|
 | [marine](profiles/marine.yaml) | three-channel reef light, heatsink fan, water temperature |
+| [lamp-tc664](profiles/lamp-tc664.yaml) | three-channel reef lamp with an I2C fan, the one the [firmware](firmware/README.md) runs today |
 | [reef-8ch](profiles/reef-8ch.yaml) | eight light channels on an expander, dosing, top-off, leak detection |
 | [freshwater](profiles/freshwater.yaml) | planted-tank light, CO₂ valve, heater |
 | [terrarium](profiles/terrarium.yaml) | daylight, UVB, basking lamp, misting |
