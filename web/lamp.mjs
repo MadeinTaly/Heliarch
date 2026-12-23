@@ -106,7 +106,7 @@ export function createLamp({ request, plan, clock, seed = () => null }) {
     'POST /api/effect/stop': async () => { await send('/api/fields', { values: { effect: 'none' } }); effect = null; return state(); },
     'POST /api/fan': (b) => { for (const k of ['mode', 'margin', 'target']) if (b[k] !== undefined) fan[k] = b[k]; return state(); },
     'POST /api/thermal/unlock': state,
-    'GET /api/config': () => ({ masterPower: master, tz_name: tz, ui_url: 'https://madeintaly.github.io/xaqua-ui/' }),
+    'GET /api/config': () => ({ masterPower: master, tz_name: tz, ui_url: 'https://madeintaly.github.io/Heliarch-ui/' }),
     'POST /api/config': async (b) => { if (b.masterPower !== undefined) { master = b.masterPower; await dim(); } if (b.tz_name) tz = b.tz_name; return { ok: true }; },
     'POST /api/time': () => ({ ok: true }),
     'GET /api/experimental': () => ({ acclimation: acclimation(), treatment: treatment() }),
