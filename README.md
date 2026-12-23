@@ -2,6 +2,8 @@
 
 # Heliarch
 
+**Created by [MadeinTaly](https://github.com/MadeinTaly)** · Copyright © 2026 MadeinTaly · [AGPL-3.0](LICENSE)
+
 Open specification for ESP32 and ESP8266 controllers that manage lighting, temperature, humidity and dosing in
 aquariums, terrariums and greenhouses.
 
@@ -103,16 +105,17 @@ These devices switch heat, water and mains power next to living animals. Softwar
 defence: always fit an independent thermostat or thermal cut-off on heaters, a fuse on every supply, and a
 residual-current device on mains circuits. Leave mains wiring to someone qualified.
 
-## License and attribution
+## License and credit
 
-Specification, guide, schema, profiles, brand and code are licensed under the [GNU AGPL v3.0 only](LICENSE)
-(`AGPL-3.0-only`). You may use, change and sell what you build from them, as long as you share the source of your version
-under the same license and credit the project. The fonts and vendored libraries keep their own licenses.
+Copyright © 2026 **MadeinTaly**. Specification, guide, schema, profiles, brand and code are free software under the
+[GNU Affero General Public License, version 3](LICENSE).
 
-Copyright (c) 2026 MadeinTaly.
-
-Additional term under section 7(b) of the AGPL: keep this line, in the documentation or on the device's information page:
+- You may use, change and sell what you build from them.
+- If you distribute it, or let people use a modified version over a network, you must give them the
+  complete source code under the same license.
+- As an additional term (section 7(b)), you must keep this line, in the documentation or on the device's
+  information page:
 
 > Based on [Heliarch](https://github.com/MadeinTaly/Heliarch) by MadeinTaly, AGPL-3.0
 
-If you changed the specification, say so. Versions published before this change stay under the license they were released with.
+If you changed the specification, say so. The full terms and the third-party notices are in [NOTICE](NOTICE).

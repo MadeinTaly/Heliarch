@@ -13,6 +13,6 @@ An H that is also a gateway, with the sun rising through it. One drawing, two fi
 | Ember | `#E8432F` | the current time, and nothing else |
 
 Titles in [Forum](https://fonts.google.com/specimen/Forum), everything else in
-[Alegreya Sans](https://fonts.google.com/specimen/Alegreya+Sans), both under the SIL Open Font License.
+[Alegreya Sans](https://fonts.google.com/specimen/Alegreya+Sans). Font notices are in [NOTICE](../NOTICE).
 
 Colours that represent real light are computed from the LEDs, never taken from this palette.

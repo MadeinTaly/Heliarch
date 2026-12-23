@@ -98,5 +98,5 @@ dummy load, before connecting anything that heats, floods or houses an animal.
 - Sources, profile and `device.json`.
 - Wiring table with pin, driver, voltage and fuse for every output.
 - Build and update commands with pinned versions of toolchain and libraries.
-- The attribution line from the [README](README.md#license-and-attribution), in the documentation or on the UI information page.
+- The attribution line from the [README](README.md#license-and-credit), in the documentation or on the UI information page.
 - A list of what was tested, what was not, and every assumption made.
