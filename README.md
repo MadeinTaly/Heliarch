@@ -8,7 +8,8 @@ aquariums, terrariums and greenhouses.
 A single YAML profile declares outputs, sensors, automatic controls, protections and the daily schedule. Firmware,
 control app and wiring table are derived from it, and every device exposes the same self-describing interface over HTTP
 and MQTT. Heliarch does not distribute prebuilt firmware.
-A first firmware, configured only by the profile, is in [firmware/](firmware/README.md).
+A first firmware, configured only by the profile, is in [firmware/](firmware/README.md); the Italian
+interface of the lamp it runs on is in [lamp-ui/](lamp-ui/README.md).
 
 **[Open the simulator](https://madeintaly.github.io/Heliarch/)**: edit a profile with real-time validation, run its
 24-hour schedule in 3D, operate the control app on a virtual device and verify how the protections respond to a sensor
@@ -110,4 +111,4 @@ device's information page:
 
 > Based on [Heliarch](https://github.com/MadeinTaly/Heliarch) by MadeinTaly, CC BY 4.0
 
-If you changed the specification, say so. The code in `tools` is under the [MIT license](tools/LICENSE).
+If you changed the specification, say so. The code in `tools`, `firmware` and `lamp-ui` is under the [MIT license](tools/LICENSE).

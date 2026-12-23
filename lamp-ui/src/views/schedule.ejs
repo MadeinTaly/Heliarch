@@ -1,0 +1,18 @@
+<div class="sm-studio pg">
+  <h1>Giornata</h1>
+  <p class="pg-note">Tocca una fascia per cambiarla, trascina i bordi per spostare gli orari. Tra una fascia e l’altra la luce sfuma.</p>
+  <section class="sm-editor" aria-label="Editor della giornata">
+    <canvas id="sm-curve" class="sm-curve" hidden aria-label="Anteprima della giornata: colore e curve dei canali nelle 24 ore"></canvas>
+    <day-rhythm id="sm-timeline"></day-rhythm>
+  </section>
+</div>
+
+<div class="sm-apply-bar">
+  <div class="sm-apply-inner">
+    <div class="sm-apply-feedback" aria-live="polite">
+      <span id="sm-dirty" hidden>Modifiche da applicare</span>
+      <span id="sm-status"></span>
+    </div>
+    <button type="button" id="sm-apply" class="pg-main">Applica alla lampada</button>
+  </div>
+</div>

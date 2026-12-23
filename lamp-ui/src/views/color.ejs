@@ -1,0 +1,94 @@
+<div class="hm pg">
+  <section class="hm-tank cl-tank" id="cl-tank" aria-labelledby="cl-title" data-off>
+    <div class="hm-light" aria-hidden="true"></div>
+    <canvas class="hm-water" id="cl-lamp" aria-hidden="true"></canvas>
+    <div class="hm-head">
+      <div>
+        <h1 id="cl-title"><%= i18n.color.title %></h1>
+        <p class="hm-since" id="cl-mode"></p>
+      </div>
+      <button type="button" id="btn-types" class="cl-types" aria-haspopup="dialog">Scegli un tipo</button>
+    </div>
+    <div class="cl-rows">
+      <div class="cl-row hm-ch-a">
+        <label for="slider-amber"><%= i18n.color.amber %></label>
+        <button class="fine-btn" id="fine-amber" aria-label="<%= i18n.color.amber %>: regola i decimali"></button>
+        <output id="val-amber" for="slider-amber">0</output>
+        <input type="range" min="0" max="100" step="0.1" value="0" id="slider-amber">
+      </div>
+      <div class="cl-row hm-ch-b">
+        <label for="slider-blue"><%= i18n.color.blue %></label>
+        <button class="fine-btn" id="fine-blue" aria-label="<%= i18n.color.blue %>: regola i decimali"></button>
+        <output id="val-blue" for="slider-blue">0</output>
+        <input type="range" min="0" max="100" step="0.1" value="0" id="slider-blue">
+      </div>
+      <div class="cl-row hm-ch-w">
+        <label for="slider-white"><%= i18n.color.white %></label>
+        <button class="fine-btn" id="fine-white" aria-label="<%= i18n.color.white %>: regola i decimali"></button>
+        <output id="val-white" for="slider-white">0</output>
+        <input type="range" min="0" max="100" step="0.1" value="0" id="slider-white">
+      </div>
+      <p class="cl-watt" id="cl-watt"></p>
+    </div>
+  </section>
+
+  <div class="cl-send">
+    <p id="color-loaded" class="pg-note" role="status"></p>
+    <button type="button" class="pg-main" id="btn-apply"><%= i18n.color.apply %></button>
+    <label class="pg-check"><input type="checkbox" role="switch" class="app-switch" id="live-mode"><span>In tempo reale<small>Ogni movimento arriva subito alla lampada</small></span></label>
+  </div>
+
+  <div class="pg-chips">
+    <button type="button" id="btn-auto" class="pg-chip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>Torna alla giornata</button>
+    <button type="button" id="btn-photo" class="pg-chip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.5-2.5h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.2"/></svg>Luce per foto <small>3 min</small></button>
+  </div>
+
+  <section class="pg-sec" aria-labelledby="fx-title">
+    <h2 id="fx-title">Effetti</h2>
+    <p class="pg-note">Toccane uno per vederlo qui, ritoccalo per toglierlo. Alla lampada arriva solo quando lo avvii; di notte niente lampi.</p>
+    <div class="fx-stage" id="fx-stage-box">
+      <canvas id="fx-stage" role="img" aria-label="Anteprima dell'effetto scelto"></canvas>
+      <span id="fx-hint">Nessun effetto</span>
+    </div>
+    <div class="pg-chips" id="fx-buttons">
+      <button type="button" class="pg-chip" aria-pressed="false" data-fx="clouds"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .5-8 6 6 0 0 0-11.4 1.6A3.3 3.3 0 0 0 7 18z"/></svg>Nuvole</button>
+      <button type="button" class="pg-chip" aria-pressed="false" data-fx="rain"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 15h10a3.6 3.6 0 0 0 .5-7.2 5.6 5.6 0 0 0-10.7 1.5A3 3 0 0 0 7 15z"/><path d="M8.5 18l-1 2.5M12.5 18l-1 2.5M16.5 18l-1 2.5"/></svg>Pioggia</button>
+      <button type="button" class="pg-chip" aria-pressed="false" data-fx="lightning"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3 5.5 13.5H11L10 21l8-11h-5.5z"/></svg>Fulmini</button>
+      <button type="button" class="pg-chip" aria-pressed="false" data-fx="storm"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 15h10a3.6 3.6 0 0 0 .5-7.2 5.6 5.6 0 0 0-10.7 1.5A3 3 0 0 0 7 15z"/><path d="M12.5 15l-2 3.5h3l-1.5 3"/></svg>Temporale</button>
+      <button type="button" class="pg-chip" aria-pressed="false" data-fx="ripple"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8c3-2.5 6 2.5 9 0s6-2.5 9 0M3 13c3-2.5 6 2.5 9 0s6-2.5 9 0M3 18c3-2.5 6 2.5 9 0s6-2.5 9 0"/></svg>Riflessi</button>
+      <button type="button" class="pg-chip" aria-pressed="false" data-fx="fog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h12M8 11h12M4 15h13M9 19h9"/></svg>Nebbia</button>
+    </div>
+    <button type="button" id="btn-fx-stop" class="pg-chip" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>Ferma effetto</button>
+    <div class="pg-field">
+      <label for="fx-intensity">Intensità</label>
+      <input type="range" min="0" max="100" value="50" id="fx-intensity" oninput="document.getElementById('fx-intensity-val').textContent=this.value+'%'">
+      <output id="fx-intensity-val" for="fx-intensity">50%</output>
+    </div>
+    <div class="pg-field">
+      <label for="fx-speed">Velocità</label>
+      <input type="range" min="0" max="100" value="50" id="fx-speed" oninput="document.getElementById('fx-speed-val').textContent=this.value+'%'">
+      <output id="fx-speed-val" for="fx-speed">50%</output>
+    </div>
+    <div class="pg-field">
+      <label for="fx-duration">Durata</label>
+      <select id="fx-duration" class="input">
+        <option value="0">Finché non lo fermi</option>
+        <option value="30">30 minuti</option>
+        <option value="60">1 ora</option>
+        <option value="180">3 ore</option>
+        <option value="480">8 ore</option>
+      </select>
+    </div>
+    <button type="button" class="pg-main" id="btn-fx-go">Avvia sulla lampada</button>
+    <p id="fx-status" class="pg-note" role="status"></p>
+    <p id="fx-old" class="pg-note" hidden>L'anteprima mostra gli effetti nuovi. La lampada ha ancora quelli vecchi: cambiano col firmware 1.3.0.</p>
+  </section>
+</div>
+
+<dialog id="type-dialog" class="cl-dialog" aria-labelledby="type-dialog-title">
+  <div class="cl-dialog-head">
+    <h2 id="type-dialog-title">Scegli un tipo</h2>
+    <button type="button" id="type-close" aria-label="Chiudi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+  <div id="type-grid"></div>
+</dialog>

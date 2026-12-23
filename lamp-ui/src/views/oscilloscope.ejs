@@ -1,0 +1,28 @@
+<div class="hm pg">
+  <a class="pg-back" href="/settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Impostazioni</a>
+  <h1>Oscilloscopio</h1>
+  <section class="lp-thermal" id="osc-badge" aria-live="polite">
+    <div>
+      <strong id="osc-ok-text">Primo campione in arrivo…</strong>
+      <p>Scarto massimo <span id="osc-dev">—</span>, letto alle <span id="osc-time">—</span></p>
+    </div>
+  </section>
+  <section class="pg-sec">
+    <div class="lp-chart" hidden><canvas id="osc-canvas" role="img" aria-label="Luce reale e prevista dei tre canali"></canvas></div>
+    <p class="pg-note">Linea piena: luce reale. Tratteggio: luce prevista dalla giornata. Un campione al minuto, <span id="osc-count">0</span> raccolti; il grafico parte dal secondo.</p>
+    <table class="osc-table">
+      <thead><tr><th scope="col">Canale</th><th scope="col">Reale</th><th scope="col">Prevista</th></tr></thead>
+      <tbody>
+      <tr class="hm-ch-a"><th scope="row">Ambra</th><td id="osc-am-real">—</td><td id="osc-am-exp">—</td></tr>
+      <tr class="hm-ch-b"><th scope="row">Blu</th><td id="osc-bl-real">—</td><td id="osc-bl-exp">—</td></tr>
+      <tr class="hm-ch-w"><th scope="row">Bianco</th><td id="osc-wh-real">—</td><td id="osc-wh-exp">—</td></tr>
+      </tbody>
+    </table>
+    <div class="pg-field">
+      <label for="osc-tol">Tolleranza</label>
+      <input type="number" id="osc-tol" class="input" min="0" max="100" value="8">
+      <span>punti</span>
+    </div>
+    <label class="pg-check"><input type="checkbox" role="switch" class="app-switch" id="osc-running" checked><span>Raccogli campioni</span></label>
+  </section>
+</div>

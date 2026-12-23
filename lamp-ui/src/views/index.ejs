@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="it" id="html-root">
+<head>
+  <script>
+    (function() {
+      if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        document.documentElement.classList.add('dark');
+      }
+    })();
+  </script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Heliarch</title>
+  <meta name="theme-color" content="#0a1230">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Heliarch">
+  <link rel="icon" type="image/svg+xml" href="@@BASE@@icons/icon.svg">
+  <link rel="apple-touch-icon" href="@@BASE@@icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="/css/tw.css">
+  <link rel="stylesheet" href="/css/app.css">
+  <link rel="stylesheet" href="/css/home.css">
+  <link rel="stylesheet" href="/css/pages.css">
+  <link rel="stylesheet" href="/css/schedule.css">
+</head>
+<body class="app-shell">
+  <div class="water-ambient" aria-hidden="true"><div class="water-glow"></div><div class="water-ripple water-ripple-one"></div><div class="water-ripple water-ripple-two"></div></div>
+  <a class="app-skip-link" href="#main-content">Vai al contenuto</a>
+
+<%
+  const icon = (d) => '<svg viewBox="0 0 24 24" aria-hidden="true">' + d + '</svg>';
+  const NAV = [
+    ['/', 'Home', 'Home', icon('<path d="M4 10.5 12 4l8 6.5V20h-5v-6H9v6H4z"/>')],
+    ['/color', 'Colore', 'Colore', icon('<path d="M6 4v16M12 4v16M18 4v16"/><circle cx="6" cy="9" r="2.2"/><circle cx="12" cy="15" r="2.2"/><circle cx="18" cy="7" r="2.2"/>')],
+    ['/schedule', 'Giornata', 'Giornata', icon('<path d="M3 19h18M6.5 19a5.5 5.5 0 0 1 11 0M12 6.5V9M5.4 10.4l1.7 1.7M18.6 10.4l-1.7 1.7"/>')],
+    ['/lampinfo', 'Lampada', 'Lampada', icon('<rect x="4" y="5" width="16" height="3.5" rx="1.2"/><path d="M8 12l-1.5 5M12 12v6M16 12l1.5 5"/>')],
+    ['/settings', 'Impostazioni', 'Opzioni', icon('<path d="M12 2.8l2 2.2 3-.5.6 3 2.6 1.6-1.2 2.9 1.2 2.9-2.6 1.6-.6 3-3-.5-2 2.2-2-2.2-3 .5-.6-3L3.8 15l1.2-2.9L3.8 9.2l2.6-1.6.6-3 3 .5z"/><circle cx="12" cy="12" r="3"/>')],
+    ['/experimental', 'Experimental', null, icon('<path d="M9.5 3h5M10.5 3v6L5 18.5A1.6 1.6 0 0 0 6.4 21h11.2a1.6 1.6 0 0 0 1.4-2.5L13.5 9V3"/><path d="M7.5 15h9"/>')]
+  ];
+%>
+  <aside class="app-sidebar">
+    <div class="app-brand">
+      <img src="@@BASE@@icons/logo.svg" width="36" height="36" alt="">
+      <span>Heliarch</span>
+    </div>
+    <nav class="app-sidebar-nav" aria-label="Navigazione principale">
+      <% NAV.forEach(([href, label, , svg], i) => { %><% if (i === 4) { %><hr><% } %>
+      <a href="<%= href %>" class="nav-link"><%- svg %><%= label %></a>
+      <% }) %>
+    </nav>
+    <div class="app-now">
+      <span class="app-now-light" aria-hidden="true"></span>
+      <div class="app-now-text">
+        <b class="now-mode">Connessione…</b>
+        <span class="now-ch"><i class="ch-a">—</i><i class="ch-b">—</i><i class="ch-w">—</i></span>
+      </div>
+      <input type="checkbox" id="power-toggle" class="app-switch" role="switch" aria-label="Lampada" onchange="togglePower(this.checked)">
+    </div>
+  </aside>
+
+  <!-- Main content -->
+  <main id="main-content" class="app-main" tabindex="-1">
+    <div class="app-content">
+      <div id="live-bar" class="live-bar" role="status" aria-live="polite" hidden></div>
+      <div id="page-content"></div>
+    </div>
+  </main>
+
+  <nav class="app-mobile-nav" aria-label="Navigazione">
+    <% NAV.filter((n) => n[2]).forEach(([href, label, short, svg]) => { %>
+    <a href="<%= href %>"><%- svg %><span><%= short %></span></a>
+    <% }) %>
+  </nav>
+
+  <!-- Toast container -->
+  <div id="toast-container" role="status" aria-live="polite"></div>
+
+  <% for (const page of pages) { %>
+  <template id="page-<%= page %>">
+<%- include(page) %>
+  </template>
+  <% } %>
+
+  <script>window.PAGE_DATA = <%- JSON.stringify(data) %>;</script>
+  <script src="/js/install.js"></script>
+  <script src="/js/common.js"></script>
+  <script src="/js/ambient.js"></script>
+  <script src="/js/main.js"></script>
+  <script src="/js/livebar.js"></script>
+  <script src="/js/vendor/effects.js"></script>
+  <script src="/js/lightview.js"></script>
+  <script src="/js/vendor/dayrhythm.min.js"></script>
+  <script src="/js/fine-range.js"></script>
+  <script src="/js/color-types.js"></script>
+  <% for (const page of pages) { %>
+  <script src="/js/<%= page %>.js"></script>
+  <% } %>
+  <script src="/js/router.js"></script>
+</body>
+</html>

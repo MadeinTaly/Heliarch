@@ -1,0 +1,15 @@
+<div class="hm pg">
+  <a class="pg-back" href="/settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Impostazioni</a>
+  <h1>Log di sistema</h1>
+  <div class="lg-bar">
+    <div id="log-filters" class="pg-chips" role="group" aria-label="Livello"></div>
+    <label class="pg-check"><input type="checkbox" role="switch" class="app-switch" id="log-auto"><span>Aggiorna da solo</span></label>
+  </div>
+  <div id="log-list" class="lg-list"></div>
+  <p id="log-empty" class="pg-note" hidden>Nessuna riga per questo livello.</p>
+  <div class="pg-chips">
+    <a href="/api/logs/file" class="pg-chip">Scarica tutto</a>
+    <button type="button" id="log-clear" class="pg-chip">Svuota</button>
+  </div>
+  <p class="pg-note">Ultime 150 righe, azzerate al riavvio della lampada.</p>
+</div>

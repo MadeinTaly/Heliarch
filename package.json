@@ -13,7 +13,7 @@
     "describe": "node tools/heliarch.mjs describe",
     "json": "node tools/heliarch.mjs json",
     "header": "node tools/heliarch.mjs header",
-    "test": "node --test",
+    "test": "node --test tools/*.test.mjs",
     "site": "node web/build.mjs",
     "device": "npm run -s site && node tools/serve.mjs"
   },

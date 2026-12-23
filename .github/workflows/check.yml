@@ -12,3 +12,5 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: firmware/test/run.sh
+      - run: npm ci && npm test && npm run build
+        working-directory: lamp-ui

@@ -1,0 +1,85 @@
+<div class="hm">
+  <section class="hm-tank" id="hm-tank" aria-labelledby="hm-now">
+    <div class="hm-light" aria-hidden="true"></div>
+    <canvas class="hm-water" id="hm-lamp" aria-hidden="true"></canvas>
+    <div class="hm-brand"><img src="@@BASE@@icons/logo.svg" alt="">Heliarch</div>
+    <div class="hm-moon" id="hm-moon" aria-hidden="true" hidden></div>
+    <div class="hm-head">
+      <div>
+        <p class="hm-mode" id="hm-mode">Connessione…</p>
+        <h1 id="hm-now">Plafoniera</h1>
+        <p class="hm-since" id="hm-since"></p>
+      </div>
+      <button type="button" class="hm-power" id="hm-power" aria-pressed="false" aria-label="Accendi o spegni la lampada">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 3v8"/><path d="M6.3 7.3a8 8 0 1 0 11.4 0"/></svg>
+      </button>
+    </div>
+    <dl class="hm-ch">
+      <div class="hm-ch-a"><dt>Ambra</dt><dd id="hm-a">—</dd></div>
+      <div class="hm-ch-b"><dt>Blu</dt><dd id="hm-b">—</dd></div>
+      <div class="hm-ch-w"><dt>Bianco</dt><dd id="hm-w">—</dd></div>
+      <div class="hm-watt"><dt>Consumo</dt><dd id="hm-watt">—</dd></div>
+    </dl>
+    <a class="hm-day" href="/schedule" aria-label="Giornata di oggi: apri l'editor">
+      <span class="hm-day-bar" id="hm-day-bar"></span>
+      <span class="hm-day-slots" id="hm-day-slots"></span>
+      <span class="hm-day-now" id="hm-day-now"><span id="hm-day-clock"></span></span>
+    </a>
+    <div class="hm-hours" aria-hidden="true"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>
+  </section>
+
+  <p class="hm-next" id="hm-next">Lettura della giornata…</p>
+
+  <section aria-label="Azioni rapide" class="hm-quick" id="hm-quick">
+    <button type="button" data-q="auto" id="hm-q-auto" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>Torna alla giornata
+    </button>
+    <button type="button" data-q="fxstop" id="hm-q-fxstop" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg><span id="hm-q-fxname">Ferma effetto</span>
+    </button>
+    <button type="button" data-q="clouds">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .5-8 6 6 0 0 0-11.4 1.6A3.3 3.3 0 0 0 7 18z"/></svg>Nuvole <small>30 min</small>
+    </button>
+    <button type="button" data-q="storm">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 15a4 4 0 0 1-.9-7.9 6 6 0 0 1 11.4 1A3.5 3.5 0 0 1 17 15"/><path d="m12 12-2 4h4l-2 4"/></svg>Temporale <small>20 min</small>
+    </button>
+    <button type="button" data-q="photo">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.2"/></svg>Luce per foto <small>3 min</small>
+    </button>
+  </section>
+  <p class="hm-next" id="hm-exp-note" hidden>Ciclo experimental attivo: niente effetti finché non finisce.</p>
+
+  <section class="hm-vitals" aria-label="Salute della lampada">
+    <a href="/lampinfo" id="hm-v-temp"><span>Temperatura</span><strong id="hm-temp">—</strong><small id="hm-temp-note"></small></a>
+    <a href="/lampinfo"><span>Ventola</span><strong id="hm-fan">—</strong><small id="hm-fan-note"></small></a>
+    <a href="/lampinfo"><span>Wi-Fi</span><strong id="hm-wifi">—</strong><small id="hm-wifi-note"></small></a>
+    <a href="/lampinfo"><span>Ora lampada</span><strong id="hm-time">—</strong><small id="hm-uptime"></small></a>
+  </section>
+
+  <section class="hm-install" id="hm-install" hidden aria-labelledby="hm-install-title">
+    <img src="@@BASE@@icons/icon-192.png" width="44" height="44" alt="">
+    <div>
+      <h2 id="hm-install-title">Heliarch nella schermata Home</h2>
+      <p>Un'icona sul telefono per aprire la lampada al volo.</p>
+    </div>
+    <button type="button" id="hm-install-go">Aggiungi</button>
+    <button type="button" class="hm-install-x" id="hm-install-x" aria-label="Non mostrare più">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+  </section>
+
+  <dialog class="hm-howto" id="hm-howto" aria-labelledby="hm-howto-title">
+    <h2 id="hm-howto-title">Aggiungi alla schermata Home</h2>
+    <ol id="hm-howto-android">
+      <li>Tocca <b>⋮</b> in alto a destra in Chrome.</li>
+      <li>Scegli <b>Aggiungi a schermata Home</b>.</li>
+      <li>Conferma con <b>Aggiungi</b>: l'icona Heliarch compare tra le app.</li>
+    </ol>
+    <ol id="hm-howto-ios" hidden>
+      <li>Tocca <b>Condividi</b> in Safari.</li>
+      <li>Scegli <b>Aggiungi alla schermata Home</b>.</li>
+      <li>Conferma con <b>Aggiungi</b>.</li>
+    </ol>
+    <form method="dialog"><button>Ho capito</button></form>
+  </dialog>
+</div>
