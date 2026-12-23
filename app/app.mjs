@@ -199,7 +199,7 @@ export async function start(root, request, speak = (l) => { setLang(l); location
         el('h1', { className: 'page', textContent: t('Options') }), ...part(t('Light settings'), light, control),
         ...(by.mode ? [...part(t('Device'), [by.mode], control), el('p', { className: 'note', textContent: t('Off mode also stops heaters and pumps.') })] : []), ...part(t('More'), unknown, control),
         el('div', { className: 'row' }, el('span', { textContent: t('Language') }), choose),
-        el('p', { className: 'note', textContent: `${t('{0}, firmware {1}.', device.id, device.fw)} ${t('Based on Heliarch by MadeinTaly, CC BY 4.0.')}` })
+        el('p', { className: 'note', textContent: `${t('{0}, firmware {1}.', device.id, device.fw)} ${t('Based on Heliarch by MadeinTaly, AGPL-3.0.')}` })
       ];
     }
   };

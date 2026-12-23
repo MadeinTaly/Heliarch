@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Blueprint for ESP32 and ESP8266 controllers of aquariums, terrariums and greenhouses",
-  "license": "(CC-BY-4.0 AND MIT)",
+  "license": "AGPL-3.0-only",
   "type": "module",
   "engines": {
     "node": ">=20.10"

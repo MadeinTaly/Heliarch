@@ -105,10 +105,14 @@ residual-current device on mains circuits. Leave mains wiring to someone qualifi
 
 ## License and attribution
 
-Specification, guide, schema, profiles and brand are licensed under [CC BY 4.0](LICENSE). You may use, change and sell
-what you build from them, as long as you credit the source. This line is enough, in the documentation or on the
-device's information page:
+Specification, guide, schema, profiles, brand and code are licensed under the [GNU AGPL v3.0 only](LICENSE)
+(`AGPL-3.0-only`). You may use, change and sell what you build from them, as long as you share the source of your version
+under the same license and credit the project. The fonts and vendored libraries keep their own licenses.
 
-> Based on [Heliarch](https://github.com/MadeinTaly/Heliarch) by MadeinTaly, CC BY 4.0
+Copyright (c) 2026 MadeinTaly.
 
-If you changed the specification, say so. The code in `tools`, `firmware` and `lamp-ui` is under the [MIT license](tools/LICENSE).
+Additional term under section 7(b) of the AGPL: keep this line, in the documentation or on the device's information page:
+
+> Based on [Heliarch](https://github.com/MadeinTaly/Heliarch) by MadeinTaly, AGPL-3.0
+
+If you changed the specification, say so. Versions published before this change stay under the license they were released with.
