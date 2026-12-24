@@ -1,7 +1,8 @@
 # From WLED to Heliarch, and back
 
-> **Never tried on hardware.** The image compiles, the profile passes the checks and the simulator runs it. Nobody has
-> installed it on this controller yet. Do it with the strip unplugged and a USB-serial adapter within reach.
+> **Done once, on one device.** A DOMRAEM controller with WLED 0.15.2, one white channel and a relay, took the update from
+> `/update` and drives its lights. The way back, the five-channel model and the import page have never been tried on
+> hardware. Do it with the strip unplugged and a USB-serial adapter within reach.
 
 Written for the DOMRAEM "ESP32 PWM 5 in 1" (DOM-WLE-ACLE), and good for any classic ESP32 controller with 4 MB of flash and
 one PWM pin for each channel.
@@ -23,14 +24,16 @@ one PWM pin for each channel.
 2. Unplug the strip. An unknown pin state at boot must not meet a load.
 3. Adapt [domraem-pwm5.yaml](../profiles/domraem-pwm5.yaml): keep only the outputs you have wired, set the real colour of
    each channel, and settle every `CONFIRM`.
+4. In WLED, `Config > LED Preferences`, look at **Relay GPIO**. If it is not -1 the outputs may be dead without it: copy it to
+   the profile as `relay: {pin: 12}`, with `active_low: true` if *Invert* is ticked.
 
 ## Install
 
 1. Take the ESP32 image, `heliarch-<version>-esp32.bin`, from the [releases](https://github.com/MadeinTaly/Heliarch/releases).
    Those marked *pre-release* are untested: at your own risk.
 2. From the same local network open `http://<address>/update` on the WLED device.
-   - WLED 16 or later: choose the file, tick **Ignore firmware validation**, upload. Without the tick it refuses any image that is not WLED.
-   - WLED 0.15 or earlier: choose the file and upload.
+   - WLED 0.15.2 or later: choose the file, tick **Ignore firmware validation**, upload. Without the tick it refuses any image that is not WLED.
+   - WLED 0.15.1 or earlier: choose the file and upload.
    - "Access denied": the update lock or the PIN is on, in `Config > Security & Updates`.
 3. The device restarts. It finds no configuration and drives no output. If it does not know your Wi-Fi it opens the
    access point `Heliarch` (password `heliarch`) after 30 s: join it and choose your network at `192.168.4.1`.

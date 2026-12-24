@@ -5,10 +5,12 @@ import { parse } from 'yaml';
 import { check } from './core.mjs';
 import { createDevice } from './device.mjs';
 
-const profile = parse(await readFile(process.argv[2] ?? 'profiles/reef-8ch.yaml', 'utf8')), errors = check(profile);
+const read = parse(await readFile(process.argv[2] ?? 'profiles/reef-8ch.yaml', 'utf8'));
+// A file with only a drawing gets a device to be seen on.
+const profile = read.tank && !read.board ? { ...parse(await readFile(new URL('../profiles/reef-simple.yaml', import.meta.url), 'utf8')), ...read } : read, errors = check(profile);
 if (errors.length) { console.error(errors.join('\n')); process.exit(1); }
 const device = createDevice(profile), port = Number(process.env.PORT ?? 8787);
-const files = { '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/app.css': ['app.css', 'text/css'], '/icon.svg': ['icon.svg', 'image/svg+xml'], '/logo.svg': ['logo.svg', 'image/svg+xml'] };
+const files = { '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/app.css': ['app.css', 'text/css'], '/icon.svg': ['icon.svg', 'image/svg+xml'], ...Object.fromEntries(['logo', 'marine', 'discus'].map((x) => [`/${x}.svg`, [`${x}.svg`, 'image/svg+xml']])) };
 createServer(async (req, res) => {
   const { pathname } = new URL(req.url, 'http://localhost'), json = (status, body) => res.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(body));
   try {

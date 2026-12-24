@@ -59,14 +59,27 @@ Pages.settings = function ({ byId }) {
     fetchJson('/api/home?fresh=1').then((d) => { if (d.time) byId('firmware-time').textContent = d.time; }).catch(() => {});
   }
 
+  // Questa vasca: ogni scelta parte subito, senza Salva.
+  function showLook(look) {
+    if (look.nickname === undefined) return;
+    byId('look-card').hidden = false;
+    byId('nickname').value = look.nickname;
+    byId('theme').value = look.theme || 'heliarch';
+  }
+  const setLook = (values) => postJson('/api/look', values).then(xaLook.load).then((look) => { showLook(look); showToast('Salvato', 'success'); }).catch((e) => showToast(e.message, 'error'));
+  byId('nickname').onchange = (e) => setLook({ nickname: e.target.value.trim() });
+  byId('theme').onchange = (e) => setLook({ theme: e.target.value });
+  xaLook.load().then((look) => { showLook(look); showTank(); }).catch(() => {});
+
   loadSettings();
   loadTime();
   byId('btn-save').onclick = saveSettings;
   byId('btn-test').onclick = testConnection;
   const tank = byId('tank');
-  tank.value = localStorage.getItem('xaqua.tank') || 'reef';
+  const showTank = () => { byId('tank-own').hidden = !xaLook.tank(); tank.value = localStorage.getItem('xaqua.tank') || 'own'; if (tank.value === 'own' && !xaLook.tank()) tank.value = 'reef'; };
+  showTank();
   tank.onchange = () => { localStorage.setItem('xaqua.tank', tank.value); showToast('Anteprima cambiata', 'success'); };
   // Configurazione e aggiornamenti pesano (leggono YAML): si scaricano solo qui.
   window.HELIARCH_LANG = 'it';
-  import(MANAGE).then((m) => m.mount(byId('st-manage'))).catch((e) => console.warn('Configurazione non disponibile:', e.message));
+  import(MANAGE).then((m) => m.mount(byId('st-manage'), () => { localStorage.setItem('xaqua.tank', 'own'); return xaLook.load().then(showTank); })).catch((e) => console.warn('Configurazione non disponibile:', e.message));
 };

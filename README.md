@@ -105,7 +105,9 @@ id: my-light
 name: My light
 kind: marine
 board: {model: esp32-c3-supermini}
-habitat: reef          # the tank drawn in the app, or none
+nickname: Marine       # next to the Heliarch name in the app and in the browser tab, to tell your devices apart
+theme: marine          # heliarch, marine or discus
+habitat: reef          # the sample tank drawn in the app, or none
 channels:
   - {pin: 0, color: royal blue}
   - {pin: 1, color: 10000K}
@@ -115,6 +117,18 @@ channels:
 `color` is a name (red, orange, amber, green, cyan, blue, royal blue, violet, warm white, white, cold white), a wavelength
 such as `660nm` or a white such as `4000K`. The day is drawn in the app. Fans, probes, relays and protections have their own
 sections: see [SPEC.md](SPEC.md) and the examples above.
+
+## Your own tank in the app
+
+The app draws a tank under the real light of your lamp. It can be yours: a `tank` section lists sand, background, wood, rocks,
+plants, corals and fish, with their colours, sizes and places. You do not have to write it: give a photo or a
+description to the [heliarch-tank](skills/heliarch-tank/SKILL.md) skill, then load the file from `Options > Your tank`.
+
+```
+ln -s ~/.claude/skills/heliarch/skills/heliarch-tank ~/.claude/skills/heliarch-tank
+```
+
+> Here is a photo of my discus tank. Draw it in the app.
 
 ## One firmware, a YAML to start, then the app
 

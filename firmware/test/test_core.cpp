@@ -119,6 +119,14 @@ int main() {
 
   // thermal failsafe: last step on the duty, wins over everything
   const int DM = 15564;
+  // PWM: every frequency fits the clock, classic ESP32 (80 MHz) and C3 (40 MHz); a high one only if the profile asks for it
+  assert(pwmBits(80000000, 1000) == 14 && pwmBits(80000000, 4800) == 14 && pwmBits(80000000, 19531) == 12);
+  assert(pwmBits(40000000, 1000) == 14 && pwmBits(40000000, 4800) == 13 && pwmBits(40000000, 19531) == 11);
+  for (uint32_t clock : {40000000u, 80000000u}) for (int hz = 100; hz <= 40000; hz++) assert(((uint64_t)hz << pwmBits(clock, hz)) <= clock);
+  // relay: on at once, off only after 10 s of dark, also across the wrap of millis()
+  { uint32_t at = 0, t = 4294965000u; bool on = false; assert(!relayNext(on, false, 5, at)); on = relayNext(on, true, t, at); assert(on);
+    assert(relayNext(on, false, t + 9999, at) && !relayNext(on, false, t + 10000, at) && !relayNext(false, false, t + 1, at)); }
+  assert(pwmHzMax(1000) == 4800 && pwmHzMax(19531) == 19531);
   assert(thermalDuty(DM, DM, true, false, 0) == 0 && thermalDuty(DM, DM, true, true, 0) == 0);
   assert(thermalDuty(DM, DM, true, false, 0.5f) == DM / 2 && thermalDuty(100, DM, true, false, 1) == 100);
   assert(thermalDuty(DM, DM, false, true, 0.5f) == DM / 2 && thermalDuty(100, DM, false, true, 0.5f) == 100 && thermalDuty(DM, DM, false, false, 1) == DM);

@@ -17,5 +17,5 @@ for (const [from, to] of [['device', 'device/app'], ['setup', 'setup']]) await b
 cpSync(`${root}web/lamp/index.html`, `${out}/lamp/index.html`);
 for (const f of ['index.html', 'app.css']) cpSync(`${root}app/${f}`, `${out}/app/${f}`);
 cpSync(`${root}web/fonts`, `${out}/app/fonts`, { recursive: true });
-for (const dir of [out, `${out}/app`]) for (const f of ['icon.svg', 'logo.svg']) cpSync(`${root}brand/${f}`, `${dir}/${f}`);
+for (const dir of [out, `${out}/app`]) for (const f of ['icon.svg', 'logo.svg', 'marine.svg', 'discus.svg']) cpSync(`${root}brand/${f}`, `${dir}/${f}`);
 cpSync(`${root}profiles`, `${out}/profiles`, { recursive: true });

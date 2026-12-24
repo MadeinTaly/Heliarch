@@ -34,7 +34,7 @@ export function compile(profile) {
   no(lights.some((o) => o.type !== 'pwm' || o.pin === undefined || o.active_low || o.safe), 'lights must be active-high pwm pins that are off when safe');
   no(lights.some((o) => o.gamma || o.min_duty), 'gamma and min_duty not supported yet');
   no(new Set(lights.map((o) => o.freq_hz ?? 1000)).size > 1 || new Set(lights.map((o) => o.max_duty ?? 100)).size > 1, 'all lights need the same freq_hz and max_duty');
-  no(lights.some((o) => (o.freq_hz ?? 1000) < 100 || o.freq_hz > 4800), 'freq_hz goes from 100 to 4800');
+  no(lights.some((o) => (o.freq_hz ?? 1000) < 100 || o.freq_hz > 40000), 'freq_hz goes from 100 to 40000');
   no(rest.some((o) => o !== fan), 'the only other output supported is a tc664 fan');
   const temp = sensors.find((s) => s.driver === 'tcn75a'), hot = protections[0];
   no(sensors.some((s) => s !== temp), 'the only sensor supported is one tcn75a');
@@ -59,9 +59,10 @@ export function compile(profile) {
   const sec = (at) => at.split(':').reduce((m, x) => m * 60 + +x, 0) * 60, sorted = [...pts].sort((a, b) => sec(a.at) - sec(b.at));
   const ui = UI[keys.join() === 'A,B,W' && fan ? 'lamp' : 'app'];
   const config = {
-    v: 1, id: f.topic ?? p.id.replaceAll('-', '_').slice(0, 15), name: p.name, title: f.title ?? p.name, chip: p.board.chip, maker: f.maker ?? 'Heliarch', host: f.hostname ?? p.id, ap: f.access_point ?? p.id,
+    v: 1, id: f.topic ?? p.id.replaceAll('-', '_').slice(0, 15), name: p.name, title: f.title ?? p.name, ...(p.nickname && { nickname: p.nickname }), ...(p.theme && { theme: p.theme }), chip: p.board.chip, maker: f.maker ?? 'Heliarch', host: f.hostname ?? p.id, ap: f.access_point ?? p.id,
     ui_url: f.ui_url ?? ui[0], ui_ready: f.ui_ready ?? ui[1], mqtt: f.mqtt ?? '', ntp: f.ntp ?? 'time.cloudflare.com', time_url: f.time_url ?? '', tz: f.timezone?.rule ?? 'UTC0', tz_name: f.timezone?.name ?? 'UTC',
     led: p.board.led ?? -1, pwm_hz: lights[0].freq_hz ?? 1000, max_duty: lights[0].max_duty ?? 100,
+    ...(p.relay && { relay: { pin: p.relay.pin, low: !!p.relay.active_low } }),
     lights: lights.map((o, i) => ({ pin: o.pin, key: keys[i], id: o.id[0].toUpperCase() + o.id.slice(1), label: o.label, shade: tint(o).shade, ripple: tint(o).ripple, flash: (o.flash ?? tint(o).flash) / 100 })),
     ...(temp && { i2c: { sda: temp.sda, scl: temp.scl, temp: Number(temp.address ?? 0x48), ...(fan && { fan: Number(fan.address) }) }, thermal: { crit: hot.above, ok: hot.clear, trips: hot.latch_after ?? 1000000 } }),
     ...(cooling && { cooling: { target: cooling.target, max: cooling.max_target, from: cooling.from, full: cooling.full, min_on: fan.min_on ?? 35 } }),

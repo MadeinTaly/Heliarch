@@ -1,6 +1,23 @@
 <div class="hm pg">
   <h1><%= i18n.settings.title %></h1>
 
+  <section class="pg-sec" aria-labelledby="st-who" id="look-card" hidden>
+    <h2 id="st-who">Questa vasca</h2>
+    <div class="pg-field">
+      <label for="nickname">Soprannome</label>
+      <input type="text" id="nickname" class="input st-wide" maxlength="16" autocomplete="off">
+    </div>
+    <div class="pg-field">
+      <label for="theme">Tema</label>
+      <select id="theme" class="input st-wide">
+        <option value="heliarch">Heliarch</option>
+        <option value="marine">Marino</option>
+        <option value="discus">Discus</option>
+      </select>
+    </div>
+    <p class="pg-note">Li tiene la lampada, da subito: li vede chiunque la apra.</p>
+  </section>
+
   <section class="pg-sec" aria-labelledby="st-light">
     <h2 id="st-light">Luce e temperatura</h2>
     <div class="pg-field">
@@ -34,6 +51,7 @@
     <div class="pg-field">
       <label for="tank">Vasca</label>
       <select id="tank" class="input">
+        <option value="own" id="tank-own" hidden>La tua</option>
         <option value="reef">Acquario marino</option>
         <option value="planted">Acquario piantumato</option>
         <option value="none">Nessuna, solo la luce</option>

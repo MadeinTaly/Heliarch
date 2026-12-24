@@ -3,7 +3,9 @@ import Ajv from 'ajv';
 import schema from '../profile.schema.json' with { type: 'json' };
 import data from '../boards.json' with { type: 'json' };
 
-const valid = new Ajv({ allErrors: true, allowUnionTypes: true }).compile(schema);
+const ajv = new Ajv({ allErrors: true, allowUnionTypes: true }), valid = ajv.compile(schema), drawn = ajv.compile(schema.properties.tank);
+const reasons = (v) => v.errors.map((e) => `${e.instancePath || '/'} ${e.message}`);
+export const checkTank = (tank) => (drawn(tank) ? [] : reasons(drawn));
 
 // boards.json. avoid: flash, USB and strapping pins. adc: ADC1 only, because ADC2 does not work reliably with Wi-Fi on.
 // pwm: LEDC channels, or a sensible number of software ones on esp8266, where 17 stands for A0.
@@ -39,11 +41,12 @@ export function resolve(source) {
   const gpio = (x) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, ['pin', 'sda', 'scl', 'oe', 'led'].includes(k) ? board.labels?.[v] ?? v : v]));
   const q = { ...p, board: gpio({ chip: board.chip, ...p.board }) };
   for (const k of ['expanders', 'outputs', 'sensors', 'watch', 'buttons']) if (p[k]) q[k] = p[k].map(gpio);
+  if (p.relay) q.relay = gpio(p.relay);
   return q;
 }
 
 export function check(profile) {
-  for (const x of profile?.channels ? [profile, expand(profile)] : [profile]) if (!valid(x)) return valid.errors.map((e) => `${e.instancePath || '/'} ${e.message}`);
+  for (const x of profile?.channels ? [profile, expand(profile)] : [profile]) if (!valid(x)) return reasons(valid);
   const p = resolve(profile), board = BOARDS[p.board.model];
   const err = [], { outputs = [], expanders = [], sensors = [], controls = [], protections = [], schedule, presets = [], effects, moon, year = [] } = p;
   const out = new Map(outputs.map((o) => [o.id, o])), sens = new Map(sensors.map((s) => [s.id, s]));
@@ -112,6 +115,15 @@ export function check(profile) {
     else if (board && !board.pins.includes(b.pin)) err.push(`buttons: GPIO${b.pin} is not available on ${p.board.model}`);
     if (used.has(b.pin)) err.push(`buttons: GPIO${b.pin} is already used`);
     used.set(b.pin, 'buttons');
+  }
+  // Strapping pins are fine: a board that wires its relay to one is made for it.
+  if (p.relay) {
+    const { pin } = p.relay;
+    if (typeof pin === 'string') err.push(`relay: no pin labelled ${pin}`);
+    else if (board && !board.pins.includes(pin)) err.push(`relay: GPIO${pin} is not available on ${p.board.model}`);
+    if (chip.inputOnly.includes(pin)) err.push(`relay: GPIO${pin} is input only`);
+    if (used.has(pin)) err.push(`relay: GPIO${pin} is already used`);
+    used.set(pin, 'relay');
   }
   if (p.board.led !== undefined && used.has(p.board.led)) err.push(`board.led: GPIO${p.board.led} is already used`);
   if (p.cooling && !(sens.has(p.cooling.sensor) && out.has(p.cooling.output))) err.push('cooling: unknown sensor or output');
@@ -194,5 +206,5 @@ export function describe(source) {
     { id: 'rssi', label: 'Wi-Fi signal', type: 'number', access: 'r', role: 'signal', unit: 'dBm' },
     { id: 'uptime', label: 'Uptime', type: 'number', access: 'r', role: 'duration', unit: 's' }
   ];
-  return { heliarch: p.heliarch, id: p.id, name: p.name, kind: p.kind, ...(p.habitat && { habitat: p.habitat }), fw: '0.0.0', fields };
+  return { heliarch: p.heliarch, id: p.id, name: p.name, nickname: p.nickname ?? '', kind: p.kind, theme: p.theme ?? '', ...(p.tank && { tank: p.tank }), ...(p.habitat && { habitat: p.habitat }), fw: '0.0.0', fields };
 }

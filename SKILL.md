@@ -21,6 +21,7 @@ Paths below are relative to this skill's folder. Work in the user's own project 
 | [references/habitats.md](references/habitats.md) | before asking the first questions: what matters for each habitat |
 | [boards.json](boards.json) | to choose the board and its free pins; `platformio` is the board id for the build |
 | [profiles](profiles) | start from the closest one |
+| [skills/heliarch-tank](skills/heliarch-tank/SKILL.md) | to draw the keeper's own tank in the app, from a photo or a description |
 
 ## 1. Understand
 

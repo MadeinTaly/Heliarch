@@ -37,7 +37,8 @@
     markNav(name);
     window.scrollTo(0, 0);
     Pages[name](pageCtx);
-    document.title = name === 'home' ? 'Heliarch' : root.querySelector('h1').textContent + ' - Heliarch';
+    document.getElementById('tank-tag').hidden = name === 'home';
+    xaLook.page(name === 'home' ? '' : root.querySelector('h1').textContent);
   }
 
   window.addEventListener('hashchange', (e) => {

@@ -10,6 +10,15 @@ const OVAL = { thick: 0.3, top: [[0, 0], [0.05, 0.07], [0.16, 0.17], [0.36, 0.22
 const SLIM = { thick: 0.42, top: [[0, 0], [0.05, 0.055], [0.18, 0.1], [0.4, 0.11], [0.65, 0.085], [0.8, 0.055]], low: [[0, 0.015], [0.05, 0.05], [0.18, 0.09], [0.4, 0.1], [0.65, 0.08], [0.8, 0.055]], eye: [0.085, 0.028, 0.02] };
 const FORK = { thick: 0.33, top: [[0, 0], [0.06, 0.075], [0.2, 0.155], [0.39, 0.175], [0.61, 0.11], [0.75, 0.05], [0.79, 0.045]], low: [[0, 0.02], [0.06, 0.075], [0.2, 0.145], [0.39, 0.165], [0.61, 0.105], [0.75, 0.05], [0.79, 0.045]], eye: [0.1, 0.032, 0.025],
   fins: [[[0.22, 0.14], [0.3, 0.26], [0.58, 0.23], [0.69, 0.07]], [[0.45, -0.14], [0.58, -0.24], [0.69, -0.06]], [[0.26, -0.13], [0.36, -0.25], [0.38, -0.14]], [[0.77, 0.045], [1, 0.22], [0.87, 0], [1, -0.22], [0.77, -0.045]]] };
+const DISC = { thick: 0.17, eye: [0.13, 0.06, 0.027], top: [[0, 0], [0.04, 0.08], [0.12, 0.22], [0.26, 0.35], [0.45, 0.41], [0.62, 0.36], [0.76, 0.19], [0.84, 0.07]], low: [[0, 0.02], [0.04, 0.07], [0.12, 0.2], [0.26, 0.33], [0.45, 0.4], [0.62, 0.35], [0.76, 0.18], [0.84, 0.07]],
+  fins: [[[0.18, 0.27], [0.32, 0.44], [0.52, 0.49], [0.72, 0.45], [0.83, 0.32], [0.82, 0.08]], [[0.3, -0.34], [0.5, -0.48], [0.72, -0.45], [0.83, -0.32], [0.82, -0.08]], [[0.24, -0.3], [0.3, -0.49], [0.34, -0.36]], [[0.82, 0.065], [0.92, 0.17], [1, 0.17], [1, -0.17], [0.92, -0.17], [0.82, -0.065]]] };
+const FANCY = { thick: 0.64, eye: [0.13, 0.06, 0.03], top: [[0, 0.03], [0.05, 0.16], [0.14, 0.24], [0.3, 0.28], [0.48, 0.25], [0.62, 0.15], [0.7, 0.08]], low: [[0, 0.04], [0.05, 0.13], [0.14, 0.2], [0.3, 0.27], [0.48, 0.26], [0.62, 0.16], [0.7, 0.08]],
+  fins: [[[0.22, 0.25], [0.28, 0.42], [0.42, 0.43], [0.55, 0.31], [0.6, 0.15]], [[0.48, -0.22], [0.6, -0.39], [0.66, -0.12]], [[0.24, -0.24], [0.3, -0.41], [0.38, -0.25]], [[0.66, 0.07], [0.8, 0.31], [1, 0.36], [0.92, 0.12], [0.95, -0.02], [1, -0.38], [0.8, -0.3], [0.66, -0.07]]] };
+const ANGEL = { thick: 0.2, eye: [0.13, 0.04, 0.024], top: [[0, 0], [0.06, 0.06], [0.2, 0.18], [0.38, 0.25], [0.56, 0.2], [0.7, 0.08], [0.78, 0.05]], low: [[0, 0.02], [0.06, 0.06], [0.2, 0.17], [0.38, 0.24], [0.56, 0.19], [0.7, 0.08], [0.78, 0.05]],
+  fins: [[[0.3, 0.2], [0.48, 0.4], [0.76, 0.5], [0.66, 0.28], [0.68, 0.09]], [[0.32, -0.2], [0.5, -0.4], [0.78, -0.5], [0.66, -0.28], [0.68, -0.09]], [[0.24, -0.17], [0.42, -0.47], [0.34, -0.2]], [[0.76, 0.045], [0.9, 0.15], [1, 0.18], [0.96, 0], [1, -0.18], [0.9, -0.15], [0.76, -0.045]]] };
+const CORY = { thick: 0.55, eye: [0.13, 0.055, 0.024], top: [[0, 0], [0.08, 0.1], [0.25, 0.18], [0.4, 0.17], [0.7, 0.08], [0.82, 0.05]], low: [[0, 0.04], [0.08, 0.07], [0.3, 0.09], [0.7, 0.07], [0.82, 0.05]],
+  fins: [[[0.28, 0.16], [0.36, 0.36], [0.44, 0.28], [0.5, 0.14]], [[0.56, -0.07], [0.64, -0.17], [0.68, -0.06]], [[0.24, -0.07], [0.32, -0.19], [0.38, -0.08]], [[0.8, 0.045], [1, 0.19], [0.9, 0], [1, -0.19], [0.8, -0.045]]] };
+const LONG = { thick: 0.85, eye: [0.04, 0.012, 0.01], top: [[0, 0.005], [0.03, 0.03], [0.2, 0.042], [0.8, 0.038], [0.92, 0.024]], low: [[0, 0.01], [0.03, 0.03], [0.2, 0.042], [0.8, 0.038], [0.92, 0.024]], fins: [[[0.6, 0.038], [0.68, 0.075], [0.78, 0.036]], [[0.68, -0.036], [0.75, -0.07], [0.82, -0.034]], [[0.9, 0.022], [0.97, 0.055], [1, 0], [0.97, -0.055], [0.9, -0.022]]] };
 const SPECIES = {
   clown: { size: 0.27, thick: 0.44, eye: [0.095, 0.045, 0.026], iris: '#c8641a', top: [[0, 0.02], [0.05, 0.11], [0.18, 0.2], [0.38, 0.235], [0.6, 0.17], [0.76, 0.085], [0.82, 0.08]], low: [[0, 0.02], [0.05, 0.09], [0.18, 0.17], [0.38, 0.2], [0.6, 0.15], [0.76, 0.08], [0.82, 0.08]],
     fins: [[[0.22, 0.18], [0.3, 0.3], [0.42, 0.29], [0.48, 0.25], [0.6, 0.31], [0.7, 0.25], [0.73, 0.09]], [[0.5, -0.15], [0.58, -0.28], [0.68, -0.24], [0.73, -0.08]], [[0.3, -0.16], [0.36, -0.31], [0.44, -0.18]], [[0.79, 0.07], [0.9, 0.17], [0.99, 0.13], [1, 0], [0.99, -0.13], [0.9, -0.17], [0.79, -0.07]]],
@@ -54,7 +63,8 @@ function brush(c, s, chance) {
   const step = s.size < 0.2 ? 17 : 12; for (let row = 0, y = 0; y < SIZE; y += step * 0.5, row++) for (let x = (row % 2) * step * 0.5; x < SIZE * 0.86; x += step) { if (x < SIZE * 0.2) continue; c.strokeStyle = 'rgba(0,0,0,.13)'; c.lineWidth = 1.2; c.beginPath(); c.arc(x, y, step * 0.52, 1.9, 4.4); c.stroke(); c.strokeStyle = 'rgba(255,255,255,.13)'; c.beginPath(); c.arc(x + 1.5, y, step * 0.5, 1.9, 4.4); c.stroke(); }
   const shade = c.createLinearGradient(0, Y(0.3), 0, Y(-0.3)); shade.addColorStop(0, 'rgba(0,0,20,.28)'); shade.addColorStop(0.35, 'rgba(0,0,0,0)'); shade.addColorStop(1, 'rgba(255,255,255,.1)'); c.fillStyle = shade; c.fillRect(0, 0, SIZE, SIZE);
   const [ex, ey, er] = s.eye; c.strokeStyle = 'rgba(0,0,0,.32)'; c.lineWidth = 3; c.beginPath(); c.arc(X(ex + 0.02), Y(ey - 0.05), 0.115 * SIZE, -0.95, 1.05); c.stroke(); c.beginPath(); c.moveTo(X(0), Y(-0.004)); c.quadraticCurveTo(X(0.025), Y(-0.012), X(0.045), Y(-0.026)); c.stroke(); c.restore();
-  for (const [k, f] of [[1.55, 'rgba(0,0,0,.35)'], [1.35, s.iris], [0.8, '#040508']]) { c.fillStyle = f; c.beginPath(); c.arc(X(ex), Y(ey), er * k * SIZE, 0, 7); c.fill(); }
+  const dot = (x, y, r, f) => { c.fillStyle = f; c.beginPath(); c.arc(X(x), Y(y), r * SIZE, 0, 7); c.fill(); };
+  for (const [k, f] of [[1.55, 'rgba(0,0,0,.35)'], [1.35, s.iris], [0.8, '#040508']]) dot(ex, ey, er * k, f);
 }
 
 const along = (list, x) => { let i = 1; while (i < list.length - 1 && list[i][0] < x) i++; const [a, b] = [list[i - 1], list[i]], k = Math.min(Math.max((x - a[0]) / (b[0] - a[0]), 0), 1); return a[1] + (b[1] - a[1]) * (k * k * (3 - 2 * k) * 0.5 + k * 0.5); };
@@ -71,13 +81,34 @@ function build({ top, low, thick, fins, eye: [ex, ey, er] }) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aFlap', new THREE.Float32BufferAttribute(flap, 1)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 
+// A fish as its keeper describes it: a species drawn here, or a shape with its own colours and marks.
+export const SHAPES = { disc: DISC, tall: TANG, oval: OVAL, fork: FORK, slim: { ...SLIM, fins: SPECIES.gramma.fins }, angel: ANGEL, fancy: FANCY, cory: CORY, long: LONG };
+export const KINDS = Object.keys(SPECIES);
+export function ownSpecies({ kind, shape, colors = ['#ff8a3c'], eye = '#e8c020', marks = [], cm }, unit) {
+  const mix = (c, k) => `#${new THREE.Color(c).lerp(new THREE.Color(k > 0 ? 0xffffff : 0x000000), Math.abs(k)).getHexString()}`, [main, back = mix(main, -0.25), belly = mix(main, 0.35)] = colors;
+  const s = kind ? { ...SPECIES[kind] } : { ...SHAPES[shape], iris: eye, size: 0.3, paint(b) {
+    b.body(back, main, belly);
+    for (const { type, color, count = 5 } of marks) {
+      if (type === 'bars') for (let i = 0; i < count; i++) b.bar(0.2 + (0.58 * (i + 0.5)) / count, Math.min(0.016, 0.16 / count), 0.02, color);
+      if (type === 'lines') for (let i = 0; i < count; i++) { const y = 0.3 - (0.6 * (i + 0.5)) / count; b.line([[0.16, y * 0.75], [0.34, y + 0.012], [0.52, y - 0.012], [0.8, y * 0.7]], color, Math.min(0.012, 0.09 / count)); }
+      if (type === 'spots') b.dots(color, 0.85); if (type === 'tail') b.tail(color); if (type === 'edge') b.edge(color); if (type === 'half') b.fade(0.4, 0.6, color);
+      if (type === 'cap') b.shape(color, [[-0.02, 0.05], [0.1, 0.09], [0.24, 0.16], [0.3, 0.32], [0.05, 0.32]]);
+      if (type === 'belly') b.shape(color, [[-0.02, -0.03], [0.3, -0.06], [0.7, -0.04], [0.72, -0.5], [-0.02, -0.5]]);
+      if (type === 'patches') for (let i = 0; i < count; i++) { const x = 0.18 + (0.62 * (i + 0.5)) / count, y = i % 2 ? -0.05 : 0.13; b.shape(color, [[x - 0.07, y], [x - 0.01, y + 0.1], [x + 0.07, y + 0.03], [x + 0.04, y - 0.08], [x - 0.04, y - 0.07]]); }
+    }
+  } };
+  if (cm) s.size = cm * unit;
+  return s;
+}
+
 // `list` says who lives here and where; `chance` makes each visitor's fish their own: size, shade, pace and route.
 export function makeFish(U, list, chance = Math.random) {
   const group = new THREE.Group(), all = [], o = new THREE.Object3D(), here = new THREE.Vector3(), next = new THREE.Vector3(), tone = new THREE.Color();
-  for (const { kind, count = 1, home, range, pace = 1 } of list) {
-    const s = SPECIES[kind], canvas = document.createElement('canvas'); canvas.width = canvas.height = SIZE; brush(canvas.getContext('2d'), s, chance);
+  for (const { kind, species, count = 1, home, range, pace = 1, start = null } of list) {
+    const s = species ?? SPECIES[kind], canvas = document.createElement('canvas'); canvas.width = canvas.height = SIZE; brush(canvas.getContext('2d'), s, chance);
     const map = new THREE.CanvasTexture(canvas), g = build(s), [r, q, b] = s.shine ?? [0.5, 0.6, 0.9], many = count > 3; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
-    const each = Array.from({ length: count }, (_, i) => ({ at: (many ? i * (0.1 + chance() * 0.12) : chance() * 6.28), beat: chance() * 6.28, size: s.size * (0.84 + chance() * 0.32), pace: pace * (many ? 0.97 + chance() * 0.06 : 0.75 + chance() * 0.5), wide: 0.7 + chance() * 0.3, off: [chance() - 0.5, chance() - 0.5, chance() - 0.5], bob: 1.7 + chance() * 1.4 }));
+    const each = Array.from({ length: count }, (_, i) => ({ at: many ? i * (0.1 + chance() * 0.12) : start === null ? chance() * 6.28 : start + (i * 6.28) / count, // apart from each other when the keeper has said who they are
+      beat: chance() * 6.28, size: s.size * (0.84 + chance() * 0.32), pace: pace * (many ? 0.97 + chance() * 0.06 : 0.75 + chance() * 0.5), wide: 0.7 + chance() * 0.3, off: [chance() - 0.5, chance() - 0.5, chance() - 0.5], bob: 1.7 + chance() * 1.4 }));
     g.setAttribute('aPhase', new THREE.InstancedBufferAttribute(new Float32Array(each.map((e) => e.beat)), 1));
     // The swimming wave grows from head to tail; the side fins scull; the flanks shimmer at a grazing angle.
     const m = habitatMaterial(U, { map, side: THREE.DoubleSide, roughness: 0.32 }, { wet: true, paint: 'glow = diffuseColor.rgb * uLight * .16;', vertex: 'float back = .5 - position.x; transformed.z += sin(uT * 7. + aPhase - back * 5.) * back * back * .15 + aFlap * .05 * sin(uT * 9. + aPhase * 2.); transformed.x -= abs(aFlap) * .02 * sin(uT * 9. + aPhase * 2.);', bumps: `glow += vec3(${r}, ${q}, ${b}) * uLight * pow(1. - abs(normal.z), 2.5) * .5;` }), before = m.onBeforeCompile;

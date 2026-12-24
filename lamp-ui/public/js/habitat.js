@@ -6,10 +6,10 @@
 
   // now(t) -> { light: [ambra, blu, bianco] 0..1, flash, effect }
   window.habitatView = async function (canvas, now) {
-    const chosen = localStorage.getItem('xaqua.tank') || 'reef';
+    const picked = localStorage.getItem('xaqua.tank'), chosen = picked && picked !== 'own' ? picked : xaLook.tank() ?? 'reef';
     if (chosen === 'none') throw new Error('nessuna vasca scelta');   // resta la luce di lightview.js
     const { createHabitat, mix } = await import(BASE + 'habitat.js');
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches, view = createHabitat(canvas, { base: BASE, still, compact: true });
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches, view = createHabitat(canvas, { base: BASE, still, compact: true, room: getComputedStyle(document.body).getPropertyValue('--deep').trim() });
     const size = new ResizeObserver(() => view.resize());
     let last = 0, seen = true;
     const io = new IntersectionObserver((e) => { seen = e[e.length - 1].isIntersecting; });

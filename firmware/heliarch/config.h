@@ -24,10 +24,14 @@ inline const char *readConfig(JsonVariantConst j, const char *chip, Config &c) {
   if (!readText(j["host"], c.host) || !readText(j["ap"], c.ap)) return "host and ap: up to 31 characters";
   if (!readText(j["name"], c.name) || !readText(j["title"], c.title) || !readText(j["maker"], c.maker)) return "name, title, maker: up to 63 bytes";
   if (!readText(j["chip"], c.chip)) return "chip: required";
+  if ((!j["nickname"].isNull() && !readText(j["nickname"], c.nickname)) || (!j["theme"].isNull() && !readText(j["theme"], c.theme))) return "nickname: up to 64 bytes; theme: up to 15 characters";
   if (!readText(j["ui_url"], c.uiUrl) || !readText(j["ui_ready"], c.uiReady) || !readText(j["mqtt"], c.mqtt) || !readText(j["ntp"], c.ntp) || !readText(j["time_url"], c.timeUrl)) return "ui_url, ui_ready, mqtt, ntp, time_url: required, up to 120 characters (ui_ready 31)";
   if (!readText(j["tz"], c.tz) || !readText(j["tz_name"], c.tzName)) return "tz and tz_name: required";
   for (int i = 0; i < N_NAMES; i++) if (!readText(j["names"][NAME_KEYS[i]], c.names[i])) return "names: all required, up to 63 bytes";
   if (!readInt(j["led"], c.led) || !readInt(j["pwm_hz"], c.pwmHz) || !readWhole(j["max_duty"], c.maxDuty)) return "led, pwm_hz, max_duty: numbers required";
+
+  if (!j["relay"].isNull() && (!readInt(j["relay"]["pin"], c.relay) || !j["relay"]["low"].is<bool>())) return "relay: pin and low required";
+  c.relayLow = j["relay"]["low"] | false;
 
   JsonArrayConst lights = j["lights"], watch = j["watch"], buttons = j["buttons"], tr = j["treatments"], day = j["day"], fx = j["fx"];
   if (lights.size() < 1 || lights.size() > MAXCH) return "lights: 1 to 8";

@@ -203,6 +203,9 @@
       return { selection: XA.normalizeSelection(sel.length ? sel : XA.defaultSelection()) };
     }
 
+    // Soprannome e tema stanno nella lampada (firmware 1.7.0): chi la apre vede la stessa cosa.
+    async function getLook() { const { nickname, theme } = await call('GET', '/api/config'); return nickname === undefined ? {} : { nickname, theme, tank: (await call('GET', '/api/tank')).tank ?? (await call('GET', '/api/profile')).profile?.tank ?? null }; }
+    const postLook = async ({ nickname, theme }) => { await send('POST', '/api/config', { nickname, theme }); return OK; };
     async function getSettings() {
       let powerScale = 100, uiUrl = '', timezone, fanTarget;
       try { const cfg = await call('GET', '/api/config'); powerScale = Math.round(cfg.masterPower); uiUrl = cfg.ui_url || ''; timezone = cfg.tz_name; } catch (e) { /* ESP giu': mostra 100 */ }
@@ -263,6 +266,8 @@
       [`GET ${DAY_PRESETS}`]: async () => ({ presets: (await loadDays()).days.map((d) => ({ ...d, fasce: XA.normalizeSelection(d.fasce) })) }),
       [`POST ${DAY_PRESETS}`]: postDayPreset,
 
+      'GET /api/look': getLook,
+      'POST /api/look': postLook,
       'GET /api/settings': getSettings,
       'POST /api/settings': postSettings,
       'POST /api/settings/test-connection': () => getState(true).then(() => ({ ok: true, connected: true }), (e) => ({ ok: false, connected: false, error: e.message })),

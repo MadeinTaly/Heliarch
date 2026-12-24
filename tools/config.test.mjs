@@ -4,7 +4,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { parse } from 'yaml';
 import { check, describe, resolve } from './core.mjs';
 import { simulate } from './sim.mjs';
-import { fromYaml, toYaml, toSlots as lampSlots } from '../web/config.mjs';
+import { fromYaml, ORDER, readTank, toYaml, toSlots as lampSlots } from '../web/config.mjs';
+import { createDevice } from './device.mjs';
 import { adopt, parts, toPoints, toSlots } from '../web/day.mjs';
 import { newer } from '../web/update.mjs';
 import { firmware } from '../app/firmware.mjs';
@@ -55,6 +56,34 @@ test('a channel is a pin and a colour', () => {
   assert.deepEqual(whole.outputs.map((o) => [o.id, o.pin, o.peak_nm ?? o.cct_k]), [['red', 19, 625], ['red_2', 18, 625], ['light_660nm', 17, 660], ['daylight_2', 16, 4000]]);
   assert.deepEqual([errors, body.config.lights.length, body.profile.channels], [[], 4, p.channels]);
   for (const [bad, why] of [[{ pin: 19, color: 'pink' }, /color/], [{ pin: 6, color: 'red' }, /not safe/], [{ pin: 34, color: 'red' }, /input only/]]) assert.match(check({ ...p, channels: [bad] }).join(), why);
+});
+test('a relay feeds the lights', () => {
+  const p = { heliarch: 1, id: 'mine', name: 'Mine', kind: 'marine', board: { chip: 'esp32' }, channels: [{ pin: 19, color: 'white', freq_hz: 19531 }], relay: { pin: 12, active_low: true } };
+  const { errors, body } = fromYaml(toYaml(p));
+  assert.deepEqual([errors, body.config.relay, body.config.pwm_hz, body.profile.relay], [[], { pin: 12, low: true }, 19531, p.relay]);
+  for (const [pin, why] of [[19, /already used/], [34, /input only/], ['IO12', /no pin labelled/]]) assert.match(check({ ...p, relay: { pin } }).join(), why);
+});
+test('nickname, theme and tank change on the device and come back in the export', async () => {
+  const p = { heliarch: 1, firmware: { mqtt: 'mqtt://broker' }, board: { chip: 'esp32' }, channels: [{ pin: 19, color: 'white' }], kind: 'freshwater', name: 'Mine', id: 'mine' }, d = createDevice(p), tank = { decor: [{ what: 'branch', at: [0, 0] }] };
+  assert.deepEqual([d.request('GET', '/api/device').nickname, d.request('GET', '/api/device').theme], ['', '']);
+  d.request('POST', '/api/config', { nickname: 'Fresh', theme: 'discus' }); d.request('POST', '/api/tank', { tank });
+  const { profile } = d.request('GET', '/api/profile'); assert.deepEqual([profile.nickname, profile.theme, profile.tank], ['Fresh', 'discus', tank]);
+  assert.deepEqual(Object.keys(parse(toYaml(profile))).filter((k) => k !== 'schedule'), ['heliarch', 'id', 'name', 'nickname', 'kind', 'tank', 'theme', 'board', 'channels', 'firmware']);
+  assert.deepEqual(fromYaml(toYaml(profile)).body.config.nickname, 'Fresh');
+  d.request('POST', '/api/config', { nickname: '' }); d.request('POST', '/api/tank', { tank: null }); assert.deepEqual(['nickname', 'tank'].map((k) => k in d.request('GET', '/api/profile').profile), [false, false]);
+  for (const bad of [{ nickname: 'x'.repeat(17) }, { nickname: 'a"b' }, { theme: 'pink' }]) assert.throws(() => d.request('POST', '/api/config', bad));
+  assert.throws(() => d.request('POST', '/api/tank', { tank: { fish: [{ shape: 'whale' }] } }));
+});
+test('the export knows every section of the schema', () => assert.deepEqual([...ORDER].sort(), Object.keys(JSON.parse(readFileSync(new URL('../profile.schema.json', import.meta.url), 'utf8')).properties).sort()));
+test('a tank comes alone or inside a profile', () => {
+  for (const f of readdirSync(new URL('../skills/heliarch-tank/examples', import.meta.url))) assert.deepEqual(readTank(readFileSync(new URL(`../skills/heliarch-tank/examples/${f}`, import.meta.url), 'utf8')).errors, []);
+  for (const [text, why] of [['id: x', /missing/], ['tank: {decor: [{what: sofa, at: [0, 0]}]}', /what/], ['tank: {decor: [{what: log, at: [2, 0]}]}', /at/], ['tank: {fish: [{kind: clown, colors: ["#ffffff"]}]}', /fish/], ['tank: [', /./]]) assert.match(readTank(text).errors.join(), why);
+});
+test('a device older than nicknames does not offer them', async () => {
+  const { ask } = board('domraem-pwm5.yaml'), old = await (await firmware(ask))('GET', '/api/device'); assert.equal(old.nickname, undefined);
+  const now = await firmware(async (m, path, b) => (path === '/api/config' ? { ...await ask(m, path, b), nickname: 'Fresh', theme: 'discus' } : path === '/api/tank' ? { tank: { water: 'tea' } } : ask(m, path, b)));
+  assert.deepEqual((({ nickname, theme, tank }) => [nickname, theme, tank])(await now('GET', '/api/device')), ['Fresh', 'discus', { water: 'tea' }]);
+  const { profile } = await now('GET', '/api/profile'); assert.deepEqual([profile.nickname, profile.tank, check(profile)], ['Fresh', { water: 'tea' }, []]);
 });
 test('versions compare as numbers', () => assert.deepEqual([newer('1.10.0', '1.9.9'), newer('1.6.0', '1.6.0'), newer('1.5.9', '1.6.0'), newer('2.0.0', '1.9.0')], [true, false, false, true]));
 

@@ -20,5 +20,5 @@ day-rhythm {
   --dr-accent: var(--app-accent); --dr-border: var(--app-border);
   --dr-now: #e8432f;
 }
-.sm-curve { display: block; width: 100%; height: 130px; border-radius: 14px; background: #0a1230; margin: 0 0 1rem; }
+.sm-curve { display: block; width: 100%; height: 130px; border-radius: 14px; background: var(--deep); margin: 0 0 1rem; }
 .sm-curve[hidden] { display: none; }

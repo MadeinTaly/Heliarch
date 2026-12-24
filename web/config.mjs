@@ -1,6 +1,6 @@
 // The profile as a file: a device exports what it is doing now, and takes a whole new configuration from a YAML.
 import { Document, parse, visit } from 'yaml';
-import { check, resolve } from '../tools/core.mjs';
+import { check, checkTank, resolve } from '../tools/core.mjs';
 import { compile } from '../tools/header.mjs';
 import zones from '../lamp-ui/src/services/timezone.js';
 
@@ -32,13 +32,25 @@ export function fromYaml(text, { runs = true } = {}) {
   return { errors, profile, body: { config, profile, days, ...(Object.keys(secrets).length && { secrets }) } };
 }
 
+// The drawing alone, from a file that holds only `tank` or from a whole profile.
+export function readTank(text) {
+  let tank; try { tank = parse(text)?.tank; } catch (e) { return { errors: [e.message] }; }
+  if (!tank) return { errors: ['tank: missing'] };
+  const errors = checkTank(tank);
+  return errors.length || new TextEncoder().encode(JSON.stringify(tank)).length <= 6144 ? { errors, tank } : { errors: ['tank: larger than 6 KB'] };
+}
+
+// Every exported file reads in the same order: who it is, how it looks, what is wired, what it does, how it connects.
+export const ORDER = ['$schema', 'heliarch', 'id', 'name', 'nickname', 'kind', 'habitat', 'tank', 'theme', 'board', 'channels', 'outputs', 'relay', 'expanders', 'sensors', 'cooling', 'controls', 'protections', 'buttons', 'watch', 'schedule', 'presets', 'effects', 'moon', 'year', 'cycles', 'firmware'];
+
 // One line for each output, sensor and point, as in the example profiles.
-export function toYaml(profile) {
-  const doc = new Document(profile);
+export function toYaml(source) {
+  const profile = Object.fromEntries(Object.entries(source).sort(([a], [b]) => ORDER.indexOf(a) - ORDER.indexOf(b))), doc = new Document(profile);
   doc.commentBefore = ' yaml-language-server: $schema=https://raw.githubusercontent.com/MadeinTaly/Heliarch/main/profile.schema.json\n Exported by the device. Wi-Fi and passwords are left out.';
   const inline = (...path) => { const list = doc.getIn(path); for (const x of list?.items ?? []) (x.value ?? x).flow = true; };
   for (const k of ['channels', 'buttons', 'outputs', 'sensors', 'controls', 'protections', 'year', 'cycles', 'expanders', 'watch']) inline(k);
-  for (const k of ['board', 'cooling', 'moon', 'effects']) { const x = doc.get(k); if (x) x.flow = true; }
+  for (const k of ['board', 'relay', 'cooling', 'moon', 'effects']) { const x = doc.get(k); if (x) x.flow = true; }
+  inline('tank', 'decor'); inline('tank', 'fish'); const soil = doc.getIn(['tank', 'ground']); if (soil) soil.flow = true;
   inline('schedule', 'points'); (profile.presets ?? []).forEach((_, i) => inline('presets', i, 'points'));
   // Older YAML readers take a bare 10:00 for a number.
   visit(doc, { Pair: (_, x) => { if (['at', 'on', 'from', 'to'].includes(x.key?.value) && typeof x.value?.value === 'string') x.value.type = 'QUOTE_DOUBLE'; } });

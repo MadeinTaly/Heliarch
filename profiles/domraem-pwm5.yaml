@@ -1,6 +1,7 @@
 # yaml-language-server: $schema=../profile.schema.json
 # DOMRAEM "ESP32 PWM 5 in 1" (DOM-WLE-ACLE), a 12-24 V controller sold with WLED. One PWM for each channel.
-# UNTESTED: nobody has run this on the real controller yet. How to install it, and go back: references/from-wled.md
+# UNTESTED on this five-channel model. How to install it, and go back: references/from-wled.md
+# If WLED shows a Relay GPIO in LED Preferences, the outputs need it: add  relay: {pin: 12}  with that pin.
 heliarch: 1
 id: led-strip
 name: LED strip
@@ -9,12 +10,13 @@ board: {model: domraem-pwm5}
 habitat: planted  # the tank drawn in the app: none, reef, planted, desert, gecko, rainforest, crested, greenhouse
 # One line for each channel you have wired: the pin printed on the case and the colour of its LEDs. As many as you like.
 # color: red, orange, amber, green, cyan, blue, royal blue, violet, warm white, white, cold white, or exact: 660nm, 4000K.
+# freq_hz: 19531 is what WLED uses here, too high to hear. A driver with a DIM input may want 1000 instead.
 channels:
-  - {pin: IO19, color: red, freq_hz: 4800}
-  - {pin: IO18, color: green, freq_hz: 4800}
-  - {pin: IO17, color: blue, freq_hz: 4800}
-  - {pin: IO16, color: warm white, freq_hz: 4800}
-  - {pin: IO4, color: cold white, freq_hz: 4800}
+  - {pin: IO19, color: red, freq_hz: 19531}
+  - {pin: IO18, color: green, freq_hz: 19531}
+  - {pin: IO17, color: blue, freq_hz: 19531}
+  - {pin: IO16, color: warm white, freq_hz: 19531}
+  - {pin: IO4, color: cold white, freq_hz: 19531}
 # Short press: lights off, or back to the day. Held 10 s: a new Wi-Fi setup, with the day kept.
 buttons:
   - {pin: IO33, note: PUSH terminal}

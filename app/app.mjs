@@ -7,6 +7,7 @@ import { lang, number, setLang, t } from '../web/i18n.mjs';
 import { adopt, parts, pulseKey, toPoints, toSlots } from '../web/day.mjs';
 import { send } from '../web/update.mjs';
 import { manage } from './manage.mjs';
+import { THEMES, dress as wear } from '../web/look.mjs';
 import '../lamp-ui/public/js/vendor/dayrhythm.min.js';
 
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -23,7 +24,7 @@ const ICONS = {
 const svg = (inner) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = inner; return s; };
 const icon = (name) => svg(ICONS[name]);
 // Slots wear the light they give, with a veil that keeps the text readable.
-const SLOTS = ':host{--dr-tint-opacity:1;--dr-font:Archivo,system-ui,sans-serif;--dr-surface:#1c2961;--dr-surface-soft:#2a3a80;--dr-ink:#f3ecdd;--dr-muted:#a9b3d6;--dr-accent:#f2a541;--dr-border:#34437f;--dr-now:#e8432f}.dr-root{border-color:transparent!important}.dr-root .dr-button:not(.dr-button-primary,.dr-button-danger){border-color:transparent!important;background:var(--dr-surface-soft)!important}.dr-track-wrap{padding:0!important}.dr-track{clip-path:inset(0 round 4px);isolation:isolate}.dr-slot{border-radius:0!important;border-width:0!important;box-shadow:none!important;color:#fff}.dr-slot-tint{background:var(--flow,#0a1230)!important}.dr-track::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(90deg,rgb(4 9 30/.7),rgb(4 9 30/.6) 60%,rgb(4 9 30/.12) 92%)}.dr-track[data-orient=horizontal]::before{background:linear-gradient(rgb(4 9 30/.6),rgb(4 9 30/.45) 55%,transparent)}.dr-slot-content{z-index:3;text-shadow:0 1px 3px rgb(0 10 40/.6)}.dr-track[data-orient=vertical] .dr-slot-content{align-items:flex-start!important;padding:.35rem .8rem!important}.dr-slot-time{color:inherit!important;font-weight:600!important}.dr-slot-model{position:absolute!important;inset:0;width:100%;height:100%;opacity:0}.dr-handle{z-index:4!important}.dr-handle-grip{background:#fff!important}.dr-now-line,.dr-now-badge{background:#e8432f!important}.dr-model-grid{display:none!important}.dr-dialog::backdrop{background:rgb(4 9 30/.72)!important}.dr-toggle-row{display:flex!important;align-items:center;justify-content:space-between;flex-direction:row-reverse;width:100%}.dr-toggle-row input,input[type=checkbox]{width:1.6rem!important;height:1.6rem!important;margin:0;flex:none;accent-color:#f2a541}.dr-field:has(input[type=number]) .dr-field-value{display:none!important}input[type=number]{appearance:textfield}.dr-now-badge{color:#0a1230!important;font-weight:700}';
+const SLOTS = ':host{--dr-tint-opacity:1;--dr-font:Archivo,system-ui,sans-serif;--dr-surface:var(--day);--dr-surface-soft:var(--day-soft);--dr-ink:var(--ink);--dr-muted:var(--muted);--dr-accent:var(--accent);--dr-border:var(--day-line);--dr-now:#e8432f}.dr-root{border-color:transparent!important}.dr-root .dr-button:not(.dr-button-primary,.dr-button-danger){border-color:transparent!important;background:var(--dr-surface-soft)!important}.dr-track-wrap{padding:0!important}.dr-track{clip-path:inset(0 round 4px);isolation:isolate}.dr-slot{border-radius:0!important;border-width:0!important;box-shadow:none!important;color:#fff}.dr-slot-tint{background:var(--flow,var(--bg))!important}.dr-track::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(90deg,rgb(4 9 30/.7),rgb(4 9 30/.6) 60%,rgb(4 9 30/.12) 92%)}.dr-track[data-orient=horizontal]::before{background:linear-gradient(rgb(4 9 30/.6),rgb(4 9 30/.45) 55%,transparent)}.dr-slot-content{z-index:3;text-shadow:0 1px 3px rgb(0 10 40/.6)}.dr-track[data-orient=vertical] .dr-slot-content{align-items:flex-start!important;padding:.35rem .8rem!important}.dr-slot-time{color:inherit!important;font-weight:600!important}.dr-slot-model{position:absolute!important;inset:0;width:100%;height:100%;opacity:0}.dr-handle{z-index:4!important}.dr-handle-grip{background:#fff!important}.dr-now-line,.dr-now-badge{background:#e8432f!important}.dr-model-grid{display:none!important}.dr-dialog::backdrop{background:rgb(4 9 30/.72)!important}.dr-toggle-row{display:flex!important;align-items:center;justify-content:space-between;flex-direction:row-reverse;width:100%}.dr-toggle-row input,input[type=checkbox]{width:1.6rem!important;height:1.6rem!important;margin:0;flex:none;accent-color:var(--accent)}.dr-field:has(input[type=number]) .dr-field-value{display:none!important}input[type=number]{appearance:textfield}.dr-now-badge{color:#0a1230!important;font-weight:700}';
 const OUTPUT = new Set(['light', 'uv', 'fan', 'heater', 'cooler', 'pump', 'valve', 'mister', 'other']);
 const word = (s) => t((s[0].toUpperCase() + s.slice(1)).replaceAll('_', ' '));
 const percent = (v) => number(v, v > 0 && v < 10 ? 1 : 0);
@@ -51,7 +52,8 @@ export async function start(root, request, speak = (l) => { setLang(l); location
   const unknown = fields.filter((f) => f.access === 'rw' && !['mode', 'effect'].includes(f.id) && ![...outputs, ...light, ...limits].includes(f));
   // The tank of the preview: the one of the profile, or the one chosen in the options of this browser.
   const picked = { get: () => { try { return localStorage.getItem(`tank ${device.id}`); } catch { return null; } }, set: (v) => { try { localStorage.setItem(`tank ${device.id}`, v); } catch { /* private window */ } } };
-  const tankOf = () => picked.get() ?? habitatOf({ kind: device.kind, id: device.id, outputs, habitat: device.habitat });
+  const tankOf = () => { const x = picked.get(); return x && x !== 'own' ? x : habitatOf({ kind: device.kind, id: device.id, outputs, habitat: device.habitat, tank: device.tank }); };
+  const look = () => wear(device, logo); look();
   const name = (id) => t(by[id]?.label ?? id), tint = (f) => css(colourOf(f).map((v) => 0.22 + v * 0.78));
   let state = null, day = [], saved = '[]', plan = () => ({}), phases = [], updates = [], held = null, timer, page = 'home';
 
@@ -125,7 +127,7 @@ export async function start(root, request, speak = (l) => { setLang(l); location
     const canvas = el('canvas'), box = el('div', { className: 'habitat', role: 'img', ariaLabel: t('Live preview') }, canvas), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     import(`${scenes}habitat.js`).then(({ createHabitat }) => {
       if (!box.isConnected) return;
-      const view = createHabitat(canvas, { base: scenes, still, compact: true }), size = new ResizeObserver(() => view.resize()); let last = 0;
+      const view = createHabitat(canvas, { base: scenes, still, compact: true, room: getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() }), size = new ResizeObserver(() => view.resize()); let last = 0;
       view.setLamps(lamps); view.setHabitat(tankOf()).catch(() => { box.hidden = true; }); size.observe(canvas);
       const draw = (now) => {
         if (!box.isConnected || box.hidden) { size.disconnect(); view.dispose(); return; }
@@ -136,6 +138,15 @@ export async function start(root, request, speak = (l) => { setLang(l); location
       requestAnimationFrame(draw);
     }).catch(() => { box.hidden = true; });
     return box;
+  }
+  // Nickname and theme live in the device: whoever opens it sees the same.
+  function identity() {
+    if (device.nickname === undefined) return [];
+    const change = async (values) => { if (await post('/api/config', values)) { Object.assign(device, values); open('options'); said.textContent = t('Saved.'); } };
+    const nick = el('input', { type: 'text', id: 'nickname', maxLength: 16, value: device.nickname, autocomplete: 'off', onchange: () => change({ nickname: nick.value.trim() }) });
+    const theme = el('select', { id: 'theme', onchange: () => change({ theme: theme.value }) }, ...Object.entries(THEMES).map(([value, x]) => el('option', { value, textContent: t(x.label) })));
+    theme.value = device.theme in THEMES ? device.theme : 'heliarch';
+    return [el('section', {}, el('h2', { textContent: t('This tank') }), el('div', { className: 'list' }, el('label', { className: 'row' }, el('span', { textContent: t('Nickname') }), nick), el('label', { className: 'row' }, el('span', { textContent: t('Theme') }), theme)))];
   }
   function strip() {
     const canvas = el('canvas'), mark = el('i'), clock = el('span'), bar = el('button', { type: 'button', className: 'strip', ariaLabel: t('The day'), onclick: () => open('day', true) }, canvas, mark, clock);
@@ -152,6 +163,12 @@ export async function start(root, request, speak = (l) => { setLang(l); location
     ctx.fillStyle = 'rgb(255 255 255 / 60%)';
     for (const p of day) if (!p.for_s) ctx.fillRect((minutes(p.at) / 1440) * w, h - 8, 1, 8);
   }
+
+  // Whose tank this is, on every page.
+  const brand = () => {
+    const { emblem, nick } = look(), tag = nick && el('b', { className: 'nick' }, ...(emblem ? [el('img', { src: emblem, alt: '' })] : []), nick);
+    return el('div', { className: 'brand' }, el('img', { src: logo, alt: '' }), 'Heliarch', ...(tag ? [tag] : []));
+  };
 
   const pages = {
     home() {
@@ -175,9 +192,8 @@ export async function start(root, request, speak = (l) => { setLang(l); location
         next.replaceChildren(...(lamps.length && then && then !== now ? [`${t('At {0} comes', hhmm(then.from))} `, el('b', { textContent: t(then.name) }), `, ${t('in {0}', span((then.from - m + 1440) % 1440))}.`] : lamps.length ? [t('No light schedule.')] : []));
         sky.replaceChildren(...(now?.name === 'Night' ? [moon(d)] : [])); sky.firstChild?.classList.add('moon');
       });
-      const brand = el('div', { className: 'brand' }, el("img", { src: logo, alt: "" }), 'Heliarch');
       return [
-        el('section', { className: 'tank' }, ...water(), brand, sky, el('div', { className: 'head' }, el('div', {}, mode, title, since), power), ...(channels.children.length ? [channels] : []), ...(lamps.length ? strip() : [])),
+        el('section', { className: 'tank' }, ...water(), brand(), sky, el('div', { className: 'head' }, el('div', {}, mode, title, since), power), ...(channels.children.length ? [channels] : []), ...(lamps.length ? strip() : [])),
         next, back(),
         ...(dimmers.length ? [el('div', { className: 'tiles' }, ...['clouds', 'storm'].filter((e) => effects.includes(e)).map((e) => tile(e, word(e), e === 'clouds' ? '30 min' : '20 min', () => effect(e, e === 'clouds' ? 30 : 20))), tile('photo', t('Photo light'), '3 min', photo))] : []),
         el('div', { className: 'vitals' }, ...readings.map(vital), ...(by.rssi ? [vital(by.rssi)] : []))
@@ -240,14 +256,14 @@ export async function start(root, request, speak = (l) => { setLang(l); location
     options() {
       const choose = el('select', { id: 'lang', ariaLabel: t('Language'), onchange: () => speak(choose.value) }, el('option', { value: 'it', textContent: 'Italiano' }), el('option', { value: 'en', textContent: 'English' }));
       choose.value = lang;
-      const tank = el('select', { id: 'tank', ariaLabel: t('Tank in the preview'), onchange: () => picked.set(tank.value) }, ...Object.entries(HABITATS).map(([value, label]) => el('option', { value, textContent: t(label) })));
-      tank.value = tankOf();
+      const tank = el('select', { id: 'tank', ariaLabel: t('Tank in the preview'), onchange: () => picked.set(tank.value) }, ...(device.tank ? [el('option', { value: 'own', textContent: t('Your tank') })] : []), ...Object.entries(HABITATS).map(([value, label]) => el('option', { value, textContent: t(label) })));
+      tank.value = typeof tankOf() === 'string' ? tankOf() : 'own';
       return [
-        el('h1', { className: 'page', textContent: t('Options') }), ...part(t('Light settings'), light, control),
+        el('h1', { className: 'page', textContent: t('Options') }), ...identity(), ...part(t('Light settings'), light, control),
         ...(by.mode ? [...part(t('Device'), [by.mode], control), ...(others.length ? [el('p', { className: 'note', textContent: t('Off mode also stops heaters and pumps.') })] : [])] : []), ...part(t('More'), unknown, control),
         el('div', { className: 'row' }, el('span', { textContent: t('Language') }), choose),
         ...(lamps.length ? [el('div', { className: 'row' }, el('span', { textContent: t('Tank in the preview') }), tank)] : []),
-        ...manage({ el, t, request }),
+        ...manage({ el, t, request, drawn: device.nickname !== undefined && lamps.length > 0, redrawn: async (x) => { device.tank = x ?? (await request('GET', '/api/profile')).profile?.tank; picked.set('own'); open('options'); } }),
         el('p', { className: 'note', textContent: `${t('{0}, firmware {1}.', device.id, device.fw)} ${t('Based on Heliarch by MadeinTaly, AGPL-3.0.')}` })
       ];
     }
@@ -257,7 +273,8 @@ export async function start(root, request, speak = (l) => { setLang(l); location
     tabs.forEach((b) => (b.id === `tab-${id}` ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
     // The alert stays in the document: inserting it again would announce it again.
     while (fault.nextSibling) fault.nextSibling.remove();
-    main.append(...pages[id](), said);
+    main.append(...(id === 'home' ? [] : [brand()]), ...pages[id](), said);
+    document.title = id === 'home' ? look().title : `${look().title} - ${main.querySelector('h1').textContent}`;
     refresh();
     const title = user && main.querySelector('h1');
     if (title) { title.tabIndex = -1; title.focus({ preventScroll: true }); }

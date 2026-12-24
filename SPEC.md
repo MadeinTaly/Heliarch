@@ -14,11 +14,13 @@ sensor or no output. What is absent from the profile MUST be absent from fields,
 
 | Section | Content |
 |---|---|
-| `id`, `name`, `kind` | identity; `id` is the default and MUST be changeable per unit, so two equal devices can share a network |
+| `id`, `name`, `nickname`, `kind` | identity, see [Names](#names); `id` is the default and MUST be changeable per unit, so two equal devices can share a network |
 | `board` | `model`, one of [boards.json](boards.json), or just `chip` for a board not listed there. With a model, pins may be written as printed on the board: `pin: D5` |
 | `expanders` | optional: I²C PWM boards for more channels than the chip has |
 | `channels` | the short way to describe lights: one `{pin, color}` for each PWM channel, as many as are wired. `color` is a name (`red`, `royal blue`, `warm white`…), a wavelength (`660nm`) or a white (`4000K`); `name`, `freq_hz`, `max_duty` and `max_w` are optional. Each becomes an entry of `outputs`, and a missing schedule becomes a plain day to start from |
-| `habitat` | optional: the tank the app draws, or `none` |
+| `habitat` | optional: the sample tank the app draws, or `none` |
+| `tank` | optional: the keeper's own tank, drawn instead of the sample one. A drawing: it moves no output. Its words are in [skills/heliarch-tank](skills/heliarch-tank/SKILL.md) |
+| `theme` | optional: colours and emblem of the app, `heliarch`, `marine` or `discus` |
 | `outputs` | what the device drives: `pwm` (0–100 %) or `relay` (on/off), each with a `role` and a `safe` value, on a `pin` or on an expander `channel` |
 | `sensors` | what it measures, with the valid range and the age after which a reading is stale |
 | `controls` | automatic loops: one sensor holds one output between `low` and `high` |
@@ -28,10 +30,35 @@ sensor or no output. What is absent from the profile MUST be absent from fields,
 | `presets` | optional: named light days |
 | `effects` | optional: weather the lights can play |
 | `moon` | optional: night light that follows the lunar phase, as each light's value at full moon |
+| `relay` | optional: `{pin, active_low}`, the relay or transistor that feeds all the lights, as on many WLED controllers. It closes with the first light and opens 10 s after the last one |
 | `buttons` | optional: push buttons to ground. Short press: lights off, or back to the day. Held 10 s: Wi-Fi and password are forgotten and the setup network opens |
 | `cycles` | optional: intensity programmes lasting days, such as acclimation or blackout |
 
-Optional output properties: `freq_hz`; `gamma`; `min_duty`, the duty in % at which the load starts, onto which values
+### Names
+
+Each name has one reader. When two seem to say the same thing, this table decides.
+
+| Key | Example | Who reads it | Later |
+|---|---|---|---|
+| `id` | `reef-light` | machines: file name, saved settings, default network name | never change it: settings and history follow it |
+| `name` | `Living room reef light` | Home Assistant and lists of devices | freely, with an import |
+| `nickname` | `Marine` | people: browser tab and every page of the app, in capitals, next to the Heliarch brand. Up to 16 characters | from the app |
+| `firmware.topic`, `hostname`, `access_point` | `reef` | MQTT, the local network, the setup Wi-Fi; `id` when missing | changing `topic` breaks the history in Home Assistant |
+| `firmware.title` | `Reef` | title of the emergency page, only without a `nickname` | rarely needed |
+
+### How a profile is read
+
+1. The checker compares it with [profile.schema.json](profile.schema.json): an unknown key or a wrong type is an error, never ignored.
+2. The rules a schema cannot express follow: pins free and safe for the chip, protections, values that cross.
+3. It is compiled into a small `config` of numbers and pins, the only part the firmware interprets. The profile travels
+   next to it, stored as it is and handed back to the app: `habitat`, `tank`, `cycles` labels and notes are for the app alone.
+4. The device checks `config` again by itself, for its own chip. If anything is wrong it changes nothing.
+5. What people change later (`nickname`, `theme`, `tank`, the day, intensity, time zone, broker) is stored apart and wins over the profile
+   until the next import. An export merges the two.
+
+An export always writes the keys in the same order: who it is, how it looks, what is wired, what it does, how it connects.
+
+Optional output properties: `freq_hz`, the PWM frequency (100 to 40000, 1000 if missing; how to choose it: [hardware.md](references/hardware.md#chips)); `gamma`; `min_duty`, the duty in % at which the load starts, onto which values
 above 0 are mapped; `max_on_s`, the longest continuous time on, whatever turned it on. `max_w` is the power at 100 %. A `heater` MUST name in
 `cutoff` the independent device that stops it, and needs a protection with `on_stale`. `note` is free text for driver,
 voltage and fuse. Several `ds18b20` may share a pin when each has its `rom`.
@@ -122,12 +149,13 @@ JSON over the local network. Every `POST` MUST carry `Content-Type: application/
 
 | Request | Purpose |
 |---|---|
-| `GET /api/device` | descriptor: `{heliarch, id, name, kind, fw, fields[]}` |
+| `GET /api/device` | descriptor: `{heliarch, id, name, nickname, kind, theme, fw, fields[]}`, plus `habitat` and `tank` when there are. Without `nickname` the device cannot store one |
 | `GET /api/state` | current values, see below |
 | `POST /api/fields` | `{"values": {"white": 40}, "hold_min": 30}`; all or nothing. `hold_min` applies to outputs and `effect`, `0` or absent means until returned to auto, or 2 h for `effect` |
 | `POST /api/auto` | `{"outputs": ["white"]}`; an empty object returns every output to auto and sets `mode` to `auto` |
 | `GET`, `POST /api/schedule` | `{"points": [{"at": "09:00", "values": {"white": 60}, "ramp_min": 60}]}`; points may carry `for_s` |
-| `GET`, `POST /api/config` | name, id, timezone, MQTT, token. Secrets are write-only: reads return `true` or `false` |
+| `GET`, `POST /api/config` | name, id, nickname, theme, timezone, MQTT, token. An empty nickname or theme removes it. Secrets are write-only: reads return `true` or `false` |
+| `GET`, `POST /api/tank` | `{"tank": {…}}`, up to 6 KB, no restart; `null` goes back to the one of the profile |
 | `GET /api/history?since=N` | `{seq, next, samples[]}`, paged: repeat with `since=next` while `next < seq` |
 | `GET /api/log?since=N` | `{seq, lines[]}` |
 | `POST /api/protections/unlock` | `{"id": "overheat"}`; refused while the cause persists |

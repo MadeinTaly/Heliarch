@@ -1,0 +1,23 @@
+# Four discus over dark sand: grass at the back, a branch, small fish and catfish below.
+tank:
+  width_cm: 120
+  water: tea
+  back: "#14181a"
+  stand: "#26282c"
+  ground: {kind: sand, color: "#8a7358", cm: 4}
+  decor:
+    - {what: branch, at: [0.25, -0.25], cm: 62, turn: 30, lean: 38}
+    - {what: branch, at: [0.55, -0.45], cm: 48, turn: 160, lean: -25}
+    - {what: stone, at: [0.62, 0.05], cm: 20}
+    - {what: grass, at: [-0.85, -0.6], cm: 46, spread_cm: 26, color: "#5f8f3a"}
+    - {what: grass, at: [0.92, -0.6], cm: 42, spread_cm: 20, color: "#4f7f34"}
+    - {what: broadleaf, at: [-0.5, -0.3], cm: 24}
+    - {what: broadleaf, at: [0.3, 0.1], cm: 15}
+    - {what: fern, at: [0.72, -0.1], cm: 20}
+    - {what: carpet, at: [-0.7, 0.55], spread_cm: 36, color: "#6d9a3f"}
+  fish:
+    - {shape: disc, cm: 16, count: 2, colors: ["#ff6a2c", "#e8431a", "#ffb27a"], eye: "#ffd23c", marks: [{type: edge, color: "#ffd9b0"}]}
+    - {shape: disc, cm: 15, colors: ["#f2ddb8", "#e6b88a", "#fff3dc"], eye: "#e8432f", marks: [{type: patches, color: "#ff7a35", count: 5}]}
+    - {shape: disc, cm: 15, colors: ["#8fb3b8", "#5c8f9c", "#d8c9a8"], eye: "#e8432f", marks: [{type: lines, color: "#3fd0d8", count: 7}, {type: bars, color: "#4a3a3a", count: 4}]}
+    - {kind: tetra, cm: 4, count: 12, level: bottom}
+    - {shape: cory, cm: 6, count: 3, level: bottom, colors: ["#c9b091", "#8a7358", "#f0e4cf"], marks: [{type: spots, color: "#4a3a2c"}]}

@@ -6,14 +6,17 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { colourOf, mix } from '../web/light.mjs';
 import { causticNet, FLAT, shader, uniforms } from './materials.mjs';
 import { crested, desert, gecko, greenhouse, planted, rainforest } from './land.mjs';
+import { own } from './own.mjs';
 import { reef } from './reef.mjs';
 
 export { mix };
 export const W = 4.4, H = 2.15, D = 1.9, LEVEL = 1.98;
 const BUILD = { none: async () => ({ group: new THREE.Group(), wet: false }), reef, planted, desert, gecko, rainforest, crested, greenhouse };
-const ROOM = new THREE.Color(0x0a1230);
+// Water by colour: clear, green with algae, or stained by leaves and wood as in the Amazon.
+const WATER = { clear: [0.012, 0.075, 0.17], green: [0.02, 0.1, 0.06], tea: [0.07, 0.036, 0.011] };
 
-export function createHabitat(canvas, { base = 'scene/', still = false, compact = false, chance = Math.random } = {}) {
+export function createHabitat(canvas, { base = 'scene/', still = false, compact = false, chance = Math.random, room: paper = '#0a1230' } = {}) {
+  const ROOM = new THREE.Color(paper), stand = { value: new THREE.Color() }, back = { value: new THREE.Vector4() };
   const U = uniforms(), net = causticNet(U), renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' });
   renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.3;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
@@ -41,8 +44,8 @@ export function createHabitat(canvas, { base = 'scene/', still = false, compact 
       vec3 c = uRoom + uLight * (.2 * a + .05 * b); c *= mix(.72, 1., smoothstep(-1.1, .1, vW.y)); gl_FragColor = vec4(c + (h(gl_FragCoord.xy) - .5) / 255., 1.); #include <colorspace_fragment>
     }`.replace('gl_FragColor = vec4(c + (h(gl_FragCoord.xy) - .5) / 255., 1.); #include <colorspace_fragment>', 'gl_FragColor = vec4(c, 1.);\n#include <colorspace_fragment>\ngl_FragColor.rgb += (h(gl_FragCoord.xy) - .5) / 255.;') }), 0, 3, -3.2);
   wall.renderOrder = -2;
-  const white = new THREE.ShaderMaterial({ uniforms: U, vertexShader: 'varying vec3 vN, vW; void main(){ vN = normal; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `uniform vec3 uLight; varying vec3 vN, vW; void main(){ float up = max(vN.y, 0.); vec3 c = vec3(.86, .87, .92) * (vec3(.045, .055, .1) + uLight * (.1 + .42 * up) * exp(-dot(vW.xy * vec2(.28, .55), vW.xy * vec2(.28, .55)))); gl_FragColor = vec4(c, 1.);
+  const white = new THREE.ShaderMaterial({ uniforms: { ...U, uStand: stand }, vertexShader: 'varying vec3 vN, vW; void main(){ vN = normal; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: `uniform vec3 uLight, uStand; varying vec3 vN, vW; void main(){ float up = max(vN.y, 0.); vec3 c = uStand * (vec3(.045, .055, .1) + uLight * (.1 + .42 * up) * exp(-dot(vW.xy * vec2(.28, .55), vW.xy * vec2(.28, .55)))); gl_FragColor = vec4(c, 1.);
     #include <colorspace_fragment>
     }` }), cabinet = new THREE.Group(); scene.add(cabinet);
   mesh(new THREE.BoxGeometry(W + 0.3, 0.09, D + 0.24), white, 0, -0.055, 0, cabinet); mesh(new THREE.BoxGeometry(W + 0.18, 3, D + 0.12), white, 0, -1.62, 0, cabinet);
@@ -56,9 +59,9 @@ export function createHabitat(canvas, { base = 'scene/', still = false, compact 
   const glass = mesh(new THREE.PlaneGeometry(W, H), shader(U, FLAT, 'void main(){ float d = vU.x * 1.5 + vU.y; float a = smoothstep(.42, .5, d) * smoothstep(.74, .62, d) + .6 * smoothstep(.8, .83, d) * smoothstep(.9, .86, d); gl_FragColor = vec4(vec3(.8, .87, 1.), a * .035 * smoothstep(0., .9, vU.y)); }'), 0, H / 2, D / 2 + 0.012, cabinet);
   glass.renderOrder = 9;
   // The back is painted. The sides are clear: a veil of water from inside, a faint reflection from outside.
-  const pane = (o) => new THREE.ShaderMaterial({ uniforms: U, vertexShader: FLAT, fragmentShader: `uniform vec3 uWater, uLight; varying vec2 vU; varying vec3 vW;
+  const pane = (o) => new THREE.ShaderMaterial({ uniforms: { ...U, uBack: back }, vertexShader: FLAT, fragmentShader: `uniform vec4 uBack; uniform vec3 uWater, uLight; varying vec2 vU; varying vec3 vW;
     void main(){ float y = clamp(vW.y / 2., 0., 1.); vec3 c = uWater * (.3 + .95 * pow(y, 1.6)) + uLight * .1 * pow(y, 5.); c *= .72 + .38 * smoothstep(-.95, .95, vW.z); float a = 1.;
-    ${o.transparent ? 'if ((cameraPosition.x - vW.x) * vW.x > 0.) { float d = vU.x * .9 + vU.y; c = vec3(.8, .87, 1.) * uLight; a = .02 + .035 * smoothstep(.5, .6, d) * smoothstep(.95, .8, d); } else a = .62;' : ''}
+    ${o.transparent ? 'if ((cameraPosition.x - vW.x) * vW.x > 0.) { float d = vU.x * .9 + vU.y; c = vec3(.8, .87, 1.) * uLight; a = .02 + .035 * smoothstep(.5, .6, d) * smoothstep(.95, .8, d); } else a = .62;' : 'c = mix(c, uBack.rgb * (uLight * (.12 + .5 * y) + .012) + uWater * .25, uBack.a);'}
     gl_FragColor = vec4(c, a);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -125,13 +128,15 @@ export function createHabitat(canvas, { base = 'scene/', still = false, compact 
   const models = (name) => (cache[name] ??= loader.loadAsync(`${base}models/${name}.glb`).then((g) => Object.fromEntries(g.scene.children.map((o) => [o.name, o]))).catch((e) => { delete cache[name]; throw e; }));
   let life = null, name = '', state = null, seenState = '', dirty = true, before = 0, rest = 0, slow = 0, scale = 1, cover = 0;
   orbit.addEventListener('change', () => { dirty = true; });
-  async function setHabitat(next) {
+  // The name of a habitat, or the `tank` a keeper has described.
+  async function setHabitat(wanted) {
+    const next = typeof wanted === 'string' ? wanted : JSON.stringify(wanted);
     if (next === name) return;
     const previous = name; name = next; let set;
-    try { set = await BUILD[next]({ U, models, base, chance, W, H, D }); } catch (e) { if (name === next) name = previous; throw e; }
+    try { set = await (next === wanted ? BUILD[next] : own)({ U, models, base, chance, W, H, D }, wanted); } catch (e) { if (name === next) name = previous; throw e; }
     if (next !== name) return; // another habitat was chosen while this one loaded
     if (life) { scene.remove(life.group); life.group.traverse((o) => { if (o.isInstancedMesh) o.dispose(); o.geometry?.dispose(); for (const m of [o.material].flat()) { m?.map?.dispose(); m?.dispose?.(); } }); }
-    life = set; scene.add(life.group); life.group.traverse((o) => { if (o.isMesh && o.userData.shade !== false) o.castShadow = o.receiveShadow = true; });
+    life = set; stand.value.set(set.stand ?? '#eceef6'); back.value.set(...new THREE.Color(set.back ?? '#000000').toArray(), set.back ? 1 : 0); scene.add(life.group); life.group.traverse((o) => { if (o.isMesh && o.userData.shade !== false) o.castShadow = o.receiveShadow = true; });
     cabinet.visible = name !== 'none'; water.visible = life.wet; air.visible = !life.wet && cabinet.visible; dome.visible = heat.visible = ['desert', 'gecko'].includes(name); for (const p of panes) p.visible = life.wet; U.uBox.value.set(W / 2, H / 2, D / 2); renderer.shadowMap.needsUpdate = true; dirty = true; seenState = ''; if (state) set3(state);
   }
 
@@ -144,7 +149,7 @@ export function createHabitat(canvas, { base = 'scene/', still = false, compact 
     U.uLight.value.copy(tint); U.uBlue.value = s.glow * 0.62; U.uWave.value = fx === 'ripple' ? 2.2 : storm ? 1.9 : rain ? 1.4 : 1; U.uRain.value = rain ? 1 : 0;
     U.uCaustic.value = fx === 'fog' ? 0.1 : fx === 'clouds' ? 0.35 : storm ? 0.45 : rain ? 0.4 : fx === 'ripple' ? 1.35 : 0.85; U.uWind.value = storm ? 1.9 : 1;
     U.uHaze.value = wet ? (fx === 'fog' ? 1.5 : 0.62) : fx === 'fog' || s.fog ? 0.9 : 0.1;
-    if (wet) U.uWater.value.setRGB(0.012, 0.075, 0.17).multiply(new THREE.Color(0.5 + pure.r * 0.7, 0.4 + pure.g * 0.9, 0.35 + pure.b * 0.8)).multiplyScalar(0.05 + level * 1.15 + flash * 0.6); else U.uWater.value.copy(tint).multiplyScalar(0.2);
+    if (wet) U.uWater.value.setRGB(...WATER[life?.water ?? 'clear']).multiply(new THREE.Color(0.5 + pure.r * 0.7, 0.4 + pure.g * 0.9, 0.35 + pure.b * 0.8)).multiplyScalar(0.05 + level * 1.15 + flash * 0.6); else U.uWater.value.copy(tint).multiplyScalar(0.2);
     sun.color.copy(tint.r + tint.g + tint.b ? tint : pure).multiplyScalar(1 / Math.max(tint.r, tint.g, tint.b, 1e-4)); sun.intensity = (s.lamp ? 1 : 0.5) * (level * 5.2 + flash * 5);
     bounce.color.copy(sun.color).lerp(new THREE.Color(0x6f9cff), wet ? 0.35 : 0); bounce.groundColor.copy(bounce.color).multiplyScalar(0.5); bounce.intensity = (level + flash) * (wet ? 1.9 : 1.15);
     room.intensity = 0.07 + (s.room ?? 0) * 0.5; heat.intensity = (s.warm ?? 0) * 8; U.uHeat.value = s.warm ?? 0; bulb.color.setRGB(...(s.warm ? [1.6, 1.1, 0.7] : [0.06, 0.05, 0.045]));

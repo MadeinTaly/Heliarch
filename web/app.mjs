@@ -69,6 +69,7 @@ function showWiring() {
   body.replaceChildren();
   for (const x of profile.expanders ?? []) row(`${x.driver.toUpperCase()} ${x.id}`, `SDA ${name(x.sda)}, SCL ${name(x.scl)}, OE ${name(x.oe)}`, t('10 kΩ from OE to 3.3 V'));
   for (const o of profile.outputs ?? []) row(t(o.label), o.pin === undefined ? t('{0}, channel {1}', o.expander, o.channel) : name(o.pin), o.note ?? (o.cutoff && t(o.cutoff)) ?? (o.pin !== undefined && o.type === 'pwm' && o.role === 'light' ? t('Verify output with control signal disconnected') : o.active_low ? t('Active low') : ''));
+  if (profile.relay) row(t('Relay'), name(profile.relay.pin), profile.relay.active_low ? t('Active low') : '');
   for (const s of profile.sensors ?? []) row(t(s.label), s.pin === undefined ? `SDA ${name(s.sda)}, SCL ${name(s.scl)}, ${s.address ?? ''}` : name(s.pin), s.driver === 'ds18b20' ? t('4.7 kΩ to 3.3 V') : t(s.driver));
   $('fields').textContent = describe(profile).fields.map((f) => f.id).join(', ');
 }

@@ -1,9 +1,10 @@
 // Configuration and updates, as in the options page of any device: export, import, update, go back.
 import { resolve } from '../tools/core.mjs';
-import { fromYaml, toYaml } from '../web/config.mjs';
+import { fromYaml, readTank, toYaml } from '../web/config.mjs';
 import { available, back, install } from '../web/update.mjs';
 
-export function manage({ el, t, request, runs = true }) {
+// `drawn`: the device can keep a drawing of its tank; `redrawn` is told when it changes.
+export function manage({ el, t, request, runs = true, drawn = false, redrawn = () => {} }) {
   const say = el('p', { className: 'note' }), box = el('div', { className: 'ask', hidden: true }), bar = el('progress', { max: 1, value: 0, hidden: true }), version = el('p', { className: 'note', textContent: t('Reading the device') });
   say.setAttribute('role', 'status'); bar.setAttribute('aria-label', t('Update in progress'));
   const button = (text, cls, click) => el('button', { type: 'button', className: cls, textContent: text, onclick: click }), row = (...kids) => el('div', { className: 'pair' }, ...kids);
@@ -31,6 +32,13 @@ export function manage({ el, t, request, runs = true }) {
       if (!info?.simulated) { await restarted((x) => t('Configuration of {0} in use.', x.profile.name)); setTimeout(() => location.reload(), 1500); }
     });
   } });
+  const sketch = el('input', { type: 'file', accept: '.yaml,.yml,text/yaml', hidden: true, onchange: async () => {
+    const [f] = sketch.files; sketch.value = ''; if (!f) return;
+    const { errors, tank } = readTank(await f.text());
+    if (errors.length) { box.hidden = false; box.replaceChildren(el('p', { textContent: t('This file cannot be used. Nothing has changed.') }), el('ul', {}, ...errors.slice(0, 8).map((e) => el('li', { textContent: e })))); return; }
+    draw(tank);
+  } });
+  const draw = async (tank) => { try { await request('POST', '/api/tank', { tank }); await redrawn(tank); say.textContent = t(tank ? 'Your tank is in Colour.' : 'Drawing removed.'); } catch (e) { say.textContent = why(e); } };
   const save = async () => {
     try {
       const { profile } = await request('GET', '/api/profile'), a = el('a', { href: URL.createObjectURL(new Blob([toYaml(profile)], { type: 'text/yaml' })), download: `${profile.id}.yaml` });
@@ -53,6 +61,7 @@ export function manage({ el, t, request, runs = true }) {
   }
   request('GET', '/api/profile').then((x) => { info = x; show(); }, () => { version.textContent = t('This firmware cannot be updated from here yet.'); });
   return [
+    ...(drawn ? [el('section', { id: 'drawing' }, el('h2', { textContent: t('Your tank') }), el('p', { className: 'note', textContent: t('The tank you see in Colour can be yours: a YAML file says what is in it. Lights and day stay as they are.') }), row(button(t('Load the drawing'), 'wide soft', () => sketch.click()), button(t('Remove it'), 'wide soft', () => draw(null))), sketch)] : []),
     el('section', { id: 'config' }, el('h2', { textContent: t('Configuration') }), el('p', { className: 'note', textContent: t('One YAML file holds outputs, protections and the day. Export it as a copy or to edit it, import it to start over.') }), row(button(t('Export YAML'), 'wide soft', save), button(t('Import YAML'), 'wide soft', () => file.click())), file),
     el('section', { id: 'update' }, el('h2', { textContent: t('Updates') }), version, updates, bar), box, say
   ];

@@ -16,15 +16,25 @@ const CORALS = [['tavola', -1.42, -0.32, 0.98, 0.5, 'teal'], ['cespo', -0.78, -0
   ['corno', 1.28, -0.45, 0.95, 0.9, 'gold'], ['ventaglio', 0.86, -0.34, 0.6, 3.1, 'lime'], ['cespo', 1.72, -0.15, 0.58, 4, 'rose'], ['crosta', 1.1, 0.16, 0.5, 0.6, 'plum'], ['dita', 1.62, 0.3, 0.42, 5, 'azure'], ['foglio', 0.72, 0.1, 0.42, 1.6, 'plum'],
   ['disco', 0.06, 0.5, 0.3, 0.4, 'rust'], ['disco', 0.36, 0.66, 0.24, 2, 'lime'], ['cervello', 1.22, 0.56, 0.44, 5, 'blush'], ['rami', 1.98, -0.42, 0.55, 2, 'teal'], ['crosta', 1.62, -0.42, 0.55, 3, 'moss'], ['dita', 1.02, -0.1, 0.4, 1, 'blush'], ['tavola', 1.72, -0.62, 0.62, 2, 'plum']];
 
-const PAINT_ROCK = `{ float n = noise3(vO * 5.5) * .6 + noise3(vO * 15.) * .4, m = noise3(vW * 2.1 + 9.);
+export const livePaint = `{ float n = noise3(vO * 5.5) * .6 + noise3(vO * 15.) * .4, m = noise3(vW * 2.1 + 9.);
   vec3 c = mix(vec3(.36, .32, .3), vec3(.7, .64, .57), vBake.r * .6 + n * .4); c = mix(c, vec3(.52, .2, .44), smoothstep(.46, .64, m) * .75); c = mix(c, vec3(.66, .3, .46), smoothstep(.62, .76, n) * .5); c = mix(c, vec3(.3, .4, .18), smoothstep(.6, .78, noise3(vW * 3.3 + 31.)) * .5); diffuseColor.rgb = c * (.55 + .45 * ao); }`;
 const POLYPS = 'normal = rough(normal, vO * 46., .55);';
+// A brain coral keeps its green in the valleys, not on the ridges.
+const VALLEYS = 'float valley = 1. - smoothstep(.2, .6, vBake.r); diffuseColor.rgb = mix(vBase * .75, vTip * .5, valley); glow = vFluo * uBlue * (.15 + valley) * ao;';
+const flesh = (U, brain) => habitatMaterial(U, { roughness: brain ? 0.55 : 0.62 }, { wet: true, baked: true, living: true, bumps: POLYPS, ...(brain && { paint: VALLEYS }) });
+// One coral for each colour: from it come the skin, the growing tips and the glow.
+export function coral(U, geometry, colours, brain = false) {
+  const m = new THREE.InstancedMesh(geometry, flesh(U, brain), colours.length), all = [[], [], []];
+  for (const c of colours) { const base = hex(c), { h, s, l } = base.getHSL({}); [base.clone().multiplyScalar(0.55), new THREE.Color().setHSL(h, Math.min(s + 0.15, 1), Math.min(l + 0.28, 0.9)), new THREE.Color().setHSL(h, 0.9, 0.3)].forEach((x, k) => all[k].push(...x.toArray())); }
+  ['aBase', 'aTip', 'aFluo'].forEach((a, k) => geometry.setAttribute(a, new THREE.InstancedBufferAttribute(new Float32Array(all[k]), 3)));
+  return m;
+}
 
 export async function reef({ U, models, base, W, D, chance }) {
   const [scans, map] = await Promise.all([models('reef'), new THREE.TextureLoader().loadAsync(`${base}models/sand.webp`)]), group = new THREE.Group(), spot = new THREE.Object3D(), solid = [];
   const geometry = (id) => geometryOf(scans[id]);
 
-  const stone = habitatMaterial(U, { roughness: 0.95 }, { wet: true, baked: true, paint: PAINT_ROCK, bumps: 'normal = rough(rough(normal, vO * 15., .5), vO * 44., .45);' });
+  const stone = habitatMaterial(U, { roughness: 0.95 }, { wet: true, baked: true, paint: livePaint, bumps: 'normal = rough(rough(normal, vO * 15., .5), vO * 44., .45);' });
   for (const [id, x, z, s, ry, y] of ROCKS) { const m = new THREE.Mesh(geometry(id), stone); m.position.set(x, y - 0.02, z); m.rotation.y = ry; m.scale.set(s, s * 0.82, s); m.updateMatrixWorld(); group.add(m); solid.push(m); }
 
   const bed = (x, z) => 0.15 + 0.03 * Math.sin(x * 1.7 + 1) * Math.cos(z * 2.2) - 0.045 * (z + 0.2) + 0.012 * Math.sin(x * 7 + z * 5);
@@ -32,9 +42,7 @@ export async function reef({ U, models, base, W, D, chance }) {
 
   const byScan = {}, up = new THREE.Vector3(0, 1, 0), lean = new THREE.Quaternion(), land = lander(solid, bed);
   for (const c of CORALS) (byScan[c[0]] ??= []).push(c);
-  const skin = habitatMaterial(U, { roughness: 0.62 }, { wet: true, baked: true, living: true, bumps: POLYPS });
-  // A brain coral keeps its green in the valleys, not on the ridges.
-  const brain = habitatMaterial(U, { roughness: 0.55 }, { wet: true, baked: true, living: true, bumps: POLYPS, paint: 'float valley = 1. - smoothstep(.2, .6, vBake.r); diffuseColor.rgb = mix(vBase * .75, vTip * .5, valley); glow = vFluo * uBlue * (.15 + valley) * ao;' });
+  const skin = flesh(U, false), brain = flesh(U, true);
   for (const [id, list] of Object.entries(byScan)) {
     const g = geometry(id), m = new THREE.InstancedMesh(g, id === 'cervello' ? brain : skin, list.length), colours = [[], [], []];
     list.forEach(([, x, z, s, ry, tone], i) => {

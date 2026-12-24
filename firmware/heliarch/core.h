@@ -32,9 +32,11 @@ struct Config {
   int n = 0;  // lights; 0 = not configured
   Light light[MAXCH] = {};
   char id[16] = "", name[64] = "", title[64] = "Heliarch", chip[16] = "", maker[64] = "", host[32] = "heliarch", ap[32] = "Heliarch";
+  char nickname[65] = "", theme[16] = "";  // how people tell two devices apart, both optional
   char uiUrl[121] = "", uiReady[32] = "", mqtt[121] = "", ntp[121] = "time.cloudflare.com", timeUrl[121] = "", tz[64] = "UTC0", tzName[48] = "UTC";
   char names[N_NAMES][64] = {};
   int led = -1, pwmHz = 1000, maxDuty = 100;
+  int relay = -1; bool relayLow = false;  // supply of the lights; relayLow: on when the pin is low
   bool hasTemp = false, hasFan = false;
   int sda = -1, scl = -1, tempAddr = -1, fanAddr = -1;
   float crit = 60, ok = 45, target = 40, targetMax = 45, fanT0 = 35, fanT1 = 45;
@@ -52,7 +54,7 @@ inline bool pinInUse(const Config &c, int pin) {
   for (int i = 0; i < c.n; i++) if (c.light[i].pin == pin) return true;
   for (int i = 0; i < c.nWatch; i++) if (c.watch[i].pin == pin) return true;
   for (int i = 0; i < c.nButtons; i++) if (c.buttons[i] == pin) return true;
-  return pin == c.led || (c.hasTemp && (pin == c.sda || pin == c.scl));
+  return pin == c.led || pin == c.relay || (c.hasTemp && (pin == c.sda || pin == c.scl));
 }
 inline Config cfg;  // never changes after boot: a new one is saved and applies at the restart
 
@@ -181,6 +183,9 @@ inline bool wordOk(const char *s, bool upper, const char *extra) {
   return true;
 }
 
+inline bool nicknameOk(const char *s) { return !*s || (strlen(s) <= 64 && labelOk(s)); }
+inline bool themeOk(const char *s) { return !*s || (strlen(s) <= 15 && wordOk(s, false, "-")); }  // the names belong to the interface, which skips those it does not know
+
 // What is wrong with a configuration for this chip, or nullptr. Lengths are already within the fields.
 inline const char *configError(const Config &c, const char *chip) {
   const ChipPins *p = chipPins(chip);
@@ -190,13 +195,14 @@ inline const char *configError(const Config &c, const char *chip) {
   if (!wordOk(c.host, false, "-")) return "host: lower case letters, digits and -";
   if (!labelOk(c.name) || !labelOk(c.title) || !labelOk(c.maker) || !labelOk(c.ap)) return "name, title, maker, ap: required, without quotes, backslashes or <>";
   for (const char *n : c.names) if (!labelOk(n)) return "names: all required, without quotes, backslashes or <>";
+  if (!nicknameOk(c.nickname) || !themeOk(c.theme)) return "nickname: without quotes, backslashes or <>; theme: lower case letters";
   if (!uiUrlOk(c.uiUrl)) return "ui_url: http(s)://.../";
   if (!wordOk(c.uiReady + strspn(c.uiReady, "_"), true, "_")) return "ui_ready: not a JavaScript name";
   if (*c.mqtt && !(plainText(c.mqtt) && startsWith(c.mqtt, "mqtt://"))) return "mqtt: mqtt://host:port or empty";
   if (!*c.ntp || !plainText(c.ntp)) return "ntp: host name required";
   if (*c.timeUrl && !(plainText(c.timeUrl) && startsWith(c.timeUrl, "http://"))) return "time_url: http://... or empty";
   if (!tzRuleOk(c.tz) || !tzNameOk(c.tzName)) return "tz: POSIX rule with IANA tz_name";
-  if (!within(c.pwmHz, 100, 4800)) return "pwm_hz 100..4800";
+  if (!within(c.pwmHz, 100, 40000)) return "pwm_hz 100..40000";
   if (!within(c.maxDuty, 1, 100)) return "max_duty 1..100";
 
   uint64_t used = 0;
@@ -236,6 +242,10 @@ inline const char *configError(const Config &c, const char *chip) {
   if (c.led != -1) {
     if (!pinPullUp(*p, c.led)) return "led: pin not usable on this chip";
     if (taken(c.led)) return "led: pin already used";
+  }
+  if (c.relay != -1) {  // boot pins are fine: a board that wires its relay to one is made for it
+    if (!pinPullUp(*p, c.relay)) return "relay: pin not usable on this chip";
+    if (taken(c.relay)) return "relay: pin already used";
   }
 
   if (!within(c.accWeeks, 1, 26) || !within(c.accStart, 5, 100)) return "acclimation: weeks 1..26, start 5..100";
@@ -512,6 +522,18 @@ inline float fanKAt(const float *k, int fan) {
 inline int fanModelLevel(const float *k, float amb, float lightPct, float target) {
   for (int i = 0; i < 5; i++) if (amb + lightPct / 100 * k[i] <= target) return FAN_LV[i];
   return 100;
+}
+
+// ---------- PWM ----------
+// Frequency costs levels: the finest resolution (14 bits at most) the PWM clock allows at that frequency.
+inline int pwmBits(uint32_t clockHz, int hz) { int b = 14; while (b > 1 && (clockHz >> b) < (uint32_t)hz) b--; return b; }
+// Above this only a profile that asks for it: many LED drivers lose dim light at high frequency.
+inline int pwmHzMax(int profileHz) { return profileHz > 4800 ? profileHz : 4800; }
+
+// On with the first light, off 10 s after the last one: dim light flickers through 0 and must not make it chatter.
+inline bool relayNext(bool on, bool lit, uint32_t now, uint32_t &litAt) {
+  if (lit) litAt = now;
+  return lit || (on && now - litAt < 10000);
 }
 
 // ---------- thermal failsafe ----------

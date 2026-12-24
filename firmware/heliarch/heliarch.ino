@@ -35,9 +35,13 @@
 #define AP_PASS ""
 #endif
 
-#define FW "1.6.1"  // MAJOR.MINOR.PATCH
+#define FW "1.7.0"  // MAJOR.MINOR.PATCH
 const char *const CHIP = CONFIG_IDF_TARGET, *const DEFAULT_PASS = "heliarch";  // the password until one is given
-const int BITS = 14, MAXD = (1 << BITS) - 1;  // 14 bits = the C3 LEDC maximum
+#ifdef SOC_LEDC_SUPPORT_XTAL_CLOCK
+const uint32_t PWM_CLOCK = 40000000;  // the core prefers the crystal where LEDC can use it: C3, S2, S3
+#else
+const uint32_t PWM_CLOCK = 80000000;
+#endif
 int dutyMax = 0;  // some drivers switch off near 100 % duty
 
 WebServer server(80);
@@ -64,6 +68,8 @@ esp_mqtt_client_handle_t mqtt = nullptr;
 volatile bool mqttUp = false;
 String mqttUri;
 String uiUrl;  // must end with /
+String nickname, theme;
+const char *pageTitle() { return nickname.length() ? nickname.c_str() : cfg.title; }
 // Time zone as a POSIX rule (the one the ESP understands) and an IANA name (only shown in the interface).
 String tzRule, tzName;
 String topic(const char *leaf) { return String(cfg.id) + leaf; }
@@ -266,7 +272,24 @@ void fxTick() {
   }
 }
 
+// Sets the resolution and the top duty for pwmHz, returns the bits.
+int pwmScale() {
+  const int bits = pwmBits(PWM_CLOCK, pwmHz), top = (1 << bits) - 1;
+  // Where the bits are the whole LEDC timer, all of them set would overflow it: from 100 % to 0 %.
+  dutyMax = min(top * cfg.maxDuty / 100, SOC_LEDC_TIMER_BIT_WIDTH > bits ? top : top - 1);
+  return bits;
+}
 void writeDuty(int c, int d) { if (d != lastDuty[c]) { ledcWrite(cfg.light[c].pin, d); lastDuty[c] = d; } }
+
+bool relayOn = false;
+void relayTick() {
+  static uint32_t litAt;
+  bool lit = false;
+  for (int c = 0; c < cfg.n; c++) lit |= lastDuty[c] > 0;
+  const bool want = relayNext(relayOn, lit, millis(), litAt);
+  if (cfg.relay < 0 || want == relayOn) return;
+  relayOn = want; digitalWrite(cfg.relay, relayOn != cfg.relayLow); logf("relay %s", relayOn ? "on" : "off");
+}
 
 void render() {
   Color b = base();
@@ -304,6 +327,7 @@ void render() {
     }
     writeDuty(c, thermalDuty(d, dutyMax, thermTrip || thermLock, sensorLost, thermK));  // last step: applies to everything
   }
+  relayTick();
 }
 
 size_t colorSize() { return cfg.n * sizeof(float); }
@@ -1004,10 +1028,10 @@ void apiScheduleGet() {
 }
 
 void apiConfigGet() {
-  char b[1024];
-  snprintf(b, sizeof b, "{\"masterPower\":%.1f,\"gamma\":%.2f,\"cal\":{%s},\"effects_enabled\":%s,\"effects_cap\":%d,\"pwm_hz\":%d,\"mqtt\":\"%s\",\"mqtt_up\":%s,\"ui_url\":\"%s\",\"tz\":\"%s\",\"tz_name\":\"%s\"}",
+  char b[1152];
+  snprintf(b, sizeof b, "{\"masterPower\":%.1f,\"gamma\":%.2f,\"cal\":{%s},\"effects_enabled\":%s,\"effects_cap\":%d,\"pwm_hz\":%d,\"mqtt\":\"%s\",\"mqtt_up\":%s,\"ui_url\":\"%s\",\"tz\":\"%s\",\"tz_name\":\"%s\",\"nickname\":\"%s\",\"theme\":\"%s\"}",
            master, gammaV, chList(cal, 0).c_str(), tf(effectsEnabled), effectsCap, pwmHz,
-           mqttUri.c_str(), tf(mqttUp), uiUrl.c_str(), tzRule.c_str(), tzName.c_str());
+           mqttUri.c_str(), tf(mqttUp), uiUrl.c_str(), tzRule.c_str(), tzName.c_str(), nickname.c_str(), theme.c_str());
   sendJson(200, b);
 }
 
@@ -1020,15 +1044,20 @@ void apiConfigPost() {
   for (int i = 0; i < cfg.n; i++) if (!pct(d["cal"][cfg.light[i].key], c[i])) return bad("cal 0..100");
   int cap = d["effects_cap"] | effectsCap, hz = d["pwm_hz"] | pwmHz;
   if (cap < 0 || cap > 100) return bad("effects_cap 0..100");
-  if (hz < 100 || hz > 4800) return bad("pwm_hz 100..4800");  // 14 bits: 80 MHz / 16384
+  if (hz < 100 || hz > pwmHzMax(cfg.pwmHz)) return bad("pwm_hz: 100 to 4800, or to the freq_hz of the profile if higher");
   String ui = d["ui_url"] | "", mq = d["mqtt"] | "";
   if (!d["ui_url"].isNull() && !uiUrlOk(ui.c_str())) return bad("ui_url: http(s)://.../");
   if (!d["mqtt"].isNull() && mq.length() && !(plainText(mq.c_str()) && mq.startsWith("mqtt://"))) return bad("mqtt: mqtt://host:port or empty to switch off");
+  const String nick = d["nickname"] | "", look = d["theme"] | "";
+  if (!nicknameOk(nick.c_str())) return bad("nickname: up to 64 bytes, without quotes, backslashes or <>");
+  if (!themeOk(look.c_str())) return bad("theme: up to 15 lower case letters");
   String tz = d["tz"] | "", tzn = d["tz_name"] | "";
   if (!d["tz"].isNull() && (!tzRuleOk(tz.c_str()) || !tzNameOk(tzn.c_str()))) return bad("tz: POSIX rule with IANA tz_name");
   master = m; gammaV = g; memcpy(cal, c, sizeof cal); effectsCap = cap;
   if (!d["effects_enabled"].isNull()) effectsEnabled = d["effects_enabled"].as<bool>();
   if (!d["ui_url"].isNull()) { uiUrl = ui; prefs.putString("uiurl", ui); }
+  if (!d["nickname"].isNull()) { nickname = nick; prefs.putString("nick", nick); }
+  if (!d["theme"].isNull()) { theme = look; prefs.putString("theme", look); }
   if (tz.length() && (tz != tzRule || tzn != tzName)) {
     tzRule = tz; tzName = tzn; prefs.putString("tz", tz); prefs.putString("tzname", tzn);
     setenv("TZ", tz.c_str(), 1); tzset();
@@ -1039,7 +1068,13 @@ void apiConfigPost() {
     logf("time zone %s (%s)", tzn.c_str(), tz.c_str());
   }
   if (!d["mqtt"].isNull()) { mqttUri = mq; prefs.putString("mqtt", mq); mqttStart(); }
-  if (hz != pwmHz) { pwmHz = hz; for (int k = 0; k < cfg.n; k++) { ledcChangeFrequency(cfg.light[k].pin, pwmHz, BITS); lastDuty[k] = -1; } }
+  if (hz != pwmHz) {
+    pwmHz = hz;
+    const int bits = pwmScale();
+    for (int k = 0; k < cfg.n; k++) ledcWrite(cfg.light[k].pin, 0);
+    delay(11);  // one period at 100 Hz: the old duty on a coarser scale would be a flash
+    for (int k = 0; k < cfg.n; k++) { if (!ledcChangeFrequency(cfg.light[k].pin, pwmHz, bits)) logf("PWM %s: %d Hz refused", cfg.light[k].key, pwmHz); lastDuty[k] = -1; }
+  }
   saveConfig();
   logf("config: master %.0f gamma %.2f cal {%s} fx %d cap %d hz %d", master, gammaV, chList(cal, 0).c_str(), effectsEnabled, effectsCap, pwmHz);
   apiConfigGet();
@@ -1224,7 +1259,7 @@ void sanitizeLoaded() {
   gammaV = fb("gamma", gammaV, 0.5f, 3.0f, 1.0f);
   for (float &c : cal) c = fb("cal", c, 0.0f, 100.0f, 100.0f);
   effectsCap = fb("effects_cap", effectsCap, 0, 100, 100);
-  pwmHz = fb("pwm_hz", pwmHz, 100, 4800, cfg.pwmHz);
+  pwmHz = fb("pwm_hz", pwmHz, 100, pwmHzMax(cfg.pwmHz), cfg.pwmHz);
   fanMode = fb("fan_mode", fanMode, 0, 1, 0);
   fanMargin = fb("fan_margin", fanMargin, 0, 60, 0);
   fanT0 = fb("fan_t0", fanT0, 20.0f, 68.0f, 35.0f);
@@ -1286,7 +1321,7 @@ void loadManual() {
 
 // ---------- configuration in memory ----------
 // Two files in LittleFS, next to whatever another firmware has left there. The configuration compiled in is only the seed.
-const char *const CONFIG_FILE = "/config.json", *const PROFILE_FILE = "/profile.json";
+const char *const CONFIG_FILE = "/config.json", *const PROFILE_FILE = "/profile.json", *const TANK_FILE = "/tank.json";
 bool seeded = false;  // running on the compiled configuration, not saved yet
 void outputLow(int pin) { const ChipPins *c = chipPins(CHIP); if (c && pinDrivable(*c, pin)) { pinMode(pin, OUTPUT); digitalWrite(pin, LOW); } }
 
@@ -1364,6 +1399,18 @@ void apiProfileGet() {
   sendJson(200, String("{\"configured\":") + tf(cfg.n) + ",\"fw\":\"" FW "\",\"chip\":\"" + CHIP + "\",\"revert\":" + tf(Update.canRollBack()) + ",\"profile\":" + (p.length() ? p : String("null")) + "}");
 }
 
+// The drawing of the tank, changed after the import; null = the one of the profile counts. It moves no output.
+void apiTankGet() { sendJson(200, "{\"tank\":" + (LittleFS.exists(TANK_FILE) ? readFile(TANK_FILE) : String("null")) + "}"); }
+void apiTankPost() {
+  JsonDocument d; if (!body(d)) return;
+  String s;
+  if (d["tank"].isNull()) { LittleFS.remove(TANK_FILE); return sendJson(200, "{\"ok\":true}"); }
+  if (!d["tank"].is<JsonObject>() || measureJson(d["tank"]) > 6144) return bad("tank: an object up to 6 KB, or null");
+  serializeJson(d["tank"], s);
+  if (!LittleFS.begin(true) || !writeNew(TANK_FILE, s) || !LittleFS.rename(String(TANK_FILE) + ".new", TANK_FILE)) return sendJson(500, "{\"error\":\"memory full or faulty: nothing changed\"}");
+  sendJson(200, "{\"ok\":true}");
+}
+
 // {"config":{...},"profile":{...},"days":{...},"secrets":{"ssid","pass","password"}}: the last two are optional.
 void apiProfilePost() {
   if (!adminOk()) return;
@@ -1387,8 +1434,9 @@ void apiProfilePost() {
   const bool whole = text("config", config) && text("profile", profile) && text("days", days);
   d.clear();  // room for the copy read back after writing
   if (!whole || !saveFiles(config, profile)) { logf("configuration: save failed"); return sendJson(500, "{\"error\":\"memory full or faulty: nothing changed\"}"); }
-  Preferences p; p.begin(c->id, false);  // the imported day replaces the one changed at run time
-  for (const char *k : {"nsteps3", "sched3", "nfx2", "fxw", "schedsrc", "days"}) if (p.isKey(k)) p.remove(k);
+  Preferences p; p.begin(c->id, false);  // the imported day, frequency, nickname, theme and tank replace those changed at run time
+  for (const char *k : {"pwmhz", "nick", "theme", "nsteps3", "sched3", "nfx2", "fxw", "schedsrc", "days"}) if (p.isKey(k)) p.remove(k);
+  LittleFS.remove(TANK_FILE);
   if (days.length() && !p.putString("days", days)) logf("days: NVS save failed");
   p.end();
   if (ssid.length()) { Preferences w; w.begin("wifi", false); w.putString("ssid", ssid); w.putString("pass", pass); w.end(); }
@@ -1413,7 +1461,7 @@ void apiRevert() {
 
 // Only for a configured device.
 void lampRoutes() {
-  server.on("/mini", [] { String p = PAGE; p.replace("%TITLE%", cfg.title); p.replace("%KEYS%", keysJson()); server.send(200, "text/html", p); });
+  server.on("/mini", [] { String p = PAGE; p.replace("%TITLE%", pageTitle()); p.replace("%KEYS%", keysJson()); server.send(200, "text/html", p); });
   // Saved days: opaque JSON for the ESP (the interface manages it), only the size is limited.
   server.on("/api/days", HTTP_GET, [] { sendJson(200, prefs.getString("days", "{\"days\":[]}")); });
   server.on("/api/days", HTTP_POST, [] {
@@ -1444,6 +1492,8 @@ void lampRoutes() {
     thermLock = false; prefs.putBool("thlock", false); tripCount = 0; prefs.putInt("thcnt", 0);
     logf("thermal lock released by hand"); apiState();
   });
+  server.on("/api/tank", HTTP_GET, apiTankGet);
+  server.on("/api/tank", HTTP_POST, apiTankPost);
   server.on("/api/effect", HTTP_POST, apiEffect);
   server.on("/api/effect/stop", HTTP_POST, [] { fxStop("API"); fx.manual = false; apiState(); });
   server.on("/api/effects", HTTP_GET, [] {
@@ -1465,14 +1515,13 @@ void setup() {
   else if (own || (own = compiledConfig())) { cfg = *own; seeded = true; }
   own.reset();
   for (int i = 0; i < cfg.n; i++) outputLow(cfg.light[i].pin);
+  if (cfg.relay >= 0) { digitalWrite(cfg.relay, cfg.relayLow); pinMode(cfg.relay, OUTPUT); digitalWrite(cfg.relay, cfg.relayLow); }
   pendingVerify = otaPending();
   if (pendingVerify && !cfg.n) esp_ota_mark_app_invalid_rollback_and_reboot();  // at once: nobody drives the lights here. Returns only if there is no image to go back to
 
   for (int i = 0; i < cfg.nWatch; i++) pinMode(cfg.watch[i].pin, INPUT);
   for (int i = 0; i < cfg.nButtons; i++) pinMode(cfg.buttons[i], INPUT_PULLUP);
   for (int i = 0; i < cfg.n; i++) { cal[i] = 100; lastDuty[i] = -1; }
-  // Where 14 bits are the whole LEDC timer, all of them set would overflow it: from 100 % to 0 %.
-  dutyMax = min(MAXD * cfg.maxDuty / 100, SOC_LEDC_TIMER_BIT_WIDTH > BITS ? MAXD : MAXD - 1);
   if (cfg.n) prefs.begin(cfg.id, false);  // without a configuration it stays closed: reads give the defaults, writes do nothing
   loadLast();
   master = prefs.getFloat("master", 100);
@@ -1481,6 +1530,7 @@ void setup() {
   if (prefs.isKey("fxon")) effectsEnabled = prefs.getBool("fxon", true);
   mqttUri = prefs.getString("mqtt", cfg.mqtt);
   uiUrl = prefs.getString("uiurl", cfg.uiUrl);
+  nickname = prefs.getString("nick", cfg.nickname); theme = prefs.getString("theme", cfg.theme);
   tzRule = prefs.getString("tz", cfg.tz); tzName = prefs.getString("tzname", cfg.tzName);
   effectsCap = prefs.getInt("fxcap", 100);
   pwmHz = prefs.getInt("pwmhz", cfg.pwmHz);
@@ -1492,8 +1542,9 @@ void setup() {
   if (prefs.getBytesLength("exp") == sizeof expCfg) prefs.getBytes("exp", &expCfg, sizeof expCfg);
   if (expCfg.trType >= max(cfg.nTr, 1) || expCfg.accWeeks < 1 || expCfg.accWeeks > 26 || expCfg.accStartPct < 5 || expCfg.accStartPct > 100) { expReset(); logf("invalid saved experimental, reset"); }
   expUpdate();
-  if (pwmHz < 100 || pwmHz > 4800) pwmHz = 1000;  // must be valid before the attach
-  for (int i = 0; i < cfg.n; i++) { ledcAttach(cfg.light[i].pin, pwmHz, BITS); ledcWrite(cfg.light[i].pin, 0); }
+  if (pwmHz < 100 || pwmHz > pwmHzMax(cfg.pwmHz)) pwmHz = cfg.pwmHz;  // must be valid before the attach
+  const int bits = pwmScale();
+  for (int i = 0; i < cfg.n; i++) { if (!ledcAttach(cfg.light[i].pin, pwmHz, bits)) logf("PWM %s: %d Hz refused", cfg.light[i].key, pwmHz); ledcWrite(cfg.light[i].pin, 0); }
   out = Color{};
   loadManual();
   startBlend(BOOT_RAMP_MS);  // ALWAYS from dark: full colour in 1 minute
@@ -1547,7 +1598,7 @@ void setup() {
   server.on("/", [] {
     if (portal) { server.sendHeader("Location", "/wifi"); server.send(302); return; }  // no Internet on the portal: local page
     const String src = cfg.n ? uiUrl + "app.js" : String("https://madeintaly.github.io/Heliarch/setup.js"), local = cfg.n ? "/mini" : "/wifi";
-    server.send(200, "text/html", String("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>") + cfg.title + "</title>"
+    server.send(200, "text/html", String("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>") + pageTitle() + "</title>"
       "<body style='background:#0f2a2b;color:#eee;font-family:sans-serif'>Loading...<script>var s=document.createElement('script');s.src='" + src +
       "';s.onerror=function(){location.href='" + local + "'};" + (cfg.n ? String("setTimeout(function(){if(!window.") + cfg.uiReady + "&&!document.querySelector('nav'))location.href='/mini'},8000);" : String()) + "document.head.appendChild(s)</script>");
   });

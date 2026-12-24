@@ -12,6 +12,12 @@ export async function firmware(ask) {
   const names = Object.fromEntries(lights.map((o) => [long(o.id), o.id])), channel = Object.fromEntries(lights.map((o) => [o.id, key(o)]));
   const device = describe({ ...p, presets: undefined });
   device.fw = info.fw; for (const f of device.fields) if (f.id === fan?.id) f.access = 'r';
+  // Firmware before 1.7.0 keeps neither: the app then does not offer them.
+  const look = await ask('GET', '/api/config').catch(() => ({}));
+  for (const k of ['nickname', 'theme']) if (look[k] === undefined) delete device[k]; else device[k] = look[k];
+  // The drawing may have been changed after the profile was imported.
+  const tankNow = async () => (look.nickname === undefined ? null : (await ask('GET', '/api/tank').catch(() => ({}))).tank) ?? info.profile.tank;
+  device.tank = await tankNow();
   let cycle = 'none', asked = 0;
 
   const toList = (points) => steps(points, lights).map(([start, delta, from, to]) => {
@@ -57,8 +63,8 @@ export async function firmware(ask) {
     'GET /api/schedule': async () => ({ points: await day() }),
     'POST /api/schedule': ({ points }) => ask('POST', '/api/schedule', { ColorTransitionList: toList(points), day: points }),
     'GET /api/profile': async () => {
-      const c = await ask('GET', '/api/config'), { presets, ...rest } = info.profile;
-      return { ...await ask('GET', '/api/profile'), profile: { ...rest, schedule: { points: await day() }, ...(presets && { presets }), firmware: { ...info.profile.firmware, ui_url: c.ui_url, ...(c.mqtt && { mqtt: c.mqtt }), timezone: { rule: c.tz, name: c.tz_name } } } };
+      const c = await ask('GET', '/api/config'), { presets, nickname, theme, ...rest } = { ...info.profile, ...(c.nickname !== undefined && { nickname: c.nickname, theme: c.theme }) };
+      return { ...await ask('GET', '/api/profile'), profile: { ...rest, ...(nickname && { nickname }), ...(theme && { theme }), ...(info.profile.tank || device.tank ? { tank: await tankNow() } : {}), schedule: { points: await day() }, ...(presets && { presets }), firmware: { ...info.profile.firmware, ui_url: c.ui_url, ...(c.mqtt && { mqtt: c.mqtt }), timezone: { rule: c.tz, name: c.tz_name } } } };
     }
   };
   return (method, path, body, password) => (routes[`${method} ${path}`] ? routes[`${method} ${path}`](body) : ask(method, path, body, password));

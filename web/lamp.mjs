@@ -29,6 +29,7 @@ export function toList(points, plan) {
 
 export function createLamp({ request, plan, clock, seed = () => null }) {
   let list = null, days = { days: [] }, master = 100, tz = Intl.DateTimeFormat().resolvedOptions().timeZone, started = Date.now(), log = [], effect = null, version = 1;
+  const look = { nickname: '', theme: '' };
   const fan = { mode: 'auto', margin: 0, target: 40 }, acc = { active: false, weeks: 4, startPct: 50, day: 1 }, tr = { active: false, type: 'cyano', day: 1 };
   const send = (path, body) => request('POST', path, body);
   function note(text) { const d = clock(); log.push(`${two(d.getDate())}/${two(d.getMonth() + 1)} ${d.toTimeString().slice(0, 8)} ${text}`); }
@@ -44,7 +45,7 @@ export function createLamp({ request, plan, clock, seed = () => null }) {
     const minute = d.getHours() * 60 + d.getMinutes(), pct = Math.round(v.fan ?? 0), hot = Boolean(v.overheat_fault), planned = plan(minute);
     const base = manual ? v : Object.fromEntries(Object.values(NAMES).map((id) => [id, (planned[id] * factor()) / 100]));
     return {
-      fw: '1.6.1', mode: manual ? 'MANUAL' : 'AUTO', time: d.toTimeString().slice(0, 8), time_ok: true, base: letters(base), out: letters(v), masterPower: master,
+      fw: '1.7.0', mode: manual ? 'MANUAL' : 'AUTO', time: d.toTimeString().slice(0, 8), time_ok: true, base: letters(base), out: letters(v), masterPower: master,
       effect: effect && { ...effect, remaining_s: effect.ends ? Math.max(Math.round((effect.ends - d) / 1000), 0) : -1, source: 'manual', stopping: false },
       temp: v.heatsink_temp == null ? null : r1(v.heatsink_temp), thermal: { trip: hot, lock: false, sensor_lost: v.heatsink_temp == null, crit: 60, ok: 45 },
       cooling: { calibrated: true, k: { 0: 48, 35: 21, 50: 17.5, 75: 16, 100: 14.5 }, target: fan.target, t_amb: 22, k_live: null, quality: 100 },
@@ -102,8 +103,10 @@ export function createLamp({ request, plan, clock, seed = () => null }) {
     'POST /api/effect/stop': async () => { await send('/api/fields', { values: { effect: 'none' } }); effect = null; return state(); },
     'POST /api/fan': (b) => { for (const k of ['mode', 'margin', 'target']) if (b[k] !== undefined) fan[k] = b[k]; return state(); },
     'POST /api/thermal/unlock': state,
-    'GET /api/config': () => ({ masterPower: master, tz_name: tz, ui_url: 'https://madeintaly.github.io/Heliarch-ui/' }),
-    'POST /api/config': async (b) => { if (b.masterPower !== undefined) { master = b.masterPower; await dim(); } if (b.tz_name) tz = b.tz_name; return { ok: true }; },
+    'GET /api/config': () => ({ masterPower: master, tz_name: tz, ui_url: 'https://madeintaly.github.io/Heliarch-ui/', ...look }),
+    'POST /api/config': async (b) => { if (b.masterPower !== undefined) { master = b.masterPower; await dim(); } if (b.tz_name) tz = b.tz_name; for (const k in look) if (b[k] !== undefined) look[k] = b[k]; return { ok: true }; },
+    'GET /api/tank': () => request('GET', '/api/tank'),
+    'POST /api/tank': (b) => request('POST', '/api/tank', b),
     'POST /api/time': () => ({ ok: true }),
     'GET /api/experimental': () => ({ acclimation: acclimation(), treatment: treatment() }),
     'POST /api/experimental/acclimation': cycle(acc, acclimation),

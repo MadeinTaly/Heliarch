@@ -7,7 +7,7 @@ import { send, useFetch } from '../web/update.mjs';
 
 const NAMES = { Amber: 'amber', Blue: 'blue', White: 'white' }, el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 
-export async function mount(box) {
+export async function mount(box, redrawn) {
   useFetch(window.xaFetch);
   const plain = async (method, path, body, password) => {
     if (password !== undefined) return send(path, password, body);
@@ -28,5 +28,5 @@ export async function mount(box) {
     if (presets.length) r.profile.presets = presets; else delete r.profile.presets;
     return r;
   }
-  box.replaceChildren(...manage({ el, t, request }));
+  box.replaceChildren(...manage({ el, t, request, redrawn, drawn: (await plain('GET', '/api/config').catch(() => ({}))).nickname !== undefined }));
 }

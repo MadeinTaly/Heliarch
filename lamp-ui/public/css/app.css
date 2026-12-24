@@ -17,6 +17,8 @@
   --ui-text: var(--app-ink);
   --ui-muted: var(--app-muted);
   --ui-surface: var(--app-surface);
+  --deep: #0a1230; --deeper: #050a1e; --veil: 5 10 30; --glow: #f2a541;
+  --panel: #141f4d; --panel-on: #26356f; --panel-track: #1a2966; --panel-off: #4a578c; --panel-ink: #f3ecdd; --panel-muted: #a9b3d6;
   color-scheme: light;
 }
 .dark {
@@ -30,6 +32,19 @@
   --app-border: #34437f;
   color-scheme: dark;
 }
+/* Temi: stessi nomi di web/look.mjs. I riquadri scuri restano scuri anche di giorno. */
+[data-theme=marine] {
+  --app-bg: #e4f2f4; --app-surface: #f9fefe; --app-surface-soft: #cde6ea; --app-ink: #04202c; --app-muted: #3c616c; --app-accent: #0a6a78; --app-accent-bright: #62e0d0; --app-border: #b3d3d9; --app-field: #5f8b96;
+  --deep: #04202c; --deeper: #021620; --veil: 2 22 32; --glow: #62e0d0;
+  --panel: #0a3444; --panel-on: #14566b; --panel-track: #0f4356; --panel-off: #3a6b79; --panel-ink: #eefaf8; --panel-muted: #a0c9d2;
+}
+[data-theme=marine].dark { --app-bg: #04202c; --app-surface: #0c3b4d; --app-surface-soft: #14566b; --app-ink: #eefaf8; --app-muted: #a0c9d2; --app-accent: #62e0d0; --app-border: #20607a; }
+[data-theme=discus] {
+  --app-bg: #f7ede3; --app-surface: #fffaf5; --app-surface-soft: #efddcb; --app-ink: #1a0f0a; --app-muted: #6f5140; --app-accent: #a8430a; --app-accent-bright: #ff9248; --app-border: #e0c7b1; --app-field: #947460;
+  --deep: #1a0f0a; --deeper: #120a06; --veil: 18 10 6; --glow: #ff9248;
+  --panel: #311e13; --panel-on: #553725; --panel-track: #46291a; --panel-off: #74543f; --panel-ink: #fbeedd; --panel-muted: #d6b69b;
+}
+[data-theme=discus].dark { --app-bg: #1a0f0a; --app-surface: #3a2417; --app-surface-soft: #553725; --app-ink: #fbeedd; --app-muted: #d6b69b; --app-accent: #ff9248; --app-border: #674732; }
 .app-shell {
   isolation: isolate;
   min-height: 100vh;
@@ -61,21 +76,30 @@ html:has(.sm-apply-bar) { scroll-padding-bottom: calc(var(--mobile-nav-height) +
 .app-shell input.sr-only:focus-visible + div { outline: 3px solid var(--app-accent); outline-offset: 4px; }
 .app-skip-link { position: fixed; top: -5rem; left: 1rem; z-index: 100; padding: .75rem 1rem; background: var(--app-surface); border-radius: 1rem; }
 .app-skip-link:focus { top: 1rem; }
+/* Marchio e soprannome: in home e nella barra laterale, nelle altre pagine sopra il titolo. */
+.tank-tag { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; max-width: 46rem; margin: 0 auto .7rem; font-size: 1.35rem; font-stretch: 114%; font-weight: 520; letter-spacing: -.02em; line-height: 1.05; }
+.tank-tag > img { width: 2.5rem; height: 2.5rem; }
+.tank-tag[hidden], .tank-nick[hidden], .tank-nick img[hidden] { display: none; }
+.app-shell .tank-nick { display: inline-flex; align-items: center; gap: .4rem; padding: .3rem .7rem; border-radius: 999px; background: var(--panel-on); color: #fff; font-size: .95rem; font-weight: 620; font-stretch: 105%; letter-spacing: .03em; line-height: 1.2; }
+.app-shell .tank-nick[hidden] { display: none; }
+.app-shell .tank-nick img { width: 1.35rem; height: 1.35rem; margin-left: -.35rem; border-radius: 50%; }
+.app-shell .hm-tank .tank-nick { background: rgb(255 255 255 / 18%); }
+@media (min-width: 1024px) { .tank-tag { display: none; } }
 .app-sidebar { display: none; }
 .app-main { min-height: 100vh; padding-bottom: calc(var(--mobile-nav-height) + 1rem); }
 .app-main:focus { outline: none; }
 .app-content { padding: calc(1.1rem + env(safe-area-inset-top)) 1rem 1.5rem; }
 /* Navigazione: stesso buio della vasca in home; la voce attiva ha la striscia di luce della plafoniera. */
-.app-sidebar { color: #e9e4d8; background: #0a1230; border-right: 1px solid rgb(255 255 255 / 6%); }
-.app-brand { display: flex; align-items: center; gap: .7rem; padding: 1.5rem 1.4rem 1.75rem; font-size: 1.4rem; color: #fff; }
+.app-sidebar { color: var(--panel-ink); background: var(--deep); border-right: 1px solid rgb(255 255 255 / 6%); }
+.app-brand { display: flex; flex-wrap: wrap; align-items: center; gap: .7rem; padding: 1.5rem 1.4rem 1.75rem; font-size: 1.4rem; color: #fff; }
 .app-brand img { border-radius: var(--r-control); }
 .app-sidebar svg, .app-mobile-nav svg { width: 1.3rem; height: 1.3rem; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .app-sidebar-nav { flex: 1; overflow-y: auto; padding: 0 .75rem; }
 .app-sidebar-nav hr { margin: .75rem .9rem; border: 0; border-top: 1px solid rgb(255 255 255 / 8%); }
-.app-sidebar-nav .nav-link { position: relative; display: flex; align-items: center; gap: .85rem; min-height: 2.75rem; padding: 0 .9rem; margin-bottom: .1rem; border-radius: var(--r-control); color: #a9b3d6; font-size: .9rem; font-weight: 500; }
+.app-sidebar-nav .nav-link { position: relative; display: flex; align-items: center; gap: .85rem; min-height: 2.75rem; padding: 0 .9rem; margin-bottom: .1rem; border-radius: var(--r-control); color: var(--panel-muted); font-size: .9rem; font-weight: 500; }
 .app-sidebar-nav .nav-link:hover { color: #fff; background: rgb(255 255 255 / 5%); }
 .app-sidebar-nav .nav-link[aria-current=page] { color: #fff; background: rgb(255 255 255 / 11%); }
-.app-sidebar-nav .nav-link[aria-current=page] svg { color: #f2a541; }
+.app-sidebar-nav .nav-link[aria-current=page] svg { color: var(--glow); }
 
 /* Riquadro "adesso": la luce che esce ora dalla lampada, il modo, i canali e l'interruttore. */
 .app-now { --now-light: transparent; position: relative; overflow: hidden; display: flex; align-items: center; gap: .75rem; margin: 1rem .75rem 1.1rem; padding: 1.1rem .9rem .85rem; border-radius: var(--r-tile); background: rgb(255 255 255 / 5%); }
@@ -83,26 +107,26 @@ html:has(.sm-apply-bar) { scroll-padding-bottom: calc(var(--mobile-nav-height) +
 .app-now-text { flex: 1; min-width: 0; display: grid; gap: .2rem; }
 .app-now b { font-size: .85rem; color: #fff; }
 .app-now[data-state=offline] b { color: #ff8a7d; }
-.now-ch { display: flex; gap: .6rem; font-size: .75rem; font-variant-numeric: tabular-nums; color: #a9b3d6; }
+.now-ch { display: flex; gap: .6rem; font-size: .75rem; font-variant-numeric: tabular-nums; color: var(--panel-muted); }
 .now-ch i { display: inline-flex; align-items: center; gap: .25rem; font-style: normal; }
 .now-ch i::before { content: ""; width: .4rem; height: .4rem; border-radius: 50%; background: var(--c); }
 .now-ch .ch-a { --c: #f4b860; } .now-ch .ch-b { --c: #6aa8ff; } .now-ch .ch-w { --c: #f2f6f8; }
-.app-switch { appearance: none; position: relative; flex-shrink: 0; width: 2.6rem; height: 1.5rem; border-radius: 1rem; background: #4a578c; cursor: pointer; transition: background-color .2s; }
+.app-switch { appearance: none; position: relative; flex-shrink: 0; width: 2.6rem; height: 1.5rem; border-radius: 1rem; background: var(--panel-off); cursor: pointer; transition: background-color .2s; }
 .app-switch::before { content: ""; position: absolute; inset: -.65rem -.25rem; }
 .app-switch::after { content: ""; position: absolute; top: .2rem; left: .2rem; width: 1.1rem; height: 1.1rem; border-radius: 50%; background: #fff; transition: transform .2s; }
 .app-switch:checked { background: #9a5b00; }
-.dark .app-switch:checked, .app-sidebar .app-switch:checked { background: #f2a541; }
+.dark .app-switch:checked, .app-sidebar .app-switch:checked { background: var(--glow); }
 .app-switch:checked::after { transform: translateX(1.1rem); }
 .app-switch:disabled { opacity: .4; cursor: default; }
 .app-sidebar :focus-visible, .app-mobile-nav :focus-visible { outline: 2px solid #d5e4ff; outline-offset: 2px; }
 
 /* Barra mobile: capsula sospesa; il fondo sfuma nella pagina invece di tagliare i contenuti. */
 .app-mobile-nav { position: fixed; display: flex; bottom: 0; left: 0; right: 0; z-index: 35; height: var(--mobile-nav-height); padding: .5rem 1.1rem calc(.6rem + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--app-bg) 75%); pointer-events: none; }
-.app-mobile-nav::before { content: ""; position: absolute; z-index: -1; inset: .5rem .75rem calc(.6rem + env(safe-area-inset-bottom)); border-radius: var(--r-panel); background: #141f4d; box-shadow: 0 8px 24px rgb(2 6 24 / 28%); }
-.app-mobile-nav a { flex: 1 1 0; min-width: 0; margin: .35rem .08rem; border-radius: var(--r-tile); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2rem; color: #a9b3d6; pointer-events: auto; }
+.app-mobile-nav::before { content: ""; position: absolute; z-index: -1; inset: .5rem .75rem calc(.6rem + env(safe-area-inset-bottom)); border-radius: var(--r-panel); background: var(--panel); box-shadow: 0 8px 24px rgb(2 6 24 / 28%); }
+.app-mobile-nav a { flex: 1 1 0; min-width: 0; margin: .35rem .08rem; border-radius: var(--r-tile); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2rem; color: var(--panel-muted); pointer-events: auto; }
 .app-mobile-nav a span { font-size: .75rem; font-weight: 500; line-height: 1.2; }
-.app-mobile-nav a[aria-current=page] { color: #fff; background: #26356f; }
-.app-mobile-nav a[aria-current=page] svg { color: #f2a541; }
+.app-mobile-nav a[aria-current=page] { color: #fff; background: var(--panel-on); }
+.app-mobile-nav a[aria-current=page] svg { color: var(--glow); }
 @media (prefers-reduced-motion: reduce) { .app-switch, .app-switch::after, .app-now-light { transition: none; } }
 .input { display: block; width: 100%; min-width: 0; min-height: 2.85rem; padding: .75rem 1rem; border: 1px solid var(--app-field); border-radius: var(--r-control); background: var(--app-surface); color: var(--app-ink); font-size: 1rem; }
 .input[type=number] { appearance: textfield; }

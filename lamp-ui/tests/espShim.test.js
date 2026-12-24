@@ -201,6 +201,13 @@ describe('esp-shim', () => {
     expect((await shim.handle('GET', '/api/settings')).device.timezone).toBeUndefined();
   });
 
+  test('soprannome, tema e vasca: dalla lampada, o niente con un firmware che non li conosce', async () => {
+    const { shim, calls } = setup();
+    expect(await shim.handle('GET', '/api/look')).toEqual({});
+    await shim.handle('POST', '/api/look', { nickname: 'Marine' });
+    expect(posts(calls)).toEqual([['POST', '/api/config', { nickname: 'Marine', theme: undefined }]]);
+  });
+
   test('log dell\'ESP -> voci con ora e livello; endpoint sconosciuto = 404', async () => {
     const { shim } = setup();
     const { logs } = await shim.handle('GET', '/api/logs');

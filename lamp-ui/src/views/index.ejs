@@ -42,6 +42,7 @@
     <div class="app-brand">
       <img src="@@BASE@@icons/logo.svg" width="36" height="36" alt="">
       <span>Heliarch</span>
+      <b class="tank-nick" hidden><img alt=""><span></span></b>
     </div>
     <nav class="app-sidebar-nav" aria-label="Navigazione principale">
       <% NAV.forEach(([href, label, , svg], i) => { %><% if (i === 4) { %><hr><% } %>
@@ -62,6 +63,7 @@
   <main id="main-content" class="app-main" tabindex="-1">
     <div class="app-content">
       <div id="live-bar" class="live-bar" role="status" aria-live="polite" hidden></div>
+      <p class="tank-tag" id="tank-tag" hidden><img src="@@BASE@@icons/logo.svg" alt=""><span>Heliarch</span><b class="tank-nick" hidden><img alt=""><span></span></b></p>
       <div id="page-content"></div>
     </div>
   </main>
@@ -82,6 +84,7 @@
   <% } %>
 
   <script>window.PAGE_DATA = <%- JSON.stringify(data) %>;</script>
+  <script src="/js/look.js"></script>
   <script src="/js/install.js"></script>
   <script src="/js/common.js"></script>
   <script src="/js/ambient.js"></script>
