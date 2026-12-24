@@ -134,6 +134,7 @@ void main(){
     return { name: fx.name, base: { Amber: b.Amber * k, Blue: b.Blue * k, White: b.White * k }, intensity: fx.intensity, speed: fx.speed };
   }
   window.runningEffect = runningEffect;
+  window.eyeLift = lift;
   window.lightView = lightView;
   window.effectSource = effectSource;
 })();

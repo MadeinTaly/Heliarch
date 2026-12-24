@@ -5,8 +5,11 @@ Pages.color = function ({ byId, signal }) {
   // Barre con zoom sui decimali: setSlider(k, v) e' l'unico modo di cambiarle da codice.
   const fineSet = {};
   ['amber', 'blue', 'white'].forEach(k => { fineSet[k] = fineRange(byId('slider-' + k), byId('fine-' + k)); });
-  const showLamp = lightView(byId('cl-lamp')), showFxLight = lightView(byId('fx-stage'));
+  const showFxLight = lightView(byId('fx-stage'));
+  let fanPct = 0;
   function setSlider(k, v) { fineSet[k](v); updatePreview(); }
+  const levels = () => ({ Amber: +byId('slider-amber').value, Blue: +byId('slider-blue').value, White: +byId('slider-white').value });
+  function showWatts() { byId('cl-watt').textContent = `Con questi livelli: circa ${Math.round(lampWatts(levels(), fanPct))} W`; }
   function updatePreview() {
     const a = +byId('slider-amber').value;
     const b = +byId('slider-blue').value;
@@ -14,10 +17,8 @@ Pages.color = function ({ byId, signal }) {
 
     Object.entries({ amber: a, blue: b, white: w }).forEach(([k, v]) => { byId('val-' + k).textContent = String(v).replace('.', ',') + '%'; });
 
-    const tank = byId('cl-tank'), c = { Amber: a, Blue: b, White: w }, light = lightTint(c);
-    showLamp(c); showFxLight(stageBase());
-    byId('cl-watt').textContent = `Con questi livelli: circa ${Math.round(lampWatts(c))} W`;
-    if (light) { tank.style.setProperty('--hm-light', light); delete tank.dataset.off; } else tank.dataset.off = '';
+    showFxLight(stageBase());
+    showWatts();
     if (byId('live-mode').checked && userMoved) queueLive();
   }
 
@@ -70,7 +71,6 @@ Pages.color = function ({ byId, signal }) {
     chooseFx(btn.dataset.fx === chosen ? null : btn.dataset.fx);   // un secondo tocco lo toglie
   });
   // Scelto un effetto si vede prima qui, sul colore delle barre; alla lampada va solo con "Avvia sulla lampada".
-  const FXL = { clouds: 'Nuvole', rain: 'Pioggia', lightning: 'Fulmini', storm: 'Temporale', ripple: 'Riflessi', fog: 'Nebbia' };
   let chosen = null, lampFx = null, expOn = false;   // niente di scelto: si vede l'effetto in corso sulla lampada, o acqua calma
   function chooseFx(name) {
     chosen = name;
@@ -78,26 +78,26 @@ Pages.color = function ({ byId, signal }) {
     syncStage();
   }
   function syncStage() {
-    byId('fx-hint').textContent = chosen ? 'Anteprima: ' + FXL[chosen] + (chosen === 'storm' ? ', accorciato a 90 secondi' : '')
-      : lampFx ? 'In corso: ' + FXL[lampFx.name] : 'Nessun effetto';
+    byId('fx-hint').textContent = chosen ? 'Anteprima: ' + FX_NAMES[chosen] + (chosen === 'storm' ? ', accorciato a 90 secondi' : '')
+      : lampFx ? 'In corso: ' + FX_NAMES[lampFx.name] : '';
     byId('btn-fx-go').disabled = !chosen || expOn;
   }
-  // A lampada quasi spenta non si vedrebbe niente: luce di mezzogiorno.
+  // Un effetto a lampada quasi spenta non si vedrebbe: luce di mezzogiorno.
   function stageBase() {
-    const c = { Amber: +byId('slider-amber').value, Blue: +byId('slider-blue').value, White: +byId('slider-white').value };
-    return Math.max(c.Amber, c.Blue, c.White) < 10 ? { Amber: 38, Blue: 100, White: 58 } : c;
+    const c = levels();
+    return chosen && Math.max(c.Amber, c.Blue, c.White) < 10 ? { Amber: 38, Blue: 100, White: 58 } : c;
   }
   showFxLight(stageBase());
   syncStage();
   effectSource(() => chosen ? { name: chosen, base: stageBase(), intensity: +byId('fx-intensity').value, speed: +byId('fx-speed').value, short: true } : lampFx)
-    .then((play) => { showFxLight.play(play); return show3d(play); }).catch(() => { byId('fx-stage-box').hidden = true; });
+    .catch(() => () => null).then((play) => { showFxLight.play(play); return show3d(play); });
   // La vasca in 3D prende il posto di quella piatta solo quando e' pronta.
   function show3d(play) {
     const flat = byId('fx-stage'), tank = byId('fx-habitat');
     tank.hidden = false; tank.style.opacity = 0;
     return window.habitatView(tank, (t) => {
-      const fx = play(t), c = stageBase();
-      return { light: fx ? fx.light : [c.Amber / 100, c.Blue / 100, c.White / 100], flash: fx ? fx.flash : 0, effect: (chosen || (lampFx && lampFx.name)) ?? 'none' };
+      const fx = play(t), c = stageBase(), k = eyeLift(Math.max(c.Amber, c.Blue, c.White) / 100) / 100;
+      return { light: fx ? fx.light : [c.Amber * k, c.Blue * k, c.White * k], flash: fx ? fx.flash : 0, effect: (chosen || (lampFx && lampFx.name)) ?? 'none' };
     }).then(() => { flat.hidden = true; tank.style.opacity = ''; }).catch((e) => { console.warn('Vasca 3D non disponibile:', e.message); tank.hidden = true; });
   }
   byId('btn-fx-go').addEventListener('click', async () => {
@@ -134,10 +134,11 @@ Pages.color = function ({ byId, signal }) {
   function showFx(st) {
     const fx = st && st.effect && !st.effect.stopping ? st.effect : null;
     byId('btn-fx-stop').hidden = !fx || fx.source !== 'manual';
-    byId('fx-status').textContent = !fx ? 'Sulla lampada: nessun effetto' : `Sulla lampada: ${FXL[fx.name] || fx.name}` + (fx.source === 'schedule' ? ' (dalla giornata: si ferma da solo a fine fascia)' : '');
+    byId('fx-status').textContent = !fx ? 'Sulla lampada: nessun effetto' : `Sulla lampada: ${FX_NAMES[fx.name] || fx.name}` + (fx.source === 'schedule' ? ' (dalla giornata: si ferma da solo a fine fascia)' : '');
   }
   function showState(d) {
     const st = d.status, manual = !!st && st.mode === 'MANUAL';
+    if (st && st.FanPct !== fanPct) { fanPct = st.FanPct; showWatts(); }
     showFx(st);
     const exp = !!st && !!st.exp && st.exp.active;
     expOn = exp; lampFx = runningEffect(d);

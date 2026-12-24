@@ -73,6 +73,7 @@ async function main() {
   execFileSync(process.execPath, [require.resolve('tailwindcss/lib/cli.js'), '-c', path.join(__dirname, 'tailwind.config.js'),
     '-i', path.join(__dirname, 'tailwind.css'), '-o', path.join(OUT, 'css/tw.css'), '--minify'], { stdio: 'ignore' });
   await (await import('../scene/build.mjs')).buildScene(path.join(OUT, 'scene'));   // vuole `npm ci` anche nella radice del repo
+  await (await import('../node_modules/esbuild/lib/main.js')).build({ entryPoints: [path.join(__dirname, 'manage.mjs')], bundle: true, minify: true, format: 'esm', outfile: path.join(OUT, 'js/manage.js') });
   const html = await ejs.renderFile(path.join(SRC, 'views/index.ejs'), { i18n, pages: PAGES, data: DATA });
   fs.writeFileSync(path.join(OUT, 'index.html'), transform(html, assetVersion(OUT)));
   console.log('site/ generato: ' + PAGES.join(', '));

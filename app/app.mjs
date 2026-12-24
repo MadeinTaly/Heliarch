@@ -1,9 +1,13 @@
 // The Heliarch app. It knows the contract, not the device: everything on screen comes from GET /api/device.
 import { minutes, simulate } from '../tools/sim.mjs';
-import { habitatOf } from '../scene/habitat-of.mjs';
+import { HABITATS, habitatOf } from '../scene/habitat-of.mjs';
 import { colourOf, css, mix } from '../web/light.mjs';
 import { habitatState } from '../web/state.mjs';
 import { lang, number, setLang, t } from '../web/i18n.mjs';
+import { adopt, parts, pulseKey, toPoints, toSlots } from '../web/day.mjs';
+import { send } from '../web/update.mjs';
+import { manage } from './manage.mjs';
+import '../lamp-ui/public/js/vendor/dayrhythm.min.js';
 
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const ICONS = {
@@ -18,6 +22,8 @@ const ICONS = {
 // Only the fixed drawings above go through innerHTML, never text from a device.
 const svg = (inner) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = inner; return s; };
 const icon = (name) => svg(ICONS[name]);
+// Slots wear the light they give, with a veil that keeps the text readable.
+const SLOTS = ':host{--dr-tint-opacity:1;--dr-font:Archivo,system-ui,sans-serif;--dr-surface:#1c2961;--dr-surface-soft:#2a3a80;--dr-ink:#f3ecdd;--dr-muted:#a9b3d6;--dr-accent:#f2a541;--dr-border:#34437f;--dr-now:#e8432f}.dr-root{border-color:transparent!important}.dr-root .dr-button:not(.dr-button-primary,.dr-button-danger){border-color:transparent!important;background:var(--dr-surface-soft)!important}.dr-track-wrap{padding:0!important}.dr-track{clip-path:inset(0 round 4px);isolation:isolate}.dr-slot{border-radius:0!important;border-width:0!important;box-shadow:none!important;color:#fff}.dr-slot-tint{background:var(--flow,#0a1230)!important}.dr-track::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(90deg,rgb(4 9 30/.7),rgb(4 9 30/.6) 60%,rgb(4 9 30/.12) 92%)}.dr-track[data-orient=horizontal]::before{background:linear-gradient(rgb(4 9 30/.6),rgb(4 9 30/.45) 55%,transparent)}.dr-slot-content{z-index:3;text-shadow:0 1px 3px rgb(0 10 40/.6)}.dr-track[data-orient=vertical] .dr-slot-content{align-items:flex-start!important;padding:.35rem .8rem!important}.dr-slot-time{color:inherit!important;font-weight:600!important}.dr-slot-model{position:absolute!important;inset:0;width:100%;height:100%;opacity:0}.dr-handle{z-index:4!important}.dr-handle-grip{background:#fff!important}.dr-now-line,.dr-now-badge{background:#e8432f!important}.dr-model-grid{display:none!important}.dr-dialog::backdrop{background:rgb(4 9 30/.72)!important}.dr-toggle-row{display:flex!important;align-items:center;justify-content:space-between;flex-direction:row-reverse;width:100%}.dr-toggle-row input,input[type=checkbox]{width:1.6rem!important;height:1.6rem!important;margin:0;flex:none;accent-color:#f2a541}.dr-field:has(input[type=number]) .dr-field-value{display:none!important}input[type=number]{appearance:textfield}.dr-now-badge{color:#0a1230!important;font-weight:700}';
 const OUTPUT = new Set(['light', 'uv', 'fan', 'heater', 'cooler', 'pump', 'valve', 'mister', 'other']);
 const word = (s) => t((s[0].toUpperCase() + s.slice(1)).replaceAll('_', ' '));
 const percent = (v) => number(v, v > 0 && v < 10 ? 1 : 0);
@@ -34,7 +40,7 @@ function moon(date) {
   return svg(`<circle cx="12" cy="12" r="11" fill="#dfe9ff" fill-opacity=".12"/><path fill="#dfe9ff" d="M12 1A11 11 0 0 ${waxing ? 1 : 0} 12 23A${Math.abs(x).toFixed(2)} 11 0 0 ${(x > 0) === waxing ? 0 : 1} 12 1"/>`);
 }
 
-export async function start(root, request, speak = (l) => { setLang(l); location.reload(); }, scenes = 'scene/') {
+export async function start(root, request, speak = (l) => { setLang(l); location.reload(); }, scenes = "scene/", logo = "logo.svg") {
   const device = await request('GET', '/api/device'), fields = device.fields, by = Object.fromEntries(fields.map((f) => [f.id, f]));
   const outputs = fields.filter((f) => f.access === 'rw' && OUTPUT.has(f.role)), lamps = outputs.filter((f) => f.role === 'light' || f.role === 'uv'), others = outputs.filter((f) => !lamps.includes(f));
   const dimmers = lamps.filter((f) => f.role === 'light' && f.type === 'number'), effects = by.effect?.options.filter((o) => o !== 'none') ?? [];
@@ -43,12 +49,15 @@ export async function start(root, request, speak = (l) => { setLang(l); location
   const readings = fields.filter((f) => f.access === 'r' && !faults.includes(f) && !system.includes(f));
   // Fields of a kind this app does not know still get a control.
   const unknown = fields.filter((f) => f.access === 'rw' && !['mode', 'effect'].includes(f.id) && ![...outputs, ...light, ...limits].includes(f));
+  // The tank of the preview: the one of the profile, or the one chosen in the options of this browser.
+  const picked = { get: () => { try { return localStorage.getItem(`tank ${device.id}`); } catch { return null; } }, set: (v) => { try { localStorage.setItem(`tank ${device.id}`, v); } catch { /* private window */ } } };
+  const tankOf = () => picked.get() ?? habitatOf({ kind: device.kind, id: device.id, outputs, habitat: device.habitat });
   const name = (id) => t(by[id]?.label ?? id), tint = (f) => css(colourOf(f).map((v) => 0.22 + v * 0.78));
   let state = null, day = [], saved = '[]', plan = () => ({}), phases = [], updates = [], held = null, timer, page = 'home';
 
   const main = el('main'), said = el('p', { className: 'note' }), fault = el('p', { className: 'fault', hidden: true });
   said.setAttribute('role', 'status'); fault.setAttribute('role', 'alert');
-  const tabs = [['home', t('Home')], ...(outputs.length ? [['colour', t(lamps.length ? 'Colour' : 'Outputs')], ['day', t('Day')]] : []), ['device', t(lamps.length ? 'Lamp' : 'Device')], ['options', t('Options')]]
+  const tabs = [['home', t('Home')], ...(outputs.length ? [['colour', t(lamps.length ? 'Colour' : 'Outputs')], ['day', t('Day')]] : []), ['device', t(lamps.length && !others.length ? 'Lamp' : 'Device')], ['options', t('Options')]]
     .map(([id, label]) => el('button', { type: 'button', id: `tab-${id}`, onclick: () => { open(id, true); scrollTo(0, 0); } }, icon(id), el('span', { textContent: label })));
   main.append(fault);
   root.replaceChildren(main, el('nav', { ariaLabel: t('Sections') }, el('div', {}, ...tabs)));
@@ -117,7 +126,7 @@ export async function start(root, request, speak = (l) => { setLang(l); location
     import(`${scenes}habitat.js`).then(({ createHabitat }) => {
       if (!box.isConnected) return;
       const view = createHabitat(canvas, { base: scenes, still, compact: true }), size = new ResizeObserver(() => view.resize()); let last = 0;
-      view.setLamps(lamps); view.setHabitat(habitatOf({ kind: device.kind, id: device.id, outputs })).catch(() => { box.hidden = true; }); size.observe(canvas);
+      view.setLamps(lamps); view.setHabitat(tankOf()).catch(() => { box.hidden = true; }); size.observe(canvas);
       const draw = (now) => {
         if (!box.isConnected || box.hidden) { size.disconnect(); view.dispose(); return; }
         requestAnimationFrame(draw);
@@ -166,7 +175,7 @@ export async function start(root, request, speak = (l) => { setLang(l); location
         next.replaceChildren(...(lamps.length && then && then !== now ? [`${t('At {0} comes', hhmm(then.from))} `, el('b', { textContent: t(then.name) }), `, ${t('in {0}', span((then.from - m + 1440) % 1440))}.`] : lamps.length ? [t('No light schedule.')] : []));
         sky.replaceChildren(...(now?.name === 'Night' ? [moon(d)] : [])); sky.firstChild?.classList.add('moon');
       });
-      const brand = el('div', { className: 'brand' }, el('img', { src: 'logo.svg', alt: '' }), 'Heliarch');
+      const brand = el('div', { className: 'brand' }, el("img", { src: logo, alt: "" }), 'Heliarch');
       return [
         el('section', { className: 'tank' }, ...water(), brand, sky, el('div', { className: 'head' }, el('div', {}, mode, title, since), power), ...(channels.children.length ? [channels] : []), ...(lamps.length ? strip() : [])),
         next, back(),
@@ -176,40 +185,53 @@ export async function start(root, request, speak = (l) => { setLang(l); location
     },
     colour: () => [
       el('h1', { className: 'page', textContent: t(lamps.length ? 'Colour' : 'Outputs') }),
-      ...(lamps.length ? [habitat(), el('section', { className: 'tank low' }, el('div', {}, ...lamps.map(control)))] : []),
+      ...(lamps.length ? [...(tankOf() === 'none' ? [] : [habitat()]), el('section', { className: 'tank low' }, el('div', {}, ...lamps.map(control)))] : []),
       el('p', { className: 'note', textContent: t('Manual values remain active until you return to the day.') }), back(),
       ...(effects.length ? [el('section', {}, el('h2', { textContent: t('Effects') }), el('p', { className: 'note', style: 'margin-bottom:.7rem', textContent: t('Effects apply to lighting only and end automatically.') }), el('div', { className: 'tiles' }, ...effects.map((e) => tile(e, word(e), '', () => effect(e, 30)))))] : []),
       ...part(t('Other outputs'), others, control)
     ],
+    // The day is always edited with <day-rhythm>, whatever the device.
     day() {
-      const list = el('div'), save = el('button', { type: 'button', id: 'save', className: 'wide', textContent: t('Save the day'), onclick: async () => { if (await post('/api/schedule', { points: day })) { await loadDay(); open('day', true); said.textContent = t('Saved.'); } } });
-      const undo = el('button', { type: 'button', className: 'wide soft', textContent: t('Undo changes'), onclick: () => { day = JSON.parse(saved); rethink(); open('day', true); } }), bar = strip(), actions = el('div', { className: 'save' }, save, undo);
-      const touched = () => { actions.hidden = JSON.stringify(day) === saved; rethink(); drawDay(bar[0].firstChild); };
-      for (const p of [...day].sort((a, b) => a.at.localeCompare(b.at))) {
-        const dot = el('i'), at = el('b'), about = el('span');
-        const label = () => {
-          at.textContent = p.at; const lit = lamps.some((f) => p.values[f.id]);
-          dot.className = lit ? '' : 'off';
-          dot.style.background = lit ? css(mix(lamps, p.values).rgb) : '';
-          const names = Object.entries(p.values).filter(([, v]) => v).map(([id]) => name(id));
-          about.textContent = p.for_s ? t('{0} for {1} s', names.join(', '), p.for_s) : names.length > 2 ? t('{0} outputs on', names.length) : names.join(', ') || t('Off');
-        };
-        const change = () => { label(); touched(); }, line = (text, input, value) => { input.setAttribute('aria-label', text); return el('div', { className: 'row' }, el('span', { textContent: text }), ...(value ? [value] : []), input); };
-        const time = el('input', { type: 'time', value: p.at, onchange: () => { if (time.value) { p.at = time.value; change(); } } }), kids = [line(t('Time'), time)];
-        for (const [id, v] of Object.entries(p.values)) {
-          const f = by[id], b = el('b', { textContent: show(f, v) }), relay = f.type === 'boolean', input = el('input', relay ? { type: 'checkbox', checked: v, disabled: Boolean(p.for_s) } : { type: 'range', min: 0, max: 100, step: 1, value: v });
-          if (lamps.includes(f)) input.style.setProperty('--c', tint(f));
-          input.oninput = () => { p.values[id] = relay ? input.checked : Number(input.value); b.textContent = show(f, p.values[id]); change(); };
-          kids.push(line(name(id), input, b));
+      const kinds = parts(day, outputs), editor = el('day-rhythm'), status = el('span', { className: 'note' });
+      const save = el('button', { type: 'button', id: 'save', className: 'wide', textContent: t('Save the day'), onclick: async () => { if (await post('/api/schedule', { points: day })) { await loadDay(); open('day', true); said.textContent = t('Saved.'); } } });
+      const undo = el('button', { type: 'button', className: 'wide soft', textContent: t('Undo changes'), onclick: () => { day = JSON.parse(saved); rethink(); open('day', true); } }), actions = el('div', { className: 'save', hidden: true }, status, save, undo);
+      const title = el('h1', { className: 'page', textContent: t('The day') });
+      if (!day.length) return [title, el('p', { className: 'note', textContent: t('This device has no schedule.') })];
+      const range = kinds.steady.some((f) => f.type === 'number');
+      const fieldsOf = [
+        ...kinds.steady.map((f) => (f.type === 'number' ? { key: f.id, type: 'range', label: t(f.label), min: 0, max: 100, step: lamps.length === 3 ? 0.1 : 1, unit: '%', default: 0, accent: tint(f) } : { key: f.id, type: 'toggle', label: t(f.label), default: false })),
+        ...(range ? [{ key: 'ramp', type: 'number', label: t('Ramp before it (min)'), min: 0, max: 720, step: 5, default: 0 }] : []),
+        ...kinds.pulsed.map((f) => ({ key: pulseKey(f.id), type: 'number', label: t('{0}, pulse (s)', t(f.label)), min: 0, max: 3600, step: 1, default: 0 }))
+      ];
+      let slots = toSlots(day, kinds);
+      // What the slot does, in words: the outputs that are on.
+      const told = (s) => {
+        const on = kinds.steady.filter((f) => s.values[f.id]).map((f) => (f.type === 'number' ? `${t(f.label)} ${percent(s.values[f.id])}%` : t(f.label))), pulses = kinds.pulsed.filter((f) => s.values[pulseKey(f.id)]).map((f) => `${t(f.label)} ${s.values[pulseKey(f.id)]} s`);
+        const all = [...on, ...pulses]; return s.name ? t(s.name) : all.length > 2 ? t('{0} outputs on', all.length) : all.join(', ') || t('Off');
+      };
+      const dress = (list) => list.map((s) => ({ ...s, label: told(s).slice(0, 40) }));
+      const paint = () => {
+        const track = editor.shadowRoot?.querySelector('.dr-track'); if (!track) return;
+        const down = track.dataset.orient === 'vertical' ? '180deg' : '90deg'; let from = 0;
+        for (const s of track.querySelectorAll('.dr-slot')) {
+          const length = parseFloat(s.style.flexGrow) || 0, stops = Array.from({ length: 17 }, (_, i) => css(mix(lamps, plan(Math.min(1439.9, from + (length * i) / 16))).rgb.map((c, k) => c + [0.0015, 0.003, 0.012][k])));
+          s.style.setProperty('--flow', `linear-gradient(${down}, ${stops.join()})`); from += length;
         }
-        if (!p.for_s && Object.keys(p.values).some((id) => by[id].type === 'number')) {
-          const b = el('b', { textContent: `${p.ramp_min ?? 0} min` }), input = el('input', { type: 'range', min: 0, max: 240, step: 5, value: p.ramp_min ?? 0, oninput: () => { p.ramp_min = Number(input.value); b.textContent = `${p.ramp_min} min`; change(); } });
-          kids.push(line(t('Ramp'), input, b));
-        }
-        list.append(el('details', {}, el('summary', {}, dot, at, about), el('div', {}, ...kids))); label();
-      }
-      actions.hidden = JSON.stringify(day) === saved;
-      return [el('h1', { className: 'page', textContent: t('The day') }), ...(lamps.length ? [el('div', { style: 'display:grid;gap:1.4rem;padding-top:1rem' }, ...bar)] : []), el('p', { className: 'note', textContent: t(day.length ? 'Each point sets the output levels for that time. Changes apply after saving.' : 'This device has no schedule.') }), list, ...(day.length ? [actions] : [])];
+      };
+      editor.config = {
+        locale: lang, theme: 'organic', colorScheme: 'dark', timeFormat: '24h', origin: 'midnight', minSlots: 1, maxSlots: 32, minGap: 5, snap: 5, credits: 'minimal', rename: false, spectrum: false, styles: SLOTS,
+        clock: () => (state ? new Date(state.time * 1000) : new Date()), messages: { nowLabel: t('Now') }, models: [{ id: 'set', label: t('Levels'), fields: fieldsOf, defaults: Object.fromEntries(fieldsOf.map((f) => [f.key, f.default])), preview: () => 'transparent' }]
+      };
+      editor.value = dress(slots);
+      editor.addEventListener('change', () => {
+        slots = adopt(editor.getValue(), slots, kinds); day = toPoints(slots, kinds); rethink();
+        // Neighbours follow what they inherit; wait for the editor to finish its own update.
+        queueMicrotask(() => { if (!editor.editing) editor.setValue(dress(slots)); paint(); });
+        actions.hidden = JSON.stringify(day) === saved;
+      });
+      editor.addEventListener('slotclose', () => { editor.setValue(dress(slots)); paint(); });
+      requestAnimationFrame(() => { if (!editor.shadowRoot) return; new MutationObserver(paint).observe(editor.shadowRoot, { childList: true, subtree: true }); paint(); });
+      return [title, el('p', { className: 'note', textContent: t('Tap a slot to change it, drag its edge to move the time. Changes apply after saving.') }), editor, actions];
     },
     device: () => [
       el('h1', { className: 'page', textContent: t(device.name) }),
@@ -218,10 +240,14 @@ export async function start(root, request, speak = (l) => { setLang(l); location
     options() {
       const choose = el('select', { id: 'lang', ariaLabel: t('Language'), onchange: () => speak(choose.value) }, el('option', { value: 'it', textContent: 'Italiano' }), el('option', { value: 'en', textContent: 'English' }));
       choose.value = lang;
+      const tank = el('select', { id: 'tank', ariaLabel: t('Tank in the preview'), onchange: () => picked.set(tank.value) }, ...Object.entries(HABITATS).map(([value, label]) => el('option', { value, textContent: t(label) })));
+      tank.value = tankOf();
       return [
         el('h1', { className: 'page', textContent: t('Options') }), ...part(t('Light settings'), light, control),
-        ...(by.mode ? [...part(t('Device'), [by.mode], control), el('p', { className: 'note', textContent: t('Off mode also stops heaters and pumps.') })] : []), ...part(t('More'), unknown, control),
+        ...(by.mode ? [...part(t('Device'), [by.mode], control), ...(others.length ? [el('p', { className: 'note', textContent: t('Off mode also stops heaters and pumps.') })] : [])] : []), ...part(t('More'), unknown, control),
         el('div', { className: 'row' }, el('span', { textContent: t('Language') }), choose),
+        ...(lamps.length ? [el('div', { className: 'row' }, el('span', { textContent: t('Tank in the preview') }), tank)] : []),
+        ...manage({ el, t, request }),
         el('p', { className: 'note', textContent: `${t('{0}, firmware {1}.', device.id, device.fw)} ${t('Based on Heliarch by MadeinTaly, AGPL-3.0.')}` })
       ];
     }
@@ -275,7 +301,8 @@ export async function start(root, request, speak = (l) => { setLang(l); location
   return { poll };
 }
 
-async function http(method, path, body) {
+export async function http(method, path, body, password) {
+  if (password !== undefined) return send(path, password, body);
   const headers = { 'Content-Type': 'application/json' }, token = localStorage.getItem('token');
   if (token) headers.Authorization = `Bearer ${token}`;
   const r = await fetch(path, method === 'GET' ? {} : { method, headers, body: JSON.stringify(body) }), data = await r.json();
@@ -283,6 +310,3 @@ async function http(method, path, body) {
   if (!r.ok) throw Object.assign(new Error(data.error), { field: data.field });
   return data;
 }
-// The playground hosts this same page and answers in place of a device.
-const host = window !== window.parent && window.frameElement ? window.parent.heliarch : null;
-start(document.getElementById('app'), host ? host.request : http, host?.speak, new URL(host ? '../scene/' : 'scene/', location.href).href).then((app) => host?.ready(app));

@@ -3,7 +3,6 @@
 
 Pages.home = function ({ byId, signal, every }) {
   const MODELS = Object.fromEntries((window.PAGE_DATA.sm.models || []).map((m) => [m.id, m]));
-  const FX = { clouds: 'Nuvole', rain: 'Pioggia', lightning: 'Fulmini', storm: 'Temporale', ripple: 'Riflessi', fog: 'Nebbia' };
   const hm = (t) => { const [h, m] = String(t).split(':'); return +h * 3600 + +m * 60; };
   const dur = (s) => { const m = Math.max(1, Math.round(s / 60)); return m >= 60 ? Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + m % 60 + ' min' : '') : m + ' min'; };
   const ago = (s) => s >= 86400 ? Math.floor(s / 86400) + ' g ' + Math.floor(s % 86400 / 3600) + ' h' : dur(s);
@@ -80,7 +79,7 @@ Pages.home = function ({ byId, signal, every }) {
     const fx = st.effect && !st.effect.stopping ? st.effect : null;
     byId('hm-q-auto').hidden = st.mode !== 'MANUAL' || d.lampOff;
     byId('hm-q-fxstop').hidden = !fx || fx.source !== 'manual';
-    set('hm-q-fxname', fx ? 'Ferma ' + (FX[fx.name] || fx.name).toLowerCase() : 'Ferma effetto');
+    set('hm-q-fxname', fx ? 'Ferma ' + (FX_NAMES[fx.name] || fx.name).toLowerCase() : 'Ferma effetto');
     byId('hm-quick').querySelectorAll('[data-q=clouds],[data-q=storm]').forEach((b) => {
       const on = !!fx && fx.name === b.dataset.q, note = b.querySelector('small');
       b.classList.toggle('is-on', on);
@@ -91,10 +90,10 @@ Pages.home = function ({ byId, signal, every }) {
     });
     byId('hm-exp-note').hidden = !exp;
 
-    const t = st.Temperature, th = st.thermal || {};
-    byId('hm-v-temp').dataset.tone = th.trip || th.lock || t >= 60 ? 'danger' : th.sensor_lost || t >= 45 ? 'warn' : '';
+    const t = st.Temperature, [tone, note] = tempState(st);
+    byId('hm-v-temp').dataset.tone = tone;
     set('hm-temp', t != null ? t.toFixed(1).replace('.', ',') + ' °C' : '—');
-    set('hm-temp-note', th.lock ? 'Blocco termico' : th.trip ? 'Troppo caldo: luci spente' : th.sensor_lost ? 'Sensore muto' : t >= 45 ? 'Calda: ventola in spinta' : 'Nella norma');
+    set('hm-temp-note', note);
     set('hm-fan', st.FanPct == null ? '—' : st.FanPct ? st.FanPct + '%' : 'Ferma');
     set('hm-fan-note', st.FanSpeed ? st.FanSpeed + ' giri/min' : st.FanPct === 0 ? 'Non serve raffreddare' : st.FanPct && st.FanSpeed === 0 ? 'Non gira: controllala' : 'Giri non disponibili');
     const r = st.rssi;

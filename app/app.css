@@ -15,7 +15,7 @@ h1, .brand { font-stretch: 114%; font-weight: 520; letter-spacing: -.02em; line-
 h1, h2, p, dl, dd { margin: 0; }
 b, strong { font-weight: 620; }
 svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-main { max-width: 46rem; margin: 0 auto; padding: 1.25rem 1rem calc(var(--nav) + 1rem); display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+main { max-width: 46rem; margin: 0 auto; padding: 1.25rem 1rem calc(var(--nav) + 1rem); display: flex; flex-direction: column; gap: 1.25rem; } /* not a grid: the habitat could not stick */
 .page { font-size: 2.1rem; }
 .tank { --light: rgb(40 56 120); position: relative; isolation: isolate; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr); align-content: end; gap: 1.4rem; min-height: 29rem; padding: 5.5rem 1.25rem 1rem; background: #050a1e; border-radius: var(--panel); }
 .tank.low { min-height: 0; padding-top: 1.25rem; }
@@ -84,8 +84,9 @@ h2 { margin: .5rem 0 .6rem; font-size: 1.1rem; font-weight: 620; line-height: 1.
 .hand { display: inline-block; margin-left: .5rem; padding: 0 .5rem; border-radius: 999px; background: var(--soft); color: var(--accent); font-size: .75rem; font-weight: 500; }
 .list > * + * { border-top: 1px solid var(--line); }
 input[type=range] { --c: var(--accent); appearance: none; width: 100%; height: 2rem; margin: .2rem 0; overflow: hidden; border-radius: var(--control); background: rgb(120 140 220 / 22%); cursor: pointer; }
-input[type=range]::-webkit-slider-thumb { appearance: none; width: 2rem; height: 2rem; border: .3rem solid var(--c); border-radius: var(--control); background: #fff; box-shadow: calc(-100vmax - .9rem) 0 0 100vmax var(--c); }
-input[type=range]::-moz-range-thumb { box-sizing: border-box; width: 2rem; height: 2rem; border: .3rem solid var(--c); border-radius: var(--control); background: #fff; box-shadow: calc(-100vmax - .9rem) 0 0 100vmax var(--c); }
+/* The fill is the shadow of the knob: straight on that side, or a round corner would show the seam. */
+input[type=range]::-webkit-slider-thumb { appearance: none; width: 2rem; height: 2rem; border: 0; border-radius: 0 var(--control) var(--control) 0; background: radial-gradient(circle, var(--c) .46rem, var(--bg) .52rem .66rem, var(--c) .72rem); box-shadow: calc(-100vmax - .9rem) 0 0 100vmax var(--c); }
+input[type=range]::-moz-range-thumb { width: 2rem; height: 2rem; border: 0; border-radius: 0 var(--control) var(--control) 0; background: radial-gradient(circle, var(--c) .46rem, var(--bg) .52rem .66rem, var(--c) .72rem); box-shadow: calc(-100vmax - .9rem) 0 0 100vmax var(--c); }
 input[type=checkbox] { appearance: none; position: relative; width: 3rem; height: 1.75rem; margin: 0; border-radius: 999px; background: #4a578c; cursor: pointer; transition: background-color .2s; }
 input[type=checkbox]::before { content: ""; position: absolute; inset: -.5rem 0; }
 input[type=checkbox]::after { content: ""; position: absolute; top: .2rem; left: .2rem; width: 1.35rem; height: 1.35rem; border-radius: 50%; background: #fff; transition: transform .2s; }
@@ -93,7 +94,7 @@ input[type=checkbox]:checked { background: var(--accent); }
 input[type=checkbox]:checked::after { transform: translateX(1.25rem); }
 input:disabled { opacity: .45; cursor: default; }
 input[type=number], input[type=time], select { min-height: 2.75rem; max-width: 12rem; padding: .35rem .8rem; border: 1px solid var(--field); border-radius: var(--control); background: var(--surface); font-variant-numeric: tabular-nums; }
-input[type=number] { width: 7rem; }
+input[type=number] { width: 7rem; appearance: textfield; }
 details + details { border-top: 1px solid var(--line); }
 summary { display: flex; align-items: center; gap: .9rem; min-height: 3.75rem; cursor: pointer; list-style: none; font-variant-numeric: tabular-nums; }
 summary::-webkit-details-marker { display: none; }
@@ -101,6 +102,8 @@ summary i { flex: none; width: 2.2rem; height: 2.2rem; border-radius: var(--cont
 summary i.off { box-shadow: inset 0 0 0 2px var(--field); border-radius: 50%; }
 summary b { font-size: 1.1rem; }
 summary span { min-width: 0; color: var(--muted); }
+summary::after { content: ""; flex: none; width: .5rem; height: .5rem; margin: -.25rem .4rem 0 auto; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); transition: transform .15s; }
+[open] > summary::after { transform: translateY(.3rem) rotate(225deg); }
 .save { position: sticky; bottom: var(--nav); display: flex; flex-wrap: wrap; gap: .5rem; padding: .6rem 0; background: var(--bg); }
 .save .wide { flex: 1 1 9rem; }
 nav { position: fixed; z-index: 2; inset: auto 0 0; height: var(--nav); padding: .5rem .75rem calc(.6rem + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--bg) 75%); }
@@ -120,6 +123,16 @@ nav [aria-current=page] svg { color: var(--accent); }
   .save { bottom: 0; }
 }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
-.habitat { position: sticky; z-index: 1; top: .5rem; overflow: hidden; aspect-ratio: 16 / 10; max-height: 46vh; border-radius: 1.5rem; background: #0a1230; box-shadow: 0 .6rem 1.5rem -.5rem rgb(2 6 24 / 80%); }
+.habitat { position: sticky; z-index: 2; top: .5rem; overflow: hidden; aspect-ratio: 16 / 10; max-height: 42vh; flex-shrink: 0; border-radius: var(--panel); background: var(--bg); box-shadow: 0 0 0 .6rem var(--bg); }
+html:has(.habitat) { scroll-padding-top: calc(min(42vh, 62vw) + 1.5rem); }
 .habitat canvas { display: block; width: 100%; height: 100%; }
 .tiles:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+day-rhythm { display: block; }
+.pair { display: flex; flex-wrap: wrap; align-items: stretch; gap: .5rem; margin-top: .8rem; }
+.pair .wide { flex: 1 1 9rem; }
+.pair a { padding: .75rem .25rem; color: var(--accent); text-underline-offset: 3px; }
+.ask { display: grid; gap: .6rem; padding: 1rem 1.1rem; border-radius: var(--tile); background: var(--surface); }
+.ask ul { margin: 0; padding-left: 1.2rem; }
+input[type=password] { min-height: 2.75rem; max-width: 12rem; padding: .35rem .8rem; border: 1px solid var(--field); border-radius: var(--control); background: var(--bg); }
+textarea { width: 100%; padding: .8rem; border: 1px solid var(--field); border-radius: var(--control); background: #070c22; color: var(--ink); font: .85rem/1.5 ui-monospace, Menlo, Consolas, monospace; }
+progress { width: 100%; height: .6rem; margin-top: .8rem; accent-color: var(--accent); }

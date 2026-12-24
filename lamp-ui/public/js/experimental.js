@@ -68,7 +68,7 @@ Pages.experimental = function ({ byId }) {
   }
 
   function applyControls(kind) {
-    const row = el('div', 'pg-chips'), btn = el('button', 'pg-main', 'Applica ora'), status = el('p', 'pg-note', escapeHtml(notes[kind]));
+    const row = el('div', 'pg-chips'), btn = el('button', 'pg-main', cycles[kind].active ? 'Applica ora' : 'Avvia il ciclo'), status = el('p', 'pg-note', escapeHtml(notes[kind]));
     btn.type = 'button'; status.setAttribute('role', 'status');
     btn.onclick = () => { btn.disabled = true; status.textContent = 'Invio…'; save(kind, { active: true, apply: true }); };
     row.append(btn, dayEditor(kind));
@@ -94,7 +94,7 @@ Pages.experimental = function ({ byId }) {
     range.oninput = () => { out.textContent = range.value + '%'; };
     range.onchange = () => save('acclimation', { startPct: parseInt(range.value, 10) });
 
-    card.append(cardHeader('acclimation', 'Acclimatazione dei coralli'), bar,
+    card.append(cardHeader('acclimation', 'Acclimatazione dei coralli'), ...(c.active ? [bar] : []),
       el('p', 'pg-note', 'Per coralli o lampada nuovi: la luce parte ridotta e sale poco alla volta fino al 100%.'),
       field('Durata', select), field('Si parte da', range, out), ...applyControls('acclimation'));
     return card;

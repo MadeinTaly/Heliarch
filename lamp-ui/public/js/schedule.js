@@ -154,7 +154,7 @@ Pages.schedule = function (ctx) {
     // Niente contorni: i comandi si staccano per il tono della superficie.
     '.dr-root{border-color:transparent!important}.dr-root .dr-button:not(.dr-button-primary,.dr-button-danger),.dr-root .dr-preset{border-color:transparent!important;background:var(--dr-surface-soft)!important}' +
     // Preset e giornate salvate: una riga ciascuno che scorre, cosi' curva e fasce restano in vista.
-    '.dr-root .dr-presets{flex-wrap:nowrap}.dr-presets-group{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;padding:3px;margin:0 -3px}.dr-presets-group>*{flex-shrink:0}.dr-preset-row{flex-wrap:nowrap!important}' +
+    '.dr-root .dr-presets{flex-wrap:nowrap}.dr-presets-group{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;padding:3px 1.5rem 3px 3px;margin:0 -3px;-webkit-mask:linear-gradient(90deg,#000 calc(100% - 1.5rem),transparent);mask:linear-gradient(90deg,#000 calc(100% - 1.5rem),transparent)}.dr-presets-group>*{flex-shrink:0}.dr-preset-row{flex-wrap:nowrap!important}' +
     '@container dr (max-width:420px){.dr-toolbar .dr-button{padding-inline:.7rem!important;font-size:.8em!important}}' +
     // Un solo cielo continuo: gli angoli appena arrotondati sono della colonna, non delle fasce.
     '.dr-track{clip-path:inset(0 round 4px);isolation:isolate}.dr-slot{border-radius:0!important;color:#fff}.dr-slot:not([data-invalid]){border-width:0!important;box-shadow:none!important}' +
@@ -174,7 +174,8 @@ Pages.schedule = function (ctx) {
     // La linea passa sotto testi e luna.
     '.dr-now-line{background:#e8432f!important}.dr-now-badge{background:#e8432f!important;color:#0a1230!important;font-weight:700}' +
     '.dr-track[data-orient=vertical] .dr-now-line .dr-now-badge{inset:50% 4rem auto auto;transform:translateY(-50%)}.dr-track[data-orient=horizontal] .dr-now-line .dr-now-badge{top:auto;bottom:.4rem}' +
-    '.dr-slot-time{color:inherit!important;font-weight:600!important}.dr-presets-group>.dr-presets-label:only-child{font-size:0!important}.dr-presets-group>.dr-presets-label:only-child::after{content:"Nessuna salvata";font-size:.8rem}' +
+    '.dr-slot-time{color:inherit!important;font-weight:600!important}.dr-presets-label:has(+.dr-presets-group>.dr-presets-label:only-child),.dr-presets-group:has(>.dr-presets-label:only-child){display:none!important}' +   // nessuna giornata salvata: niente riga vuota
+    '.dr-track-wrap{padding:0!important}.dr-track[data-orient=horizontal] .dr-slot-content{padding-inline:.1rem!important}' +
     '.sm-divider{grid-column:1/-1;margin-top:.8rem;padding-bottom:.25rem;border-bottom:1px solid currentColor;' +
     'opacity:.65;font-size:.75rem;font-weight:600}' +
     '.sm-fade{display:flex;align-items:center;gap:.7rem;min-height:2.5rem}.sm-fade-sub{padding-left:1.4rem}' +
@@ -287,25 +288,29 @@ Pages.schedule = function (ctx) {
     if (sp) {
       sp.style.display = 'none';
       if (curve.previousSibling !== sp) sp.parentNode.insertBefore(curve, sp.nextSibling);
-      curve.style.cssText = 'display:block;width:100%;height:130px;border-radius:14px;background:#0e1840;margin:.25rem 0 .75rem';
+      curve.style.cssText = 'display:block;width:100%;height:152px;border-radius:14px;background:#0e1840;margin:.25rem 0 1.25rem';
     }
     curve.hidden = false;
-    var dpr = window.devicePixelRatio || 1, w = curve.width = curve.clientWidth * dpr, h = curve.height = 130 * dpr, g = curve.getContext('2d');
-    g.clearRect(0, 0, w, h);
+    var dpr = window.devicePixelRatio || 1, w = curve.width = curve.clientWidth * dpr, full = curve.height = 152 * dpr, h = 130 * dpr, g = curve.getContext('2d');
+    g.clearRect(0, 0, w, full);
     var cols = [];
     for (var x = 0; x < w; x++) { cols[x] = window.XA.colorAt(list, x / w * 86400); g.fillStyle = rgb(cols[x]); g.fillRect(x, 0, 1, h * .32); }
     [['Amber', '#f2a541'], ['Blue', '#6f86f0'], ['White', '#f3ecdd']].forEach(function (ch) {
-      g.strokeStyle = ch[1]; g.lineWidth = 2 * dpr; g.beginPath();
+      g.strokeStyle = ch[1]; g.lineWidth = 2 * dpr; g.lineJoin = 'round'; g.beginPath();
       for (var x = 0; x < w; x += 2) { var c = cols[x], y = h - 4 - c[ch[0]] / 100 * h * .6; x ? g.lineTo(x, y) : g.moveTo(x, y); }
       g.stroke();
     });
     var nx = lampSec() / 86400 * w;
-    g.fillStyle = '#e8432f'; g.fillRect(nx, 0, 2 * dpr, h); g.fillStyle = '#fff';
-    g.font = (12 * dpr) + 'px Archivo,system-ui,sans-serif'; g.textAlign = nx > w - 30 * dpr ? 'right' : 'left';
-    g.fillText('ora', nx + (g.textAlign === 'left' ? 5 : -3) * dpr, 11 * dpr); g.textAlign = 'left';
+    // Sotto, le ore; quella della lampada in rosso, e le altre le lasciano il posto.
+    var clock = function (sec) { var m = Math.floor(sec / 60); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+    var hourAt = function (x, text) { var half = g.measureText(text).width / 2; g.fillText(text, Math.min(Math.max(x, half + 8 * dpr), w - half - 8 * dpr), h + 15 * dpr); };
+    g.textAlign = 'center'; g.font = (12 * dpr) + 'px Archivo,system-ui,sans-serif'; g.fillStyle = '#a9b3d6';
+    [0, 6, 12, 18, 24].forEach(function (t) { if (Math.abs(t / 24 * w - nx) > 38 * dpr) hourAt(t / 24 * w, String(t)); });
+    g.fillStyle = '#e8432f'; g.fillRect(nx - dpr, 0, 2 * dpr, h);
+    g.fillStyle = '#ff8a7d'; g.font = '600 ' + g.font; hourAt(nx, clock(lampSec())); g.textAlign = 'left';
     if (hoverX != null) {
       var hx = Math.max(0, Math.min(w - 1, Math.round(hoverX * dpr))), hc = cols[hx], min = Math.floor(hx / w * 1440);
-      var label = String(Math.floor(min / 60)).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0') +
+      var label = clock(min * 60) +
         '  Ambra ' + Math.round(hc.Amber) + '  Blu ' + Math.round(hc.Blue) + '  Bianco ' + Math.round(hc.White);
       g.fillStyle = '#ffffffaa'; g.fillRect(hx, 0, 1 * dpr, h);
       g.font = (12 * dpr) + 'px Archivo,system-ui,sans-serif';

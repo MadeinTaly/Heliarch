@@ -305,6 +305,7 @@
 
   // ---- browser: installa il wrapper di fetch ----
   const nativeFetch = root.fetch.bind(root);
+  root.xaFetch = nativeFetch;   // per configurazione e aggiornamenti, che parlano con l'ESP senza traduzioni
   const store = {
     get: (k, d) => { try { const v = root.localStorage.getItem('xaqua.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
     set: (k, v) => { try { root.localStorage.setItem('xaqua.' + k, JSON.stringify(v)); } catch (e) { /* quota */ } }

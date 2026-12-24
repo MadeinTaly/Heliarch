@@ -1,5 +1,6 @@
 'use strict';
 // Pagina Impostazioni.
+const MANAGE = document.currentScript.src.replace('settings.js', 'manage.js');
 
 Pages.settings = function ({ byId }) {
   async function loadSettings() {
@@ -62,4 +63,10 @@ Pages.settings = function ({ byId }) {
   loadTime();
   byId('btn-save').onclick = saveSettings;
   byId('btn-test').onclick = testConnection;
+  const tank = byId('tank');
+  tank.value = localStorage.getItem('xaqua.tank') || 'reef';
+  tank.onchange = () => { localStorage.setItem('xaqua.tank', tank.value); showToast('Anteprima cambiata', 'success'); };
+  // Configurazione e aggiornamenti pesano (leggono YAML): si scaricano solo qui.
+  window.HELIARCH_LANG = 'it';
+  import(MANAGE).then((m) => m.mount(byId('st-manage'))).catch((e) => console.warn('Configurazione non disponibile:', e.message));
 };

@@ -1,5 +1,6 @@
 /* global PROFILES */
 import { parse, parseDocument } from 'yaml';
+import { toYaml } from './config.mjs';
 import { check, describe, BOARDS } from '../tools/core.mjs';
 import { createDevice } from '../tools/device.mjs';
 import { minutes } from '../tools/sim.mjs';
@@ -184,7 +185,9 @@ async function copy(text, done) {
 
 // The app in the frame talks to this instead of the network.
 window.heliarch = {
-  async request(method, path, body) { const r = device.request(method, path, body); if (method === 'POST') refresh(); return r; },
+  async request(method, path, body) {
+    if (`${method} ${path}` === 'POST /api/profile') { endDemo(); $('yaml').value = toYaml(body.profile); history.replaceState(null, '', location.pathname); read(); return { ok: true }; }
+    const r = device.request(method, path, body); if (method === 'POST') refresh(); return r; },
   ready(a) { app = a; },
   speak: (l) => speak(l),
   plan: (m) => at(m), clock,

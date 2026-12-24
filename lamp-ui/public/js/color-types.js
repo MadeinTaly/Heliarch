@@ -10,7 +10,13 @@ function initTypePicker($, setSlider) {
     b.className = 'cl-tile';
     var sw = document.createElement('span');
     sw.style.background = lightTint(t.color || {}) || '#0a1230';
-    var name = document.createElement('span'); name.textContent = t.label;
+    var name = document.createElement('span'), c = t.color || {}, levels = document.createElement('small'); name.textContent = t.label;
+    levels.className = 'now-ch lp-legend';
+    [['a', 'Ambra ', c.Amber], ['b', 'Blu ', c.Blue], ['w', 'Bianco ', c.White]].forEach(function (k) {
+      var i = document.createElement('i'), who = document.createElement('span'); who.className = 'sr-only'; who.textContent = k[1];
+      i.className = 'ch-' + k[0]; i.append(who, String(k[2] || 0).replace('.', ',')); levels.append(i);
+    });
+    name.append(levels);
     b.append(sw, name);
     return b;
   }

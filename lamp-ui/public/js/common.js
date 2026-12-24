@@ -40,6 +40,18 @@ function lightTint(c) {
   return `rgb(${rgb.map((v) => Math.round(v * f)).join(' ')})`;
 }
 
+const FX_NAMES = { clouds: 'Nuvole', rain: 'Pioggia', lightning: 'Fulmini', storm: 'Temporale', ripple: 'Riflessi', fog: 'Nebbia' };
+
+// Stato termico uguale in Home e in Lampada: tono, nota breve, frase.
+function tempState(st) {
+  const t = st.Temperature, th = st.thermal || {};
+  if (th.lock) return ['danger', 'Blocco termico', 'Blocco termico: lampada spenta, serve lo sblocco'];
+  if (th.trip) return ['danger', 'Troppo caldo: luci spente', 'Troppo caldo: protezione attiva'];
+  if (th.sensor_lost) return ['warn', 'Sensore muto', 'Sensore di temperatura non risponde'];
+  if (t >= 45) return [t >= 60 ? 'danger' : 'warn', 'Calda: ventola in spinta', 'Calda: ventola in spinta'];
+  return ['ok', 'Nella norma', 'Temperatura sotto controllo'];
+}
+
 const escapeHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // JSON della risposta; lancia con il messaggio dell'ESP per stato d'errore, `error` o `ok: false`.

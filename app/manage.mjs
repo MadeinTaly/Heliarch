@@ -1,0 +1,59 @@
+// Configuration and updates, as in the options page of any device: export, import, update, go back.
+import { resolve } from '../tools/core.mjs';
+import { fromYaml, toYaml } from '../web/config.mjs';
+import { available, back, install } from '../web/update.mjs';
+
+export function manage({ el, t, request, runs = true }) {
+  const say = el('p', { className: 'note' }), box = el('div', { className: 'ask', hidden: true }), bar = el('progress', { max: 1, value: 0, hidden: true }), version = el('p', { className: 'note', textContent: t('Reading the device') });
+  say.setAttribute('role', 'status'); bar.setAttribute('aria-label', t('Update in progress'));
+  const button = (text, cls, click) => el('button', { type: 'button', className: cls, textContent: text, onclick: click }), row = (...kids) => el('div', { className: 'pair' }, ...kids);
+  const why = (e) => (e.status === 401 ? t('Wrong password.') : t('Not done: {0}.', e.message));
+  let info = null;
+
+  // One question at a time: what is about to happen, the password, yes or no.
+  function ask(text, action, run) {
+    const secret = el('input', { type: 'password', autocomplete: 'current-password' }), go = button(action, 'wide', async () => {
+      go.disabled = true; say.textContent = '';
+      try { await run(secret.value); box.hidden = true; } catch (e) { say.textContent = why(e); go.disabled = false; bar.hidden = true; }
+    });
+    box.replaceChildren(el('p', { textContent: text }), ...(info?.simulated ? [] : [el('label', { className: 'row' }, el('span', { textContent: t('Device password') }), secret)]), row(go, button(t('Cancel'), 'wide soft', () => { box.hidden = true; })));
+    box.hidden = false; box.scrollIntoView({ block: 'nearest' });
+  }
+  async function restarted(done) { say.textContent = t('The device is restarting. Its outputs start from off.'); info = await back(() => request('GET', '/api/profile')); say.textContent = done(info); show(); }
+
+  const file = el('input', { type: 'file', accept: '.yaml,.yml,.json,text/yaml', hidden: true, onchange: async () => {
+    const [f] = file.files; file.value = ''; if (!f) return;
+    const { errors, profile, body } = fromYaml(await f.text(), { runs: runs && !info?.simulated });
+    if (errors.length) { box.hidden = false; box.replaceChildren(el('p', { textContent: t('This file cannot be used. Nothing has changed.') }), el('ul', {}, ...errors.slice(0, 8).map((e) => el('li', { textContent: e })))); return; }
+    const whole = resolve(profile);
+    ask(t('{0}: {1} outputs, {2} points in the day. It replaces the configuration and the day of this device, which then restarts with its outputs off. Check that the pins match the wiring.', profile.name, whole.outputs?.length ?? 0, whole.schedule?.points.length ?? 0), t('Import and restart'), async (password) => {
+      await request('POST', '/api/profile', body ?? { profile }, password);
+      if (!info?.simulated) { await restarted((x) => t('Configuration of {0} in use.', x.profile.name)); setTimeout(() => location.reload(), 1500); }
+    });
+  } });
+  const save = async () => {
+    try {
+      const { profile } = await request('GET', '/api/profile'), a = el('a', { href: URL.createObjectURL(new Blob([toYaml(profile)], { type: 'text/yaml' })), download: `${profile.id}.yaml` });
+      a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); say.textContent = t('Saved as {0}. Edit it and import it again.', a.download);
+    } catch (e) { say.textContent = why(e); }
+  };
+  const updates = el('div', { className: 'pair' });
+  async function show() {
+    updates.replaceChildren(); version.textContent = info.simulated ? t('A simulated device has nothing to update.') : t('Version {0}.', info.fw);
+    if (info.simulated) return;
+    if (info.revert) updates.append(button(t('Go back to the previous version'), 'wide soft', () => ask(t('The device restarts with the firmware it had before the last update.'), t('Go back'), async (password) => { await request('POST', '/api/revert', {}, password); await restarted((x) => t('Version {0} in use.', x.fw)); })));
+    let next; try { next = await available(info); } catch { version.textContent += ` ${t('GitHub cannot be reached from here.')}`; return; }
+    if (!next) { version.textContent += ` ${t('It is the latest one.')}`; return; }
+    version.textContent += ` ${t('{0} is available.', next.version)}`;
+    updates.prepend(button(t('Update to {0}', next.version), 'wide', () => ask(t('This browser downloads version {0} from GitHub and sends it to the device, which restarts with its lights off and brings them back in a minute. If it cannot reach the network, the previous version returns by itself.', next.version), t('Update now'), async (password) => {
+      bar.hidden = false; await install(next, password, (k) => { bar.value = k; }); bar.hidden = true;
+      await restarted((x) => (x.fw === next.version ? t('Version {0} in use.', x.fw) : t('The device went back to version {0}.', x.fw)));
+    })));
+    if (next.notes) updates.append(el('a', { href: next.notes, target: '_blank', rel: 'noopener', textContent: t('What is new') }));
+  }
+  request('GET', '/api/profile').then((x) => { info = x; show(); }, () => { version.textContent = t('This firmware cannot be updated from here yet.'); });
+  return [
+    el('section', { id: 'config' }, el('h2', { textContent: t('Configuration') }), el('p', { className: 'note', textContent: t('One YAML file holds outputs, protections and the day. Export it as a copy or to edit it, import it to start over.') }), row(button(t('Export YAML'), 'wide soft', save), button(t('Import YAML'), 'wide soft', () => file.click())), file),
+    el('section', { id: 'update' }, el('h2', { textContent: t('Updates') }), version, updates, bar), box, say
+  ];
+}

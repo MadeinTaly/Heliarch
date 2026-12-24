@@ -4,7 +4,6 @@
 
 (function () {
   const bar = document.getElementById('live-bar');
-  const FX = { clouds: 'Nuvole', rain: 'Pioggia', lightning: 'Fulmini', storm: 'Temporale', ripple: 'Riflessi', fog: 'Nebbia' };
   const mins = (s) => { const m = Math.max(1, Math.round(s / 60)); return m >= 60 ? Math.floor(m / 60) + ' h ' + m % 60 + ' min' : m + ' min'; };
   let last = null, busy = false, lastAt = 0;
 
@@ -39,7 +38,7 @@
       else if (st.exp && st.exp.active) chips.push(chip('accent', `Ciclo experimental: luce ${st.exp.factor}%` + (st.exp.cut_min ? `, fotoperiodo −${st.exp.cut_min} min` : '')));
 
       const fx = st.effect;
-      if (fx) chips.push(chip('accent', `Effetto ${FX[fx.name] || fx.name}${fx.source === 'schedule' ? ' (dalla giornata)' : ''}${fx.stopping ? ', in uscita' : fx.remaining_s > 0 ? ', ' + mins(fx.remaining_s) : ''}`,
+      if (fx) chips.push(chip('accent', `Effetto ${FX_NAMES[fx.name] || fx.name}${fx.source === 'schedule' ? ' (dalla giornata)' : ''}${fx.stopping ? ', in uscita' : fx.remaining_s > 0 ? ', ' + mins(fx.remaining_s) : ''}`,
         fx.source === 'manual' && !fx.stopping ? { label: 'Ferma', url: '/api/effect/stop', done: 'Effetto in uscita' } : null));
     }
     // In home modo ed effetto stanno gia' nella pagina: qui solo gli allarmi.

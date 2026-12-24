@@ -2,12 +2,12 @@
 // Pagina Lampada: stato del controller, ventola, failsafe, storico temperatura e luci.
 
 Pages.lampinfo = function ({ byId, every }) {
-  const RESET_REASONS = { 1: 'accensione', 2: 'reset esterno', 3: 'riavvio software', 4: 'panic', 5: 'watchdog interrupt', 6: 'watchdog task', 7: 'watchdog', 8: 'deep sleep', 9: 'brownout' };
+  const RESET_REASONS = { 1: 'Accensione', 2: 'Reset esterno', 3: 'Riavvio software', 4: 'Panic', 5: 'Watchdog interrupt', 6: 'Watchdog task', 7: 'Watchdog', 8: 'Deep sleep', 9: 'Brownout' };
 
   let crit = 60;  // soglia del failsafe, letta dalla lampada
 
   function setText(id, text) { byId(id).textContent = text; }
-  function fxLabel(e) { return !e ? 'nessuno' : typeof e === 'object' ? (e.name || 'attivo') : e; }
+  function fxLabel(e) { const n = e && (e.name || e); return n ? FX_NAMES[n] || n : 'Nessuno'; }
   function fmtNum(v, d, unit) { return typeof v === 'number' ? v.toFixed(d).replace('.', ',') + (unit || '') : '—'; }
 
   function fmtDuration(sec) {
@@ -38,7 +38,7 @@ Pages.lampinfo = function ({ byId, every }) {
     setText('esp-schedule', st.schedule ? st.schedule.steps + ' punti (' + st.schedule.hash + ')' : '—');
     setText('esp-uptime', fmtDuration(st.uptime));
     setText('esp-rssi', typeof st.rssi === 'number' ? st.rssi + ' dBm' : '—');
-    setText('esp-reset', st.resetReason === undefined ? '—' : (RESET_REASONS[st.resetReason] || 'codice ' + st.resetReason));
+    setText('esp-reset', st.resetReason === undefined ? '—' : (RESET_REASONS[st.resetReason] || 'Codice ' + st.resetReason));
 
     setText('stat-temp', fmtNum(st.Temperature, 1, ' °C'));
     setText('stat-fan', typeof st.FanPct === 'number' ? (st.FanPct ? st.FanPct + '%' : 'Ferma') : '—');
@@ -54,15 +54,14 @@ Pages.lampinfo = function ({ byId, every }) {
       : '');
     setText('cool-state', cool.calibrated ? 'Fatta' : 'Da fare');
     setText('cool-quality', cool.quality >= 0 ? cool.quality + '%' : '—');
-    setText('cool-k', Object.entries(cool.k || {}).filter(([, v]) => v !== null).map(([lv, v]) => lv + '%: ' + fmtNum(v, 1)).join(', ') || '—');
+    setText('cool-k', Object.entries(cool.k || {}).filter(([, v]) => v !== null).map(([lv, v]) => lv + '%: ' + fmtNum(v, 1)).join('; ') || '—');
     setText('cool-amb', fmtNum(cool.t_amb, 1, ' °C'));
 
     const stateEl = byId('thermal-state');
     if (!th) { stateEl.textContent = 'Protezione termica: stato non disponibile'; }
     else {
       if (typeof th.crit === 'number') crit = th.crit;
-      stateEl.textContent = th.lock ? 'Blocco termico: lampada spenta, serve lo sblocco' : th.trip ? 'Troppo caldo: protezione attiva' : th.sensor_lost ? 'Sensore di temperatura non risponde' : 'Temperatura sotto controllo';
-      byId('lp-thermal').dataset.tone = th.lock || th.trip ? 'danger' : th.sensor_lost ? 'warn' : 'ok';
+      [byId('lp-thermal').dataset.tone, , stateEl.textContent] = tempState(st);
       setText('thermal-limits', 'La protezione scatta a ' + fmtNum(th.crit, 0, ' °C') + ' e rientra sotto ' + fmtNum(th.ok, 0, ' °C') + '.');
     }
     byId('btn-unlock').hidden = !(th && th.lock);
@@ -103,7 +102,19 @@ Pages.lampinfo = function ({ byId, every }) {
   }
 
   let tz;  // fuso della lampada, dallo storico
-  const hhmm = (at, day) => new Date(at).toLocaleString('it-IT', { hour: '2-digit', minute: '2-digit', ...(day && { weekday: 'short' }), timeZone: tz });
+  const hhmm = (at) => new Date(at).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit', timeZone: tz });
+
+  // Tacche a ore intere della lampada; oltre un giorno e mezzo, una per ogni mezzanotte col nome del giorno.
+  function timeTicks(from, to, most) {
+    const f = new Intl.DateTimeFormat('it-IT', { weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: tz }), hours = (to - from) / 36e5, all = [];
+    for (let at = Math.ceil(from / 9e5) * 9e5; at <= to; at += 9e5) {
+      const p = Object.fromEntries(f.formatToParts(at).map((x) => [x.type, x.value]));
+      if (p.minute === '00') all.push({ at, hour: +p.hour, day: p.weekday });
+    }
+    if (hours > 36) return all.filter((t) => t.hour === 0).map((t) => ({ at: t.at, label: t.day }));
+    const every = [1, 2, 3, 6].find((n) => hours / n <= most) || 12, some = all.filter((t) => t.hour % every === 0);
+    return some.length > 1 ? some.map((t) => ({ at: t.at, label: t.hour + ':00' })) : [from, to].map((at) => ({ at, label: hhmm(at) }));
+  }
 
   // Assi, griglia ed etichette (valori a sinistra, ore in basso). Ritorna ctx, bordi e scale x(istante), y(valore).
   function chartFrame(id, samples, { min, max, step, unit }) {
@@ -112,7 +123,7 @@ Pages.lampinfo = function ({ byId, every }) {
     canvas.width = rect.width * dpr;
     canvas.height = rect.height * dpr;
     ctx.scale(dpr, dpr);
-    const left = 40, right = rect.width - 16, top = 10, bottom = rect.height - 26;
+    const left = 44, right = rect.width - 1, top = 10, bottom = rect.height - 26;
     const from = samples[0].at, span = Math.max(1, samples[samples.length - 1].at - from);
     const x = (at) => left + (at - from) / span * (right - left);
     const y = (v) => bottom - ((v - min) / (max - min)) * (bottom - top);
@@ -130,17 +141,20 @@ Pages.lampinfo = function ({ byId, every }) {
     }
 
     ctx.textBaseline = 'top';
-    const marks = Math.min(samples.length - 1, rect.width < 500 ? (span > 864e5 ? 3 : 4) : 6);
-    for (let i = 0; i <= marks; i++) {
-      ctx.textAlign = i === 0 ? 'left' : i === marks ? 'right' : 'center';
-      const at = from + (marks ? i / marks * span : 0);
-      ctx.fillText(hhmm(at, span > 864e5), x(at), bottom + 9);
+    ctx.textAlign = 'center';
+    for (const { at, label } of timeTicks(from, from + span, rect.width < 500 ? 4 : 8)) {
+      const half = ctx.measureText(label).width / 2;
+      ctx.beginPath();
+      ctx.moveTo(x(at), top); ctx.lineTo(x(at), bottom);
+      ctx.stroke();
+      ctx.fillText(label, Math.min(Math.max(x(at), left + half), right - half), bottom + 9);
     }
     return { ctx, left, right, x, y };
   }
   function drawLine(ctx, color, points) {
     ctx.strokeStyle = color;
     ctx.lineWidth = 2;
+    ctx.lineJoin = 'round';
     ctx.beginPath();
     points.forEach(([x, y, gap]) => gap ? ctx.moveTo(x, y) : ctx.lineTo(x, y));
     ctx.stroke();
@@ -156,10 +170,10 @@ Pages.lampinfo = function ({ byId, every }) {
 
     const temp = stats.temperature, span = stats.spanMinutes, hours = Math.floor(span / 60);
     ['min', 'avg', 'max'].forEach((k) => setText('stat-temp-' + k, fmtNum(temp[k], 1, ' °C')));
-    setText('chart-span', 'Ultime letture: ' + (hours > 0 ? hours + ' h ' : '') + (span % 60) + ' min, ' + samples.length + ' campioni.');
+    setText('chart-span', hours >= 48 ? 'Ultimi ' + Math.round(hours / 24) + ' giorni.' : 'Ultime letture: ' + (hours > 0 ? hours + ' h ' : '') + (span % 60) + ' min.');
 
-    const min = Math.floor(temp.min - 2), max = Math.ceil(temp.max + 2);
-    const { ctx, left, right, x, y } = chartFrame('tempChart', samples, { min, max, step: Math.max(1, Math.floor((max - min) / 5)), unit: '°' });
+    const step = [1, 2, 5, 10].find((n) => (temp.max - temp.min) / n <= 5) || 20, min = Math.floor(temp.min / step) * step, max = Math.max(Math.ceil(temp.max / step) * step, min + step);
+    const { ctx, left, right, x, y } = chartFrame('tempChart', samples, { min, max, step, unit: '°' });
     if (crit <= max) {
       ctx.setLineDash([5, 5]);
       drawLine(ctx, '#d9534a', [[left, y(crit)], [right, y(crit)]]);

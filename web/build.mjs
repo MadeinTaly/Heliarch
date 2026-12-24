@@ -9,10 +9,13 @@ const profiles = Object.fromEntries(readdirSync(`${root}profiles`).map((f) => [f
 await build({ entryPoints: [`${root}web/app.mjs`], bundle: true, minify: !process.env.DEBUG, format: 'esm', outfile: `${out}/app.js`, external: ['./scene/habitat.js'], define: { PROFILES: JSON.stringify(profiles) } });
 for (const f of ['index.html', 'style.css', 'fonts']) cpSync(`${root}web/${f}`, `${out}/${f}`, { recursive: true });
 mkdirSync(`${out}/app`);
-await build({ entryPoints: [`${root}app/app.mjs`], bundle: true, minify: !process.env.DEBUG, format: 'esm', outfile: `${out}/app/app.js` });
+await build({ entryPoints: [`${root}app/main.mjs`], bundle: true, minify: !process.env.DEBUG, format: 'esm', outfile: `${out}/app/app.js` });
 await buildScene(`${out}/scene`);
 await build({ entryPoints: [`${root}web/lamp.mjs`], bundle: true, minify: !process.env.DEBUG, format: 'iife', outfile: `${out}/lamp/lamp.js` });
+// What the devices themselves load: their page, and the first setup.
+for (const [from, to] of [['device', 'device/app'], ['setup', 'setup']]) await build({ entryPoints: [`${root}web/${from}.mjs`], bundle: true, minify: !process.env.DEBUG, format: 'iife', target: 'es2020', outfile: `${out}/${to}.js`, define: { PROFILES: JSON.stringify(profiles) } });
 cpSync(`${root}web/lamp/index.html`, `${out}/lamp/index.html`);
 for (const f of ['index.html', 'app.css']) cpSync(`${root}app/${f}`, `${out}/app/${f}`);
 cpSync(`${root}web/fonts`, `${out}/app/fonts`, { recursive: true });
 for (const dir of [out, `${out}/app`]) for (const f of ['icon.svg', 'logo.svg']) cpSync(`${root}brand/${f}`, `${dir}/${f}`);
+cpSync(`${root}profiles`, `${out}/profiles`, { recursive: true });

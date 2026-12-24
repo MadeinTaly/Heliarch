@@ -21,13 +21,13 @@
 }
 .dark {
   --app-bg: #0a1230;
-  --app-surface: #141f4d;
-  --app-surface-soft: #202e69;
+  --app-surface: #1c2961;
+  --app-surface-soft: #2a3a80;
   --app-ink: #f3ecdd;
   --app-muted: #a9b3d6;
   --app-accent: #f2a541;
   --app-accent-bright: #f2a541;
-  --app-border: #2f3d7c;
+  --app-border: #34437f;
   color-scheme: dark;
 }
 .app-shell {
@@ -41,7 +41,7 @@
   line-height: 1.5;
 }
 .water-ambient { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: -1; opacity: calc(var(--water-strength, 0) * .36); transition: opacity 4s ease; }
-.dark .water-ambient { opacity: calc(var(--water-strength, 0) * .28); }
+.dark .water-ambient { opacity: calc(var(--water-strength, 0) * .16); } /* di piu', e lo sfondo supera i riquadri */
 .water-glow { position: absolute; inset: -15%; background: radial-gradient(ellipse at 72% 20%, rgb(var(--water-color, 111 134 240) / .9), transparent 65%), radial-gradient(ellipse at 20% 85%, rgb(var(--water-color, 111 134 240) / .45), transparent 55%); filter: blur(30px); animation: water-drift 28s ease-in-out infinite alternate; }
 .water-ripple { position: absolute; width: 135%; height: 100%; left: -15%; top: 5%; border-radius: 43% 57% 60% 40%; border: 2px solid rgb(var(--water-color, 111 134 240) / .5); box-shadow: 0 -18px 55px rgb(var(--water-color, 111 134 240) / .14), inset 0 14px 48px rgb(var(--water-color, 111 134 240) / .12); filter: blur(9px); animation: water-swell 34s ease-in-out infinite alternate; }
 .water-ripple-two { top: 45%; left: -5%; width: 125%; animation-delay: -17s; animation-duration: 41s; }
@@ -105,6 +105,7 @@ html:has(.sm-apply-bar) { scroll-padding-bottom: calc(var(--mobile-nav-height) +
 .app-mobile-nav a[aria-current=page] svg { color: #f2a541; }
 @media (prefers-reduced-motion: reduce) { .app-switch, .app-switch::after, .app-now-light { transition: none; } }
 .input { display: block; width: 100%; min-width: 0; min-height: 2.85rem; padding: .75rem 1rem; border: 1px solid var(--app-field); border-radius: var(--r-control); background: var(--app-surface); color: var(--app-ink); font-size: 1rem; }
+.input[type=number] { appearance: textfield; }
 .input::placeholder { color: var(--app-muted); opacity: .8; }
 .toast { position: fixed; bottom: calc(var(--mobile-nav-height) + .5rem); right: 1rem; z-index: 60; max-width: calc(100vw - 2rem); padding: .85rem 1.25rem; border-radius: var(--r-tile); color: #fff; box-shadow: 0 10px 32px rgb(0 0 0 / 15%); font-size: .875rem; font-weight: 500; }
 /* tastino zoom decimali (fine-range.js) */
@@ -113,7 +114,8 @@ html:has(.sm-apply-bar) { scroll-padding-bottom: calc(var(--mobile-nav-height) +
 .fr-ticks{height:7px;margin:2px 8px 0;opacity:.6;background:linear-gradient(90deg,currentColor 1px,transparent 1px) 0 0/calc((100% - 1px) / var(--n)) 100% repeat-x}
 .fr-scale{display:flex;justify-content:space-between;font-size:.75rem;font-variant-numeric:tabular-nums;opacity:.7;margin:1px 4px 0}
 
-.fine-btn { min-width: 2.25rem; min-height: 1.75rem; font-size: .75rem; padding: .1rem .4rem; border: 1px solid currentColor; border-radius: .5rem; opacity: .8; }
+.fine-btn { position: relative; min-width: 2.25rem; min-height: 1.75rem; font-size: .75rem; padding: .1rem .4rem; border: 1px solid currentColor; border-radius: .5rem; opacity: .8; }
+.fine-btn::before { content: ""; position: absolute; inset: -.5rem -.35rem; }
 .fine-btn[aria-pressed=true] { opacity: 1; background: #3b82f6; border-color: #3b82f6; color: #fff; }
 .app-shell input[type="range"] { height: 6px; cursor: pointer; }
 @media (min-width: 1024px) {
@@ -150,7 +152,8 @@ html:has(.sm-apply-bar) { scroll-padding-bottom: calc(var(--mobile-nav-height) +
 #toast-container .toast:nth-last-child(3) { bottom: calc(12.5rem + env(safe-area-inset-bottom)); }
 @media (min-width: 1024px) { .live-bar { position: sticky; top: .75rem; z-index: 20; } #toast-container .toast:nth-last-child(2) { bottom: 5rem; } #toast-container .toast:nth-last-child(3) { bottom: 8.5rem; } }
 .app-shell input[type="range"] { accent-color: var(--app-accent); }
-/* Cursore a livello pieno: si riempie come una vasca. Il riempimento e' l'ombra del pomello, tagliata dal bordo. */
+/* Cursore a livello pieno: si riempie come una vasca. Il riempimento e' l'ombra del pomello, tagliata dal bordo:
+   a sinistra il pomello e' dritto, perche' su un angolo tondo si vedrebbe la cucitura. */
 .app-shell .pg-field input[type=range] { appearance: none; height: 2rem; overflow: hidden; border-radius: var(--r-control); background: var(--app-surface-soft); }
-.pg-field input::-webkit-slider-thumb { appearance: none; width: 2rem; height: 2rem; border-radius: var(--r-control); background: #fff; border: .3rem solid var(--app-accent); box-shadow: calc(-100vmax - .9rem) 0 0 100vmax var(--app-accent); }
-.pg-field input::-moz-range-thumb { box-sizing: border-box; width: 2rem; height: 2rem; border-radius: var(--r-control); background: #fff; border: .3rem solid var(--app-accent); box-shadow: calc(-100vmax - .9rem) 0 0 100vmax var(--app-accent); }
+.pg-field input::-webkit-slider-thumb { appearance: none; width: 2rem; height: 2rem; border: 0; border-radius: 0 var(--r-control) var(--r-control) 0; background: radial-gradient(circle, #fff .62rem, var(--app-accent) .68rem); box-shadow: calc(-100vmax - .9rem) 0 0 100vmax var(--app-accent); }
+.pg-field input::-moz-range-thumb { width: 2rem; height: 2rem; border: 0; border-radius: 0 var(--r-control) var(--r-control) 0; background: radial-gradient(circle, #fff .62rem, var(--app-accent) .68rem); box-shadow: calc(-100vmax - .9rem) 0 0 100vmax var(--app-accent); }

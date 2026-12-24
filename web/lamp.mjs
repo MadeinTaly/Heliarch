@@ -1,5 +1,7 @@
 // Runs the interface of the reef lamp, unchanged, against the simulated device.
 // The interface talks to its own firmware (/api/state, /api/color...): this answers in its place.
+import { fromSteps } from './day.mjs';
+
 const KEYS = { A: 'amber', B: 'blue', W: 'white' }, NAMES = { Amber: 'amber', Blue: 'blue', White: 'white' };
 const DAY = 1440, BLACKOUT = 3, TREATMENT = { cyano: 10, dino: 14 };
 const r1 = (v) => Math.round(v * 10) / 10;
@@ -14,15 +16,7 @@ export const isLamp = (profile) => {
   return lights.length === 3 && Object.values(NAMES).every((id) => lights.some((o) => o.id === id && o.type === 'pwm')) && ['clouds', 'rain', 'lightning', 'storm', 'ripple', 'fog'].every((e) => profile.effects?.includes(e));
 };
 
-// The lamp stores ramps, a profile stores arrival times.
-export function toPoints(list) {
-  const points = new Map();
-  for (const s of list) {
-    const [h, m] = s.Time.split(':').map(Number), minutes = Math.round(s.DeltaSeconds / 60), still = Object.keys(NAMES).every((k) => s.From[k] === s.To[k]);
-    points.set(hhmm((h * 60 + m + minutes) % DAY), { at: hhmm((h * 60 + m + minutes) % DAY), values: Object.fromEntries(Object.entries(NAMES).map(([k, id]) => [id, s.To[k]])), ramp_min: still ? 0 : Math.min(minutes, 720) });
-  }
-  return [...points.values()];
-}
+export const toPoints = (list) => fromSteps(list, NAMES);
 export function toList(points, plan) {
   const at = (p) => Number(p.at.slice(0, 2)) * 60 + Number(p.at.slice(3));
   const marks = [...new Set(points.flatMap((p) => [at(p), (at(p) - (p.ramp_min ?? 0) + DAY) % DAY]))].sort((a, b) => a - b);
@@ -84,6 +78,8 @@ export function createLamp({ request, plan, clock, seed = () => null }) {
   };
   const routes = {
     'GET /api/state': state,
+    'GET /api/profile': () => request('GET', '/api/profile'),
+    'POST /api/profile': (b) => request('POST', '/api/profile', b),
     'GET /api/schedule': () => ({ Period: 86400, Steps: schedule().length, hash: version, ColorTransitionList: schedule() }),
     'POST /api/schedule': async (b) => { await apply(b.ColorTransitionList); note(`giornata nuova, ${schedule().length} passi`); return { ok: true }; },
     'GET /api/days': () => days,

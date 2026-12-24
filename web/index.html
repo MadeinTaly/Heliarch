@@ -49,12 +49,7 @@
     <div class="controls">
       <button id="play" type="button" data-t>Play the day</button>
       <output id="clock" for="time"></output>
-      <button id="live" type="button" hidden data-t>Back to now</button>
-      <div class="picks">
-        <label><span data-t>Habitat</span><select id="example"></select></label>
-        <label id="unplugBox" hidden><span data-t>Sensors</span><select id="unplug"></select></label>
-        <label id="yearBox" hidden><span data-t>Season</span><input id="year" type="range" min="0" max="364" value="171"><output id="yearOut" for="year"></output></label>
-      </div>
+      <button id="live" type="button" hidden><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/></svg><span data-t>Back to now</span></button>
     </div>
     <div class="line">
       <canvas id="strip" aria-hidden="true"></canvas>
@@ -62,6 +57,11 @@
       <div id="marks" aria-hidden="true"></div>
     </div>
     <div class="hours" aria-hidden="true"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>
+    <div class="picks">
+      <label><span data-t>Habitat</span><select id="example"></select></label>
+      <label id="unplugBox" hidden><span data-t>Sensors</span><select id="unplug"></select></label>
+      <label id="yearBox" hidden><span data-t>Season</span><input id="year" type="range" min="0" max="364" value="171"><output id="yearOut" for="year"></output></label>
+    </div>
   </section>
 
   <section class="demos" id="demos">

@@ -46,6 +46,7 @@ Pages.oscilloscope = function ({ byId: $, every, signal }) {
       ctx.stroke();
     };
     ctx.lineWidth = 2;
+    ctx.lineJoin = 'round';
     Object.entries(COLORS).forEach(([ch, color]) => {
       ctx.strokeStyle = color;
       ctx.globalAlpha = .55; ctx.setLineDash([5, 4]); series('expected', ch);
