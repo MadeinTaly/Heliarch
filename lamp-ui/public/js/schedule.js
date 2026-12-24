@@ -147,7 +147,7 @@ Pages.schedule = function (ctx) {
     return ordered.map(function (a) {
       var m = { id: a.id, label: a.label, off: !!a.off, preview: previewCss };
       if (a.fx && a.fx.name === 'moon') m.icon = XA.moonSvg(XA.moonPhase(Date.now()));   // la luna di stanotte
-      if (!a.off) { m.fields = FIELDS; m.defaults = assetColor(a) || { A: 0, B: 60, W: 18, F: true, T: false, I: 0, O: 0, X: '', XI: 50, XS: 50 }; }
+      if (!a.off) { m.fields = xaLook.has('effects') ? FIELDS : FIELDS.filter(function (f) { return f.key[0] !== 'X'; }); m.defaults = assetColor(a) || { A: 0, B: 60, W: 18, F: true, T: false, I: 0, O: 0, X: '', XI: 50, XS: 50 }; }
       if (a.group && !groupOf[a.group]) { groupOf[a.group] = a.id; m.classes = 'sm-grp'; }
       return m;
     });

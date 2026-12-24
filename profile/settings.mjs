@@ -5,7 +5,7 @@
 export const SETTINGS = [
   { id: 'masterPower', nvs: 'master', type: 'number', min: 0, max: 100, usual: 100 },
   { id: 'gamma', nvs: 'gamma', type: 'number', min: 0.5, max: 3, usual: 1, at: 'lamp.gamma' },
-  { id: 'effects_enabled', nvs: 'fxon', type: 'flag', usual: true },
+  { id: 'effects_enabled', nvs: 'fxon', type: 'flag', usual: true, at: 'features.effects' },
   { id: 'effects_cap', nvs: 'fxcap', type: 'whole', min: 0, max: 100, usual: 100 },
   { id: 'pwm_hz', nvs: 'pwmhz', type: 'whole', min: 100, max: 40000, usual: 1000, at: 'lamp.freq_hz' },
   { id: 'mqtt', nvs: 'mqtt', type: 'text', size: 120, rule: 'mqttOk', hint: 'mqtt://host:port, or empty', usual: '', at: 'firmware.mqtt' },

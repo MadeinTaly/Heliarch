@@ -118,11 +118,27 @@ channels:
 such as `660nm` or a white such as `4000K`. The day is drawn in the app. Fans, probes, relays and protections have their own
 sections: see [SPEC.md](SPEC.md) and the examples above.
 
+## Only what you use
+
+Everything the app offers is on. Turn off what you do not need, and import the profile again:
+
+```yaml
+features:
+  effects: false       # clouds, storms... those of the day stop too
+  cycles: false        # acclimation, algae blackout
+  preview: false       # the tank in 3D
+  photo: false         # the light for pictures
+  updates: false       # the search for new firmware
+```
+
 ## Your own tank in the app
 
 The app draws a tank under the real light of your lamp. It can be yours: a `tank` section lists sand, background, wood, rocks,
 plants, corals and fish, with their colours, sizes and places. You do not have to write it: give a photo or a
 description to the [heliarch-tank](skills/heliarch-tank/SKILL.md) skill, then load the file from `Options > Your tank`.
+
+The nickname, the theme and the icon are in `Options` too. The icon can be a picture of yours: it goes next to the nickname
+and on the app icon of the phone, in front of the Heliarch brand.
 
 ```
 ln -s ~/.claude/skills/heliarch/skills/heliarch-tank ~/.claude/skills/heliarch-tank

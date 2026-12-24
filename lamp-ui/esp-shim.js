@@ -206,8 +206,8 @@
     // Soprannome, tema e icona stanno nella lampada (firmware 1.7.0): chi la apre vede la stessa cosa. L'icona sta con la vasca, in tank.
     async function getLook() {
       const { nickname, theme } = await call('GET', '/api/config'); if (nickname === undefined) return {};
-      const { icon = '', ...tank } = (await call('GET', '/api/tank')).tank ?? (await call('GET', '/api/profile')).profile?.tank ?? {};
-      return { nickname, theme, icon, tank: Object.keys(tank).length ? tank : null };
+      const [now, { profile }] = [(await call('GET', '/api/tank')).tank, await call('GET', '/api/profile')], { icon = '', ...tank } = now ?? profile?.tank ?? {};
+      return { nickname, theme, icon, tank: Object.keys(tank).length ? tank : null, features: profile?.features };
     }
     async function postLook({ nickname, theme, icon }) {
       if (icon === undefined) await send('POST', '/api/config', { nickname, theme });

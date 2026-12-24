@@ -46,7 +46,7 @@
     </div>
     <nav class="app-sidebar-nav" aria-label="Navigazione principale">
       <% NAV.forEach(([href, label, , svg], i) => { %><% if (i === 4) { %><hr><% } %>
-      <a href="<%= href %>" class="nav-link"><%- svg %><%= label %></a>
+      <a href="<%= href %>" class="nav-link"<% if (href === '/experimental') { %> data-feature="cycles"<% } %>><%- svg %><%= label %></a>
       <% }) %>
     </nav>
     <div class="app-now">

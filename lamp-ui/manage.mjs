@@ -28,5 +28,6 @@ export async function mount(box, redrawn) {
     if (presets.length) r.profile.presets = presets; else delete r.profile.presets;
     return r;
   }
-  box.replaceChildren(...manage({ el, t, request, redrawn, icon: async () => (await plain('GET', '/api/look')).icon, drawn: (await plain('GET', '/api/config').catch(() => ({}))).nickname !== undefined }));
+  const look = () => plain('GET', '/api/look').catch(() => ({})), now = await look();
+  box.replaceChildren(...manage({ el, t, request, redrawn, icon: async () => (await look()).icon, drawn: now.nickname !== undefined && now.features?.preview !== false }));
 }

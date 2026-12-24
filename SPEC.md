@@ -22,6 +22,8 @@ The sections answer five questions, in this order. An export always writes them 
 | `habitat` | optional: the sample tank the app draws, or `none` |
 | `tank` | optional: the keeper's own tank, drawn instead of the sample one. A drawing: it moves no output. Its words are in [skills/heliarch-tank](skills/heliarch-tank/SKILL.md) |
 | `theme` | optional: colours and emblem, `heliarch`, `marine` or `discus` |
+| `tank.icon` | optional: the emblem without the theme: `none`, `marine`, `discus` or a small picture as a data URI, up to 4096 characters |
+| `features` | optional: `effects`, `cycles`, `preview`, `photo`, `updates`. All on; `false` takes one out of the app, and stops effects and cycles in the device too |
 | | **What is wired** |
 | `board` | `model`, one of [boards.json](boards.json), or just `chip` for a board not listed there. With a model, pins may be written as printed on the board: `pin: D5` |
 | `channels` | the lights, the short way: one `{pin, color}` for each PWM channel, as many as are wired. `color` is a name (`red`, `royal blue`, `warm white`…), a wavelength (`660nm`) or a white (`4000K`); `name` and `max_w` are optional. Each becomes an entry of `outputs`, and a missing schedule becomes a plain day to start from |
@@ -182,7 +184,7 @@ JSON over the local network. Every `POST` MUST carry `Content-Type: application/
 
 | Request | Purpose |
 |---|---|
-| `GET /api/device` | descriptor: `{heliarch, id, name, nickname, kind, theme, fw, fields[]}`, plus `habitat` and `tank` when there are. Without `nickname` the device cannot store one |
+| `GET /api/device` | descriptor: `{heliarch, id, name, nickname, kind, theme, fw, fields[]}`, plus `habitat`, `tank` and `features` when there are. Without `nickname` the device cannot store one |
 | `GET /api/state` | current values, see below |
 | `POST /api/fields` | `{"values": {"white": 40}, "hold_min": 30}`; all or nothing. `hold_min` applies to outputs and `effect`, `0` or absent means until returned to auto, or 2 h for `effect` |
 | `POST /api/auto` | `{"outputs": ["white"]}`; an empty object returns every output to auto and sets `mode` to `auto` |

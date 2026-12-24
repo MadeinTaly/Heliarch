@@ -3,7 +3,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { SETTINGS, settingsHeader, usual, values, withValues } from '../profile/settings.mjs';
-import { checkTank } from '../profile/check.mjs';
+import { parse } from 'yaml';
+import { check, checkTank } from '../profile/check.mjs';
+import { compile } from '../profile/compile.mjs';
+import { describe } from '../profile/describe.mjs';
+import { fromYaml, toYaml } from '../profile/yaml.mjs';
 import { habitatOf } from '../scene/habitat-of.mjs';
 import { apart, emblemOf, EMBLEMS, together } from '../web/look.mjs';
 
@@ -37,4 +41,11 @@ test('the icon: that of the theme unless chosen, only pictures as data, next to 
   assert.deepEqual(apart({ icon: mine }), { icon: mine, tank: undefined }); assert.deepEqual(apart(null), { icon: '', tank: undefined });
   assert.deepEqual(together(apart({ water: 'tea', icon: mine }).tank, 'none'), { water: 'tea', icon: 'none' }); assert.deepEqual(together({ water: 'tea' }, ''), { water: 'tea' });
   assert.equal(habitatOf({ kind: 'marine', tank: { icon: mine } }), 'reef'); assert.deepEqual(checkTank({ icon: mine }), []); assert.equal(checkTank({ icon: 'https://x/y.png' }).length, 1);
+});
+test('features: off in the profile, gone from the app and stopped in the lamp', () => {
+  const p = parse(file('profiles/reef-simple.yaml')), ids = (x) => describe(x).fields.map((f) => f.id), off = { ...p, features: { effects: false, cycles: false, photo: false } };
+  assert.ok(['effect', 'cycle'].every((id) => ids(p).includes(id))); assert.ok(!['effect', 'cycle'].some((id) => ids(off).includes(id)));
+  assert.deepEqual(describe(off).features, off.features); assert.deepEqual(check(off), []); assert.match(check({ ...p, features: { day: false } }).join(), /features/);
+  assert.deepEqual([compile(p), compile(off)].map((c) => (c.config ?? c).effects_enabled), [true, false]);
+  assert.deepEqual(fromYaml(toYaml(off)).profile.features, off.features);
 });

@@ -21,6 +21,7 @@
   }
   window.xaLook = {
     tank: () => look.tank ?? null,
+    has: (feature) => look.features?.[feature] !== false,   // features del profilo; il resto lo nasconde pages.css
     picker: (t, save, fail) => xaBrand.picker({ look, logo, t, save, fail }),
     page(name) { page = name; show(); },
     async load() {

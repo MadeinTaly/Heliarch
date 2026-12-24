@@ -7,7 +7,7 @@
     <button type="button" id="btn-types" class="pg-chip" aria-haspopup="dialog">Scegli un tipo</button>
   </div>
 
-  <div class="fx-stage" id="fx-stage-box">
+  <div class="fx-stage" id="fx-stage-box" data-feature="preview">
     <canvas id="fx-stage" role="img" aria-label="Anteprima della luce"></canvas>
     <canvas id="fx-habitat" role="img" aria-label="La vasca con la luce delle barre e l'effetto scelto" hidden></canvas>
     <span id="fx-hint"></span>
@@ -44,10 +44,10 @@
 
   <div class="pg-chips">
     <button type="button" id="btn-auto" class="pg-chip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>Torna alla giornata</button>
-    <button type="button" id="btn-photo" class="pg-chip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.5-2.5h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.2"/></svg>Luce per foto <small>3 min</small></button>
+    <button type="button" id="btn-photo" class="pg-chip" data-feature="photo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.5-2.5h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.2"/></svg>Luce per foto <small>3 min</small></button>
   </div>
 
-  <section class="pg-sec" aria-labelledby="fx-title">
+  <section class="pg-sec" aria-labelledby="fx-title" data-feature="effects">
     <h2 id="fx-title">Effetti</h2>
     <div class="pg-chips" id="fx-buttons">
       <button type="button" class="pg-chip" aria-pressed="false" data-fx="clouds"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .5-8 6 6 0 0 0-11.4 1.6A3.3 3.3 0 0 0 7 18z"/></svg>Nuvole</button>

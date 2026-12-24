@@ -93,6 +93,7 @@ Pages.color = function ({ byId, signal }) {
     .catch(() => () => null).then((play) => { showFxLight.play(play); return show3d(play); });
   // La vasca in 3D prende il posto di quella piatta solo quando e' pronta.
   function show3d(play) {
+    if (!xaLook.has('preview')) return;
     const flat = byId('fx-stage'), tank = byId('fx-habitat');
     tank.hidden = false; tank.style.opacity = 0;
     return window.habitatView(tank, (t) => {

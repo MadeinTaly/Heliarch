@@ -2,7 +2,8 @@
 import { expand } from './read.mjs';
 
 export function describe(source) {
-  const p = expand(source), pct = { unit: '%', min: 0, max: 100 }, { outputs = [], sensors = [], controls = [], protections = [], presets = [], effects, cycles = [] } = p;
+  const p = expand(source), pct = { unit: '%', min: 0, max: 100 }, { outputs = [], sensors = [], controls = [], protections = [], presets = [], features = {} } = p;
+  const effects = features.effects === false ? undefined : p.effects, cycles = features.cycles === false ? [] : p.cycles ?? [];
   const unitOf = (id) => sensors.find((s) => s.id === id)?.unit;
   const select = (id, label, options) => ({ id, label, type: 'enum', access: 'rw', role: id, options });
   const fields = [
@@ -20,5 +21,5 @@ export function describe(source) {
     { id: 'rssi', label: 'Wi-Fi signal', type: 'number', access: 'r', role: 'signal', unit: 'dBm' },
     { id: 'uptime', label: 'Uptime', type: 'number', access: 'r', role: 'duration', unit: 's' }
   ];
-  return { heliarch: p.heliarch, id: p.id, name: p.name, nickname: p.nickname ?? '', kind: p.kind, theme: p.theme ?? '', ...(p.tank && { tank: p.tank }), ...(p.habitat && { habitat: p.habitat }), fw: '0.0.0', fields };
+  return { heliarch: p.heliarch, id: p.id, name: p.name, nickname: p.nickname ?? '', kind: p.kind, theme: p.theme ?? '', ...(p.tank && { tank: p.tank }), ...(p.habitat && { habitat: p.habitat }), ...(p.features && { features }), fw: '0.0.0', fields };
 }

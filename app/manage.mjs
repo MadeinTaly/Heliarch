@@ -30,8 +30,8 @@ export function manage({ el, t, request, runs = true, drawn = false, icon = () =
     const whole = resolve(profile);
     ask(t('{0}: {1} outputs, {2} points in the day. It replaces the configuration and the day of this device, which then restarts with its outputs off. Check that the pins match the wiring.', profile.name, whole.outputs?.length ?? 0, whole.schedule?.points.length ?? 0), t('Import and restart'), async (password) => {
       await request('POST', '/api/profile', body ?? { profile }, password);
-      // Firmware before 1.7.1 does not read the curve of the lights from the profile.
-      if (!info?.simulated) { await restarted((x) => t('Configuration of {0} in use.', x.profile.name)); await request('POST', '/api/config', { gamma: body?.config.gamma ?? 1 }).catch(() => {}); setTimeout(() => location.reload(), 1500); }
+      // Older firmware keeps the curve and the effects it had, and any would go on with a cycle nobody can see any more.
+      if (!info?.simulated) { await restarted((x) => t('Configuration of {0} in use.', x.profile.name)); await request('POST', '/api/config', { gamma: body?.config.gamma ?? 1, effects_enabled: body?.config.effects_enabled ?? true }).catch(() => {}); if (profile.features?.cycles === false) await request('POST', '/api/fields', { values: { cycle: 'none' } }).catch(() => {}); setTimeout(() => location.reload(), 1500); }
     });
   } });
   const sketch = el('input', { type: 'file', accept: '.yaml,.yml,text/yaml', hidden: true, onchange: async () => {

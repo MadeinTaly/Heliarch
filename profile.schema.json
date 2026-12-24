@@ -1099,6 +1099,33 @@
         }
       }
     },
+    "features": {
+      "description": "What the device offers. Everything is on; false takes it out of the app. Colour and day are always there.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "effects": {
+          "description": "Clouds, storms and the other effects. When off, those of the day do not play either.",
+          "type": "boolean"
+        },
+        "cycles": {
+          "description": "Programmes that last days, such as acclimation. One that is running stops.",
+          "type": "boolean"
+        },
+        "preview": {
+          "description": "The tank in 3D.",
+          "type": "boolean"
+        },
+        "photo": {
+          "description": "The button with the light for pictures.",
+          "type": "boolean"
+        },
+        "updates": {
+          "description": "The search for new firmware.",
+          "type": "boolean"
+        }
+      }
+    },
     "effects": {
       "description": "Weather the lights can play.",
       "type": "array",

@@ -57,6 +57,7 @@ export async function start(root, request, speak = (l) => { setLang(l); location
   const tankOf = () => { const x = picked.get(); return x && x !== 'own' ? x : habitatOf({ kind: device.kind, id: device.id, outputs, habitat: device.habitat, tank: device.tank }); };
   Object.assign(device, apart(device.tank)); const look = () => wear(device, logo); look();
   const name = (id) => t(by[id]?.label ?? id), tint = (f) => css(colourOf(f).map((v) => 0.22 + v * 0.78));
+  const has = (feature) => device.features?.[feature] !== false;
   let state = null, day = [], saved = '[]', plan = () => ({}), phases = [], updates = [], held = null, timer, page = 'home';
 
   const main = el('main'), said = el('p', { className: 'note' }), fault = el('p', { className: 'fault', hidden: true });
@@ -198,13 +199,13 @@ export async function start(root, request, speak = (l) => { setLang(l); location
       return [
         el('section', { className: 'tank' }, ...water(), brand(), sky, el('div', { className: 'head' }, el('div', {}, mode, title, since), power), ...(channels.children.length ? [channels] : []), ...(lamps.length ? strip() : [])),
         next, back(),
-        ...(dimmers.length ? [el('div', { className: 'tiles' }, ...['clouds', 'storm'].filter((e) => effects.includes(e)).map((e) => tile(e, word(e), e === 'clouds' ? '30 min' : '20 min', () => effect(e, e === 'clouds' ? 30 : 20))), tile('photo', t('Photo light'), '3 min', photo))] : []),
+        ...(dimmers.length ? [el('div', { className: 'tiles' }, ...['clouds', 'storm'].filter((e) => effects.includes(e)).map((e) => tile(e, word(e), e === 'clouds' ? '30 min' : '20 min', () => effect(e, e === 'clouds' ? 30 : 20))), ...(has('photo') ? [tile('photo', t('Photo light'), '3 min', photo)] : []))] : []),
         el('div', { className: 'vitals' }, ...readings.map(vital), ...(by.rssi ? [vital(by.rssi)] : []))
       ];
     },
     colour: () => [
       el('h1', { className: 'page', textContent: t(lamps.length ? 'Colour' : 'Outputs') }),
-      ...(lamps.length ? [...(tankOf() === 'none' ? [] : [habitat()]), el('section', { className: 'tank low' }, el('div', {}, ...lamps.map(control)))] : []),
+      ...(lamps.length ? [...(tankOf() === 'none' || !has('preview') ? [] : [habitat()]), el('section', { className: 'tank low' }, el('div', {}, ...lamps.map(control)))] : []),
       back(),
       ...(effects.length ? [el('section', {}, el('h2', { textContent: t('Effects') }), el('div', { className: 'tiles' }, ...effects.map((e) => tile(e, word(e), '', () => effect(e, 30)))))] : []),
       ...part(t('Other outputs'), others, control)
@@ -277,8 +278,8 @@ export async function start(root, request, speak = (l) => { setLang(l); location
         el('h1', { className: 'page', textContent: t('Options') }), ...identity(), ...part(t('Light settings'), light, control),
         ...(by.mode ? [...part(t('Device'), [by.mode], control), ...(others.length ? [el('p', { className: 'note', textContent: t('Off mode also stops heaters and pumps.') })] : [])] : []), ...part(t('More'), unknown, control),
         el('div', { className: 'row' }, el('span', { textContent: t('Language') }), choose),
-        ...(lamps.length ? [el('div', { className: 'row' }, el('span', { textContent: t('Tank in the preview') }), tank)] : []),
-        ...manage({ el, t, request, drawn: device.nickname !== undefined && lamps.length > 0, icon: () => device.icon, redrawn: async () => { Object.assign(device, apart((await request('GET', '/api/profile')).profile?.tank)); picked.set('own'); open('options'); } }),
+        ...(lamps.length && has('preview') ? [el('div', { className: 'row' }, el('span', { textContent: t('Tank in the preview') }), tank)] : []),
+        ...manage({ el, t, request, drawn: device.nickname !== undefined && lamps.length > 0 && has('preview'), icon: () => device.icon, redrawn: async () => { Object.assign(device, apart((await request('GET', '/api/profile')).profile?.tank)); picked.set('own'); open('options'); } }),
         el('p', { className: 'note', textContent: `${t('{0}, firmware {1}.', device.id, device.fw)} ${t('Based on Heliarch by MadeinTaly, AGPL-3.0.')}` })
       ];
     }

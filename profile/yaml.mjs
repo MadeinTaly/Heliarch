@@ -42,7 +42,7 @@ export function readTank(text) {
 }
 
 // Every exported file reads in the same order: who it is, how it looks, what is wired, what it does, how it connects.
-export const ORDER = ['$schema', 'heliarch', 'id', 'name', 'nickname', 'kind', 'habitat', 'tank', 'theme', 'board', 'channels', 'outputs', 'lamp', 'expanders', 'sensors', 'cooling', 'controls', 'protections', 'buttons', 'watch', 'schedule', 'presets', 'effects', 'moon', 'year', 'cycles', 'firmware'];
+export const ORDER = ['$schema', 'heliarch', 'id', 'name', 'nickname', 'kind', 'habitat', 'tank', 'theme', 'board', 'channels', 'outputs', 'lamp', 'expanders', 'sensors', 'cooling', 'controls', 'protections', 'buttons', 'watch', 'schedule', 'presets', 'features', 'effects', 'moon', 'year', 'cycles', 'firmware'];
 
 // One line for each output, sensor and point, as in the example profiles.
 export function toYaml(source) {

@@ -54,6 +54,7 @@ const face = (emblem, logo) => (picture(emblem) ? emblem : new URL(emblem ? `${e
 export function dress(look, logo) {
   const theme = Object.hasOwn(THEMES, look.theme ?? '') ? look.theme : 'heliarch', { bar } = THEMES[theme], nick = (look.nickname ?? '').toLocaleUpperCase(), emblem = emblemOf(look), title = nick ? `Heliarch ${nick}` : 'Heliarch';
   document.documentElement.dataset.theme = theme;
+  document.documentElement.dataset.off = Object.entries(look.features ?? {}).filter(([, on]) => on === false).map(([k]) => k).join(' '); // hidden by the style sheet
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', bar);
   install(emblem, bar, title, logo);
   return { nick, emblem: emblem && face(emblem, logo), title };

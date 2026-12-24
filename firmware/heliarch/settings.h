@@ -20,4 +20,4 @@
   X(nickname, "nick", 64, nicknameOk, "without quotes, backslashes or <>", "") \
   X(theme, "theme", 15, themeOk, "lower case letters", "")
 // An import replaces these: the profile says them.
-#define SETTINGS_IN_PROFILE "gamma", "pwmhz", "mqtt", "uiurl", "tz", "tzname", "nick", "theme"
+#define SETTINGS_IN_PROFILE "gamma", "fxon", "pwmhz", "mqtt", "uiurl", "tz", "tzname", "nick", "theme"
