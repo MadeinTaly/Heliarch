@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { makeFish, reefFish } from './fish.mjs';
 import { habitatMaterial, rnd } from './materials.mjs';
-import { geometryOf, ground, lander } from './parts.mjs';
+import { geometryOf, ground, keepIn, lander } from './parts.mjs';
 
 const hex = (c) => new THREE.Color(c);
 // Living colours: skin, growing tips, and what glows under blue light.
@@ -38,7 +38,7 @@ export async function reef({ U, models, base, W, D, chance }) {
   for (const [id, list] of Object.entries(byScan)) {
     const g = geometry(id), m = new THREE.InstancedMesh(g, id === 'cervello' ? brain : skin, list.length), colours = [[], [], []];
     list.forEach(([, x, z, s, ry, tone], i) => {
-      const { y, n } = land(x, z); const squat = id === 'cervello' ? 0.62 : 1; spot.position.set(x, y - (id === 'cervello' ? 0.2 : 0.045) * s, z); spot.quaternion.identity().slerp(lean.setFromUnitVectors(up, n), 0.35); spot.rotateY(ry); spot.scale.set(s, s * squat, s); spot.updateMatrix(); m.setMatrixAt(i, spot.matrix);
+      const { y, n } = land(x, z); const squat = id === 'cervello' ? 0.62 : 1; spot.position.set(x, y - (id === 'cervello' ? 0.2 : 0.045) * s, z); spot.quaternion.identity().slerp(lean.setFromUnitVectors(up, n), 0.35); spot.rotateY(ry); spot.scale.set(s, s * squat, s); spot.updateMatrix(); m.setMatrixAt(i, keepIn([g], spot.matrix, W, D));
       SKIN[tone].forEach((c, k) => colours[k].push(...hex(c).toArray()));
     });
     ['aBase', 'aTip', 'aFluo'].forEach((a, k) => g.setAttribute(a, new THREE.InstancedBufferAttribute(new Float32Array(colours[k]), 3)));

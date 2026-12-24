@@ -1,5 +1,7 @@
-// Which habitat suits a profile.
-export function habitatOf({ kind, outputs = [], id = '' }) {
+// The habitats that can be drawn, and which one suits a profile that does not say. `none` is a lamp without a tank.
+export const HABITATS = { none: 'No tank', reef: 'Reef tank', planted: 'Planted tank', desert: 'Desert terrarium', gecko: 'Leopard gecko terrarium', rainforest: 'Rainforest vivarium', crested: 'Crested gecko vivarium', greenhouse: 'Greenhouse' };
+export function habitatOf({ kind, outputs = [], id = '', habitat }) {
+  if (habitat) return habitat;
   if (kind !== 'terrarium') return { marine: 'reef', greenhouse: 'greenhouse' }[kind] ?? 'planted';
   if (id.includes('gecko')) return 'gecko';
   return outputs.some((o) => o.role === 'mister') && !outputs.some((o) => o.role === 'heater') ? 'rainforest' : 'desert';

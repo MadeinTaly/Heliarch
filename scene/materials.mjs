@@ -16,17 +16,19 @@ export const rnd = (i) => { const x = Math.sin(i * 127.1 + 11.7) * 43758.5453; r
 let volume;
 export const uniforms = () => ({
   uT: { value: 0 }, uLight: { value: new THREE.Color() }, uWater: { value: new THREE.Color() }, uBlue: { value: 0 },
-  uCaustic: { value: 1 }, uWave: { value: 1 }, uHaze: { value: 0.35 }, uFront: { value: 1 }, uDepth: { value: 2 }, uWind: { value: 1 }, uNoise: { value: (volume ??= noiseVolume()) }, uNet: { value: null }
+  uCaustic: { value: 1 }, uWave: { value: 1 }, uHaze: { value: 0.35 }, uBox: { value: new THREE.Vector3(1, 1, 1) }, uWind: { value: 1 }, uNoise: { value: (volume ??= noiseVolume()) }, uNet: { value: null }
 });
 
 const HEAD = `
 precision highp sampler3D; uniform sampler3D uNoise; uniform sampler2D uNet;
-uniform float uT, uBlue, uCaustic, uWave, uHaze, uFront, uDepth; uniform vec3 uLight, uWater;
+uniform float uT, uBlue, uCaustic, uWave, uHaze; uniform vec3 uLight, uWater, uBox; // uBox: half the inside of the tank, standing on y = 0
 varying vec3 vW, vO;
 float hash3(vec3 p){ p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
 // Turned, so that the grid of the noise never lines up with a wall.
 const mat3 TURN = mat3(.36, .48, -.8, -.8, .6, 0., .48, .64, .6);
 float noise3(vec3 p){ return texture(uNoise, TURN * p / 8.).r; }
+// How far the light travels inside the tank before it leaves towards the eye, through whichever pane that is.
+float inside(vec3 p){ vec3 v = normalize(cameraPosition - p), t = (uBox - sign(v) * (p - vec3(0., uBox.y, 0.))) / max(abs(v), 1e-4); return max(min(t.x, min(t.y, t.z)), 0.); }
 float caustic(vec2 p){ return texture2D(uNet, p * .16).r * 2.2; }
 // Relief from the slope of the noise. It fades where a grain gets smaller than a pixel, or it would shimmer.
 vec3 rough(vec3 n, vec3 p, float k){ vec3 g = mat3(viewMatrix) * (((texture(uNoise, TURN * p / 8.).gba * 2. - 1.) * 2.) * TURN);
@@ -64,7 +66,7 @@ export function habitatMaterial(U, options = {}, { wet = false, baked = false, l
         reflectedLight.indirectDiffuse *= ao * ao; reflectedLight.directDiffuse *= .35 + .65 * ao; reflectedLight.directSpecular *= ao;
         ${wet ? 'reflectedLight.directDiffuse *= mix(1., .72 + 1.9 * caustic(vW.xz * 2.3 + vW.y * vec2(.5, .2)), uCaustic);' : ''}`)
       .replace('#include <opaque_fragment>', `#include <opaque_fragment>
-        { float d = clamp((uFront - vW.z) / uDepth, 0., 1.); gl_FragColor.rgb = mix(gl_FragColor.rgb, uWater, 1. - exp(-d * uHaze * ${wet ? '1.' : '.35'})); }`);
+        { float d = min(inside(vW) / (2. * uBox.z), 1.3); gl_FragColor.rgb = mix(gl_FragColor.rgb, uWater, 1. - exp(-d * uHaze * ${wet ? '1.' : '.35'})); }`);
   };
   m.customProgramCacheKey = () => [wet, baked, living, sway, stiff, paint, bumps, vertex, head].join('|');
   return m;

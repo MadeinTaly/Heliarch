@@ -10,7 +10,7 @@ import { reef } from './reef.mjs';
 
 export { mix };
 export const W = 4.4, H = 2.15, D = 1.9, LEVEL = 1.98;
-const BUILD = { reef, planted, desert, gecko, rainforest, crested, greenhouse };
+const BUILD = { none: async () => ({ group: new THREE.Group(), wet: false }), reef, planted, desert, gecko, rainforest, crested, greenhouse };
 const ROOM = new THREE.Color(0x0a1230);
 
 export function createHabitat(canvas, { base = 'scene/', still = false, compact = false, chance = Math.random } = {}) {
@@ -50,17 +50,20 @@ export function createHabitat(canvas, { base = 'scene/', still = false, compact 
 
   // Rimless glass: only its polished edges and one reflection can be seen.
   const edge = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.32 }), t = 0.022;
-  const bar = (w, h, d, x, y, z) => mesh(new THREE.BoxGeometry(w, h, d), edge, x, y, z);
-  for (const x of [-W / 2, W / 2]) { bar(t, H, t, x, H / 2, D / 2); bar(t, H, t, x, H / 2, -D / 2); bar(t, t, D, x, H, 0); }
+  const bar = (w, h, d, x, y, z) => mesh(new THREE.BoxGeometry(w, h, d), edge, x, y, z, cabinet); // glass and furniture come and go together
+  for (const x of [-W / 2, W / 2]) { bar(t, H, t, x, H / 2, D / 2); bar(t, H, t, x, H / 2, -D / 2); bar(t, t, D, x, H, 0); bar(t, t * 0.6, D, x, 0.012, 0); }
   bar(W, t, t, 0, H, D / 2); bar(W, t, t, 0, H, -D / 2); bar(W, t * 0.6, t, 0, 0.012, D / 2);
-  const glass = mesh(new THREE.PlaneGeometry(W, H), shader(U, FLAT, 'void main(){ float d = vU.x * 1.5 + vU.y; float a = smoothstep(.42, .5, d) * smoothstep(.74, .62, d) + .6 * smoothstep(.8, .83, d) * smoothstep(.9, .86, d); gl_FragColor = vec4(vec3(.8, .87, 1.), a * .035 * smoothstep(0., .9, vU.y)); }'), 0, H / 2, D / 2 + 0.012);
+  const glass = mesh(new THREE.PlaneGeometry(W, H), shader(U, FLAT, 'void main(){ float d = vU.x * 1.5 + vU.y; float a = smoothstep(.42, .5, d) * smoothstep(.74, .62, d) + .6 * smoothstep(.8, .83, d) * smoothstep(.9, .86, d); gl_FragColor = vec4(vec3(.8, .87, 1.), a * .035 * smoothstep(0., .9, vU.y)); }'), 0, H / 2, D / 2 + 0.012, cabinet);
   glass.renderOrder = 9;
-  // Through the front pane the other sides show only what fills the tank: water, or the dark of the back.
-  const pane = new THREE.ShaderMaterial({ uniforms: U, side: THREE.DoubleSide, vertexShader: FLAT, fragmentShader: `uniform vec3 uWater, uLight; varying vec2 vU; varying vec3 vW;
-    void main(){ float y = clamp(vW.y / 2., 0., 1.); vec3 c = uWater * (.3 + .95 * pow(y, 1.6)) + uLight * .1 * pow(y, 5.); c *= .62 + .38 * smoothstep(-.95, .95, vW.z) + .1; gl_FragColor = vec4(c, 1.);
+  // The back is painted. The sides are clear: a veil of water from inside, a faint reflection from outside.
+  const pane = (o) => new THREE.ShaderMaterial({ uniforms: U, vertexShader: FLAT, fragmentShader: `uniform vec3 uWater, uLight; varying vec2 vU; varying vec3 vW;
+    void main(){ float y = clamp(vW.y / 2., 0., 1.); vec3 c = uWater * (.3 + .95 * pow(y, 1.6)) + uLight * .1 * pow(y, 5.); c *= .72 + .38 * smoothstep(-.95, .95, vW.z); float a = 1.;
+    ${o.transparent ? 'if ((cameraPosition.x - vW.x) * vW.x > 0.) { float d = vU.x * .9 + vU.y; c = vec3(.8, .87, 1.) * uLight; a = .02 + .035 * smoothstep(.5, .6, d) * smoothstep(.95, .8, d); } else a = .62;' : ''}
+    gl_FragColor = vec4(c, a);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
-    }` }), panes = [mesh(new THREE.PlaneGeometry(W, LEVEL), pane, 0, LEVEL / 2, -D / 2 + 0.004), ...[-1, 1].map((k) => { const m = mesh(new THREE.PlaneGeometry(D, LEVEL), pane, k * (W / 2 - 0.004), LEVEL / 2, 0); m.rotation.y = Math.PI / 2; return m; })];
+    }`, ...o }), clear = pane({ transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  const panes = [mesh(new THREE.PlaneGeometry(W, LEVEL), pane({}), 0, LEVEL / 2, -D / 2 + 0.004), ...[-1, 1].map((k) => { const m = mesh(new THREE.PlaneGeometry(D, LEVEL), clear, k * (W / 2 - 0.004), LEVEL / 2, 0); m.rotation.y = Math.PI / 2; return m; })];
 
   // Water: the surface seen from below, shafts of light, specks that give it depth.
   const water = new THREE.Group(); scene.add(water);
@@ -72,7 +75,9 @@ export function createHabitat(canvas, { base = 'scene/', still = false, compact 
       #include <colorspace_fragment>
     }`, { side: THREE.DoubleSide, uniforms: { ...U, uRain: (U.uRain = { value: 0 }) } }), 0, LEVEL, 0, water);
   top.rotation.x = -Math.PI / 2; top.renderOrder = 3;
-  mesh(new THREE.PlaneGeometry(W - 0.03, 0.02), shader(U, FLAT, 'void main(){ gl_FragColor = vec4(uLight * .9 + .06, .6); }'), 0, LEVEL, D / 2 + 0.004, water).renderOrder = 8;
+  const brim = shader(U, FLAT, 'void main(){ gl_FragColor = vec4(uLight * .9 + .06, .6); }', { side: THREE.DoubleSide });
+  mesh(new THREE.PlaneGeometry(W - 0.03, 0.02), brim, 0, LEVEL, D / 2 + 0.004, water).renderOrder = 8;
+  for (const k of [-1, 1]) { const m = mesh(new THREE.PlaneGeometry(D - 0.03, 0.02), brim, k * (W / 2 + 0.004), LEVEL, 0, water); m.rotation.y = Math.PI / 2; m.renderOrder = 8; }
   const shafts = new THREE.Group(); water.add(shafts);
   const shaft = shader(U, FLAT, 'void main(){ float x = vW.x * 2.1 + vW.z * 3. - (1. - vU.y) * .5; float s = noise3(vec3(x, uT * .13, vW.z * 9.)) * noise3(vec3(x * 2.7 + 7., uT * .21, vW.z)); s = smoothstep(.18, .62, s); gl_FragColor = vec4(uLight * s * pow(vU.y, 1.3) * smoothstep(0., .12, vU.x) * smoothstep(1., .88, vU.x) * .34 * uCaustic, 1.); }', { blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
   for (const z of [-0.6, -0.15, 0.3, 0.7]) mesh(new THREE.PlaneGeometry(W - 0.08, LEVEL - 0.05), shaft, 0, LEVEL / 2, z, shafts).renderOrder = 5;
@@ -127,7 +132,7 @@ export function createHabitat(canvas, { base = 'scene/', still = false, compact 
     if (next !== name) return; // another habitat was chosen while this one loaded
     if (life) { scene.remove(life.group); life.group.traverse((o) => { if (o.isInstancedMesh) o.dispose(); o.geometry?.dispose(); for (const m of [o.material].flat()) { m?.map?.dispose(); m?.dispose?.(); } }); }
     life = set; scene.add(life.group); life.group.traverse((o) => { if (o.isMesh && o.userData.shade !== false) o.castShadow = o.receiveShadow = true; });
-    water.visible = life.wet; air.visible = !life.wet; dome.visible = heat.visible = ['desert', 'gecko'].includes(name); for (const p of panes) p.visible = life.wet; U.uFront.value = D / 2; U.uDepth.value = D; renderer.shadowMap.needsUpdate = true; dirty = true; seenState = ''; if (state) set3(state);
+    cabinet.visible = name !== 'none'; water.visible = life.wet; air.visible = !life.wet && cabinet.visible; dome.visible = heat.visible = ['desert', 'gecko'].includes(name); for (const p of panes) p.visible = life.wet; U.uBox.value.set(W / 2, H / 2, D / 2); renderer.shadowMap.needsUpdate = true; dirty = true; seenState = ''; if (state) set3(state);
   }
 
   const tint = new THREE.Color(), pure = new THREE.Color();

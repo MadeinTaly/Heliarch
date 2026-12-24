@@ -13,8 +13,21 @@ export function ground(U, { W, D, height, map = null, repeat = 3, wet = false, p
   if (map) { map.wrapS = map.wrapT = THREE.RepeatWrapping; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; }
   for (let i = 0; i < p.count; i++) { p.setY(i, height(p.getX(i), p.getZ(i))); uv.setXY(i, p.getX(i) / repeat, p.getZ(i) / repeat); }
   g.computeVertexNormals(); const m = habitatMaterial(U, { map, roughness }, { wet, paint, bumps }); group.add(new THREE.Mesh(g, m));
-  const c = new THREE.PlaneGeometry(W - 0.05, 1, 110, 1), q = c.attributes.position, v = c.attributes.uv; for (let i = 0; i < q.count; i++) { q.setY(i, q.getY(i) > 0 ? height(q.getX(i), D / 2 - 0.025) : 0.004); v.setXY(i, q.getX(i) / repeat, q.getY(i) / repeat); }
-  const front = new THREE.Mesh(c, habitatMaterial(U, { map, roughness }, { wet, paint: `${paint} diffuseColor.rgb *= .55 + .45 * smoothstep(0., .2, vW.y);` })); front.position.z = D / 2 - 0.026; group.add(front); return group;
+  // The cut of the soil against the glass, on the three sides that can be seen.
+  const cut = habitatMaterial(U, { map, roughness }, { wet, paint: `${paint} diffuseColor.rgb *= .55 + .45 * smoothstep(0., .2, vW.y);` }), x = W / 2 - 0.025, z = D / 2 - 0.026;
+  for (const [length, turn, at] of [[W - 0.05, 0, (s) => [s, z]], [D - 0.05, Math.PI / 2, (s) => [x, -s]], [D - 0.05, -Math.PI / 2, (s) => [-x, s]]]) {
+    const c = new THREE.PlaneGeometry(length, 1, 110, 1), q = c.attributes.position, v = c.attributes.uv;
+    for (let i = 0; i < q.count; i++) { const s = q.getX(i); q.setY(i, q.getY(i) > 0 ? height(...at(s)) : 0.004); v.setXY(i, s / repeat, q.getY(i) / repeat); }
+    const side = new THREE.Mesh(c, cut), [px, pz] = at(0); side.position.set(px, 0, pz); side.rotation.y = turn; group.add(side);
+  }
+  return group;
+}
+// The glass is clear on every side: what sticks out of it is moved in by as much.
+export function keepIn(parts, matrix, W, D, gap = 0.03) {
+  const box = new THREE.Box3(), v = new THREE.Vector3(), e = matrix.elements;
+  for (const g of parts) for (let p = g.attributes.position, i = 0; i < p.count; i++) box.expandByPoint(v.fromBufferAttribute(p, i).applyMatrix4(matrix));
+  for (const [axis, half] of [['x', W / 2 - gap], ['z', D / 2 - gap]]) e[axis === 'x' ? 12 : 14] += Math.max(0, -half - box.min[axis]) - Math.max(0, box.max[axis] - half);
+  return matrix;
 }
 // Finds the height and the slope under a point, on whatever has been laid so far.
 export function lander(solid, height, top = 1.9) {

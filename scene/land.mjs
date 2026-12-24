@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { makeFish } from './fish.mjs';
 import { habitatMaterial, rnd } from './materials.mjs';
-import { blades, geometryOf, ground, lander } from './parts.mjs';
+import { blades, geometryOf, ground, keepIn, lander } from './parts.mjs';
 
 const texture = (base, name) => new THREE.TextureLoader().loadAsync(`${base}models/${name}.webp`);
 const MOSS = 'float up = smoothstep(.1, .75, normalize(cross(dFdx(vW), dFdy(vW))).y); float m = smoothstep(.38, .62, noise3(vW * 5.) * .55 + up * .5); diffuseColor.rgb = mix(diffuseColor.rgb * .8, vec3(.075, .14, .025) * (.6 + .9 * noise3(vW * 45.)), m * .92);';
@@ -19,9 +19,9 @@ async function landscape({ U, models, base, W, H, D }, { set, wet = false, soil,
     const m = new THREE.Mesh(geometryOf(o), habitatMaterial(U, { map: o.material.map, roughness: 0.95 }, { wet, baked: true, paint: moss ? MOSS : '', bumps: 'normal = rough(normal, vO * 38., .35);' }));
     m.position.set(x, y ?? land(x, z).y - 0.05, z); m.rotation.set(...turn); m.scale.set(...[size].flat().length === 3 ? size : [size, size, size]); m.updateMatrixWorld(); group.add(m); solid.push(m);
   }
-  for (const { id, list, sway = 0.05 } of plants) for (const o of meshes(id)) {
-    const m = new THREE.InstancedMesh(geometryOf(o), habitatMaterial(U, { map: o.material.map, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.6 }, { wet, baked: true, sway, stiff: 1.4, paint: 'diffuseColor.rgb *= 1.35; glow = diffuseColor.rgb * uLight * .1 * ao;' }), list.length);
-    list.forEach(([x, z, s, ry = 0, y = null, tilt = 0], i) => { spot.position.set(x, y ?? land(x, z).y - 0.02, z); spot.rotation.set(tilt, ry, 0); spot.scale.setScalar(s); spot.updateMatrix(); m.setMatrixAt(i, spot.matrix); }); group.add(m);
+  for (const { id, list, sway = 0.05 } of plants) for (const [k, o] of meshes(id).entries()) {
+    const parts = meshes(id).map(geometryOf), m = new THREE.InstancedMesh(parts[k], habitatMaterial(U, { map: o.material.map, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.6 }, { wet, baked: true, sway, stiff: 1.4, paint: 'diffuseColor.rgb *= 1.35; glow = diffuseColor.rgb * uLight * .1 * ao;' }), list.length);
+    list.forEach(([x, z, s, ry = 0, y = null, tilt = 0], i) => { spot.position.set(x, y ?? land(x, z).y - 0.02, z); spot.rotation.set(tilt, ry, 0); spot.scale.setScalar(s); spot.updateMatrix(); m.setMatrixAt(i, keepIn(parts, spot.matrix, W, D)); }); group.add(m);
   }
   if (animal) for (const [id, x, z, s, ry, y = null] of animal) {
     const g = geometryOf(animals[id]); g.setAttribute('color', g.attributes.bake); g.deleteAttribute('bake');
