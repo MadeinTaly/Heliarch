@@ -12,27 +12,53 @@ cycle change at run time, and an export returns the profile with the values in u
 Only the identity, `board` and at least one output or sensor are required. A device may have no lamp, no fan, no
 sensor or no output. What is absent from the profile MUST be absent from fields, API and UI.
 
+The sections answer five questions, in this order. An export always writes them so.
+
 | Section | Content |
 |---|---|
+| | **Who it is** |
 | `id`, `name`, `nickname`, `kind` | identity, see [Names](#names); `id` is the default and MUST be changeable per unit, so two equal devices can share a network |
-| `board` | `model`, one of [boards.json](boards.json), or just `chip` for a board not listed there. With a model, pins may be written as printed on the board: `pin: D5` |
-| `expanders` | optional: I²C PWM boards for more channels than the chip has |
-| `channels` | the short way to describe lights: one `{pin, color}` for each PWM channel, as many as are wired. `color` is a name (`red`, `royal blue`, `warm white`…), a wavelength (`660nm`) or a white (`4000K`); `name`, `freq_hz`, `max_duty` and `max_w` are optional. Each becomes an entry of `outputs`, and a missing schedule becomes a plain day to start from |
+| | **How it looks in the app** |
 | `habitat` | optional: the sample tank the app draws, or `none` |
 | `tank` | optional: the keeper's own tank, drawn instead of the sample one. A drawing: it moves no output. Its words are in [skills/heliarch-tank](skills/heliarch-tank/SKILL.md) |
-| `theme` | optional: colours and emblem of the app, `heliarch`, `marine` or `discus` |
-| `outputs` | what the device drives: `pwm` (0–100 %) or `relay` (on/off), each with a `role` and a `safe` value, on a `pin` or on an expander `channel` |
+| `theme` | optional: colours and emblem, `heliarch`, `marine` or `discus` |
+| | **What is wired** |
+| `board` | `model`, one of [boards.json](boards.json), or just `chip` for a board not listed there. With a model, pins may be written as printed on the board: `pin: D5` |
+| `channels` | the lights, the short way: one `{pin, color}` for each PWM channel, as many as are wired. `color` is a name (`red`, `royal blue`, `warm white`…), a wavelength (`660nm`) or a white (`4000K`); `name` and `max_w` are optional. Each becomes an entry of `outputs`, and a missing schedule becomes a plain day to start from |
+| `outputs` | everything the device drives, the long way: `pwm` (0–100 %) or `relay` (on/off), each with a `role` and a `safe` value, on a `pin` or on an expander `channel` |
+| `lamp` | optional: what all the lights share, see [The lamp](#the-lamp) |
+| `expanders` | optional: I²C PWM boards for more channels than the chip has |
 | `sensors` | what it measures, with the valid range and the age after which a reading is stale |
+| `cooling` | optional: the fan of the lamp and the temperature it keeps |
 | `controls` | automatic loops: one sensor holds one output between `low` and `high` |
 | `protections` | limits that override everything else |
+| `buttons` | optional: push buttons to ground. Short press: lights off, or back to the day. Held 10 s: Wi-Fi and password are forgotten and the setup network opens |
+| `watch` | optional: pins only listened to, never driven |
+| | **What it does** |
 | `schedule` | the day: outputs it drives and default points |
-| `year` | optional: day length and intensity through the seasons |
 | `presets` | optional: named light days |
 | `effects` | optional: weather the lights can play |
 | `moon` | optional: night light that follows the lunar phase, as each light's value at full moon |
-| `relay` | optional: `{pin, active_low}`, the relay or transistor that feeds all the lights, as on many WLED controllers. It closes with the first light and opens 10 s after the last one |
-| `buttons` | optional: push buttons to ground. Short press: lights off, or back to the day. Held 10 s: Wi-Fi and password are forgotten and the setup network opens |
+| `year` | optional: day length and intensity through the seasons |
 | `cycles` | optional: intensity programmes lasting days, such as acclimation or blackout |
+| | **How it connects** |
+| `firmware` | optional: network, broker, time zone, and the names Home Assistant shows |
+
+### The lamp
+
+```yaml
+lamp: {freq_hz: 19531, gamma: 2.45, relay: {pin: 12}}
+```
+
+| Key | Content | If missing |
+|---|---|---|
+| `freq_hz` | PWM frequency, 100 to 40000. How to choose it: [hardware.md](references/hardware.md#chips) | 1000 |
+| `gamma` | exponent between a value and its power: 1 is straight, 2.2 to 2.5 looks even to the eye | 1 |
+| `max_duty` | highest duty in %, for drivers that switch off near 100 | 100 |
+| `relay` | `{pin, active_low}`: the relay or transistor that feeds all the lights, as on many WLED controllers. It closes with the first light and opens 10 s after the last one | none |
+
+One light may say otherwise on its own line, where the firmware can do it; [firmware/](firmware/README.md) has one timer and
+one curve for all, and refuses it. Older profiles repeat these on every light, or have `relay` on its own: they are read as before and exported in this form.
 
 ### Names
 
@@ -46,20 +72,26 @@ Each name has one reader. When two seem to say the same thing, this table decide
 | `firmware.topic`, `hostname`, `access_point` | `reef` | MQTT, the local network, the setup Wi-Fi; `id` when missing | changing `topic` breaks the history in Home Assistant |
 | `firmware.title` | `Reef` | title of the emergency page, only without a `nickname` | rarely needed |
 
-### How a profile is read
+### From the file to the lights
 
-1. The checker compares it with [profile.schema.json](profile.schema.json): an unknown key or a wrong type is an error, never ignored.
-2. The rules a schema cannot express follow: pins free and safe for the chip, protections, values that cross.
-3. It is compiled into a small `config` of numbers and pins, the only part the firmware interprets. The profile travels
-   next to it, stored as it is and handed back to the app: `habitat`, `tank`, `cycles` labels and notes are for the app alone.
-4. The device checks `config` again by itself, for its own chip. If anything is wrong it changes nothing.
-5. What people change later (`nickname`, `theme`, `tank`, the day, intensity, time zone, broker) is stored apart and wins over the profile
-   until the next import. An export merges the two.
+Each step is one file of [profile/](profile), used by the command line, the apps and the simulator alike.
 
-An export always writes the keys in the same order: who it is, how it looks, what is wired, what it does, how it connects.
+| Step | File | What happens |
+|---|---|---|
+| read | `read.mjs` | the short forms are spelled out: every light an output, every default filled in, every label a GPIO |
+| check | `check.mjs` | an unknown key or a wrong type is an error, never ignored; then pins free and safe for the chip, protections, points of the day |
+| compile | `compile.mjs` | a small `config` of numbers and pins: the only part the firmware interprets |
+| describe | `describe.mjs` | the fields that apps and Home Assistant see |
+| write | `yaml.mjs` | the export, always in the same order |
 
-Optional output properties: `freq_hz`, the PWM frequency (100 to 40000, 1000 if missing; how to choose it: [hardware.md](references/hardware.md#chips)); `gamma`, the exponent between a value and its power (1 is straight, 2.2 to 2.5 looks even to the eye, the same for all lights); `min_duty`, the duty in % at which the load starts, onto which values
-above 0 are mapped; `max_on_s`, the longest continuous time on, whatever turned it on. `max_w` is the power at 100 %. A `heater` MUST name in
+The profile itself travels next to `config`, stored as it is and handed back to the app: drawing, labels and notes are for the app
+alone. The device checks `config` again by itself, for its own chip, and changes nothing if anything is wrong.
+
+**What people change later** is listed once, in `profile/settings.mjs`: name, limits, usual value, place in the profile. The
+firmware, the export and the pretend devices all come from that table. A change is stored on the device and wins over the profile
+until the next import, which replaces it; an export merges the two. The day and the drawing follow the same rule.
+
+Optional output properties: `min_duty`, the duty in % at which the load starts, onto which values above 0 are mapped; `max_on_s`, the longest continuous time on, whatever turned it on. `max_w` is the power at 100 %. A `heater` MUST name in
 `cutoff` the independent device that stops it, and needs a protection with `on_stale`. `note` is free text for driver,
 voltage and fuse. Several `ds18b20` may share a pin when each has its `rom`.
 

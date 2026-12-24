@@ -1,7 +1,7 @@
 /* global PROFILES */
 // The page of a device without configuration: a profile in, and it becomes that device.
 import { parse } from 'yaml';
-import { fromYaml } from './config.mjs';
+import { fromYaml } from '../profile/yaml.mjs';
 import { t } from './i18n.mjs';
 import { back, send } from './update.mjs';
 

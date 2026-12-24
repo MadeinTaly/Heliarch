@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { compile, header, steps } from './header.mjs';
-import { check } from './core.mjs';
+import { compile, header, steps } from '../profile/compile.mjs';
+import { check } from '../profile/check.mjs';
 
 const lights = [{ id: 'a' }, { id: 'b' }];
 const profile = () => ({

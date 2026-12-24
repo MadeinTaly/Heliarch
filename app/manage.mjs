@@ -1,6 +1,6 @@
 // Configuration and updates, as in the options page of any device: export, import, update, go back.
-import { resolve } from '../tools/core.mjs';
-import { fromYaml, readTank, toYaml } from '../web/config.mjs';
+import { resolve } from '../profile/read.mjs';
+import { fromYaml, readTank, toYaml } from '../profile/yaml.mjs';
 import { available, back, install } from '../web/update.mjs';
 
 // `drawn`: the device can keep a drawing of its tank; `redrawn` is told when it changes.

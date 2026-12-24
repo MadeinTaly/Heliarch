@@ -6,10 +6,11 @@ name: Reef lamp
 kind: marine
 board: {model: esp32-c3-supermini, led: 8}
 outputs:
-  - {id: amber, key: A, label: Amber, type: pwm, role: light, pin: 0, safe: 0, peak_nm: 597, max_w: 11, freq_hz: 1000, max_duty: 95}
-  - {id: blue, key: B, label: Blue, type: pwm, role: light, pin: 6, safe: 0, peak_nm: 470, max_w: 60, freq_hz: 1000, max_duty: 95}
-  - {id: white, key: W, label: White, type: pwm, role: light, pin: 20, safe: 0, cct_k: 10000, max_w: 70, freq_hz: 1000, max_duty: 95}
+  - {id: amber, key: A, label: Amber, type: pwm, role: light, pin: 0, safe: 0, peak_nm: 597, max_w: 11}
+  - {id: blue, key: B, label: Blue, type: pwm, role: light, pin: 6, safe: 0, peak_nm: 470, max_w: 60}
+  - {id: white, key: W, label: White, type: pwm, role: light, pin: 20, safe: 0, cct_k: 10000, max_w: 70}
   - {id: fan, label: Fan, type: pwm, role: fan, driver: tc664, sda: 21, scl: 5, address: "0x1B", safe: 100, min_on: 35, max_w: 2.6}
+lamp: {freq_hz: 1000, max_duty: 95}
 sensors:
   - {id: lamp_temp, label: Temperature, role: temperature, driver: tcn75a, sda: 21, scl: 5, address: "0x48", unit: °C, min: 0, max: 125, stale_s: 10}
 cooling: {sensor: lamp_temp, output: fan, target: 40, max_target: 45, from: 35, full: 45}

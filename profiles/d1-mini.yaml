@@ -6,7 +6,7 @@ name: Small tank
 kind: freshwater
 board: {model: d1-mini}
 outputs:
-  - {id: white, label: White, type: pwm, role: light, pin: D5, safe: 0, freq_hz: 1000, cct_k: 6500, max_w: 20}
+  - {id: white, label: White, type: pwm, role: light, pin: D5, safe: 0, cct_k: 6500, max_w: 20}
   - {id: heater, label: Heater, type: relay, role: heater, pin: D6, safe: false, max_w: 50, cutoff: independent thermostat in series}
 sensors:
   - {id: water_temp, label: Water, role: temperature, driver: ds18b20, pin: D2, unit: °C, min: -10, max: 110, stale_s: 30}

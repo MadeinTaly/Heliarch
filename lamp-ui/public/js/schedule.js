@@ -15,18 +15,18 @@ Pages.schedule = function (ctx) {
   }).concat([{ key: 'F', type: 'toggle', label: 'Dissolvenza', default: true },
     { key: 'T', type: 'toggle', label: 'Temporizzata', default: false },
     { key: 'I', type: 'number', label: 'Entrata', min: 0, max: 720, step: 5, default: 0 },
-    { key: 'O', type: 'number', label: 'Uscita', min: 0, max: 720, step: 5, default: 0 },
-    { key: 'X', type: 'select', label: 'Effetto', default: '', options: [['', 'Nessuno'], ['clouds', 'Nuvole'], ['rain', 'Pioggia'],
+    { key: 'O', type: 'number', label: 'Uscita', min: 0, max: 1440, step: 5, default: 0 },
+    { key: 'X', type: 'select', label: 'Tipo', default: '', options: [['', 'Nessuno'], ['clouds', 'Nuvole'], ['rain', 'Pioggia'],
       ['lightning', 'Fulmini'], ['storm', 'Temporale'], ['ripple', 'Riflessi'], ['fog', 'Nebbia'], ['moon', 'Fase lunare']].map(function (o) { return { value: o[0], label: o[1] }; }) },
-    { key: 'XI', type: 'range', label: 'Intensità', min: 0, max: 100, step: 1, unit: '%', default: 50 },
+    { key: 'XI', type: 'range', label: 'Forza', min: 0, max: 100, step: 1, unit: '%', default: 50 },
     { key: 'XS', type: 'range', label: 'Velocità', min: 0, max: 100, step: 1, unit: '%', default: 50 }]);
-  // Fade e' un interruttore; Temporizzata (sotto Fade) apre i minuti di rampa in entrata/uscita.
+  // F, T, I e O sono i campi salvati nelle giornate; a schermo diventano due scelte, le rampe all'inizio e alla fine (rampField).
   // La libreria non ha campi condizionali: li disegna la pagina e li nasconde lei.
   // Sezioni richiudibili (Colore, Dissolvenza, Effetto): l'intestazione sta sopra il primo campo del gruppo;
   // chiusa mostra un riassunto. Lo stato resta tra un dialog e l'altro.
-  var GROUP = { A: 'col', B: 'col', W: 'col', F: 'fade', T: 'fade', I: 'fade', O: 'fade', X: 'fx', XI: 'fx', XS: 'fx' };
-  var HEAD = { A: ['col', 'Colore'], F: ['fade', 'Dissolvenza'], X: ['fx', 'Effetto'] };
-  var closed = { col: false, fade: true, fx: true };
+  var GROUP = { A: 'col', B: 'col', W: 'col', I: 'fade', X: 'fx', XI: 'fx', XS: 'fx' };
+  var HEAD = { A: ['col', 'Colore'], I: ['fade', 'Rampa'], X: ['fx', 'Effetto'] };
+  var closed = { col: false, fade: false, fx: false };
   function withHead(row, k) {
     if (!HEAD[k]) return row;
     var g = HEAD[k][0], wrap = document.createElement('div'), h = document.createElement('button');
@@ -39,17 +39,15 @@ Pages.schedule = function (ctx) {
   }
   function syncFade(node) {
     var root = node.getRootNode(), q = function (k) { return root.querySelector('.sm-fade-' + k); };
-    var f = q('F'), t = q('T'), on = f && f.querySelector('input').checked, timed = on && t && t.querySelector('input').checked;
     var x = q('X'), fx = x && x.querySelector('select');
-    var vis = { A: 1, B: 1, W: 1, F: 1, T: on, I: timed, O: timed, X: 1, XI: fx && fx.value, XS: fx && fx.value };
+    var vis = { A: 1, B: 1, W: 1, I: 1, X: 1, XI: fx && fx.value, XS: fx && fx.value };
     Object.keys(vis).forEach(function (k) {
       var n = q(k), w = n && (HEAD[k] ? n : n.closest('.dr-field') || n);
       if (w) w.style.display = vis[k] && !closed[GROUP[k]] ? '' : 'none';
     });
     var val = function (k) { var n = q(k); return n ? n.querySelector('.sm-val').textContent : ''; };
-    var mins = function (k) { var n = q(k); return n ? n.querySelector('input').value + '′' : ''; };
     var sum = { col: val('A') + ' ' + val('B') + ' ' + val('W'),
-      fade: !on ? 'no' : timed ? mins('I') + ' / ' + mins('O') : 'sì',
+      fade: q('I') ? Array.prototype.map.call(q('I').querySelectorAll('select'), function (s) { return s.options[s.selectedIndex].text; }).join(' / ') : '',
       fx: fx ? fx.options[fx.selectedIndex].text : '' };
     Array.prototype.forEach.call(root.querySelectorAll('.sm-head'), function (h) {
       var g = h.dataset.g;
@@ -95,21 +93,33 @@ Pages.schedule = function (ctx) {
   function fadeField(ctx) {
     var k = ctx.field.key; if (k === 'X' || k === 'XI' || k === 'XS') return fxField(ctx);
     if (k === 'A' || k === 'B' || k === 'W') return channelField(ctx);
-    if ('FTIO'.indexOf(k) < 0) return null;
-    var row = document.createElement('label'), inp = document.createElement('input'), txt = document.createElement('span');
-    row.className = 'sm-fade sm-fade-' + k + (k === 'F' ? '' : ' sm-fade-sub'); txt.textContent = ctx.field.label;
-    if (k === 'F' || k === 'T') {
-      inp.type = 'checkbox'; inp.checked = !!ctx.value;
-      inp.onchange = function () { ctx.set(inp.checked, true); syncFade(row); };
-      row.append(inp, txt);
-    } else {
-      inp.type = 'number'; inp.min = 0; inp.max = 720; inp.step = 5; inp.inputMode = 'numeric'; inp.value = ctx.value;
-      inp.onchange = function () { inp.value = ctx.set(inp.value, true); };
-      var unit = document.createElement('span'); unit.textContent = 'min';
-      row.append(txt, inp, unit);
+    return 'FTIO'.indexOf(k) < 0 ? null : rampField(ctx);
+  }
+  // Le due rampe della fascia: nessuna, tot minuti, o tutta la fascia (solo in uscita, verso la prossima).
+  var saved = {};
+  function rampField(ctx) {
+    var k = ctx.field.key, gone = document.createElement('span'); saved[k] = ctx; gone.hidden = true;
+    if (k !== 'O') return gone;   // l'ultimo dei quattro li disegna tutti
+    var v = function (x) { return saved[x].value; }, on = !!v('F'), timed = on && !!v('T');
+    var first = timed ? Number(v('I')) || 0 : 0, last = !on ? 0 : !timed || Number(v('O')) >= 1440 ? 'full' : Number(v('O')) || 0;
+    var row = document.createElement('div'); row.className = 'sm-ramps sm-fade-I';
+    var name = function (m) { return !m ? 'Nessuna' : m === 'full' ? 'Tutta la fascia' : [m >= 60 && Math.floor(m / 60) + ' h', m % 60 && m % 60 + ' min'].filter(Boolean).join(' '); };
+    var pick = function (label, now, extra) {
+      var box = document.createElement('label'), sel = document.createElement('select'), list = [0, 5, 15, 30, 60, 90, 120, 180, 240];
+      if (now !== 'full' && list.indexOf(now) < 0) list.push(now);
+      list.sort(function (a, b) { return a - b; }).concat(extra).forEach(function (m) { sel.append(new Option(name(m), m)); });
+      sel.value = now; sel.setAttribute('aria-label', 'Rampa ' + label.toLowerCase()); sel.onchange = save; box.append(label, sel); row.append(box);
+      return sel;
+    };
+    var a = pick('Inizio', first, []), b = pick('Fine', last, ['full']);
+    function save() {
+      var full = b.value === 'full', in_ = Number(a.value), out = full ? 1440 : Number(b.value), any = full || in_ > 0 || out > 0;
+      var now = { T: any && !(full && !in_), F: any, I: in_, O: full && !in_ ? 0 : out };
+      // Senza T una fascia uguale a un tipo pronto torna quel tipo e perde i minuti: T si accende per prima e si spegne per ultima.
+      (now.T ? ['T', 'F', 'I', 'O'] : ['I', 'O', 'F', 'T']).forEach(function (k) { saved[k].set(now[k], true); }); syncFade(row);
     }
     setTimeout(function () { syncFade(row); });
-    return withHead(row, k);
+    return withHead(row, 'I');
   }
 
   function assetColor(a) {
@@ -169,6 +179,9 @@ Pages.schedule = function (ctx) {
     '.dr-slot-content{z-index:3;text-shadow:0 1px 3px rgb(0 10 40/.55)}.dr-track::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(90deg,rgb(0 12 44/.46),rgb(0 12 44/.36) 50%,transparent 85%)}.dr-track[data-orient=horizontal]::before{background:linear-gradient(rgb(0 12 44/.46) 30%,transparent 80%)}' +
     '.dr-track[data-orient=vertical] .dr-slot-content{align-items:flex-start!important;padding:.35rem .8rem!important}.dr-track[data-orient=vertical] :is(.dr-slot-time,.dr-slot-label){line-height:1.35rem}' +
     '.dr-slot-tail .dr-slot-time{opacity:.6}' +
+    // Fasce corte: riga piccola, e niente scritta dove non ci sta. Vedi fit().
+    '.dr-track[data-orient=vertical] .dr-slot[data-short] .dr-slot-content{padding-block:0!important}.dr-track[data-orient=vertical] .dr-slot[data-short] :is(.dr-slot-time,.dr-slot-label){font-size:.75rem!important;line-height:.85rem!important}.dr-slot[data-thin] .dr-slot-content{visibility:hidden}' +
+    '.sm-curve{display:block}@media (max-width:1023px){.dr-root{padding:.75rem!important;gap:.5rem!important}.dr-presets,.dr-toolbar{margin:0!important}.dr-presets>.dr-presets-label:first-child,.dr-presets-group>.dr-presets-label:first-child:not(:only-child){display:none!important}:host(:not([data-curve])) .sm-curve,:host([data-curve]) .dr-track-wrap{display:none!important}}' +
     '.dr-slot-icon svg{width:2.1rem!important;height:2.1rem!important;color:#f4f1e4;filter:drop-shadow(0 0 5px rgb(190 210 255/.75)) drop-shadow(0 0 16px rgb(130 165 255/.6))}' +
     '.dr-handle{z-index:4!important}.dr-handle-grip{background:#fff!important}.dr-track[data-orient=vertical] .dr-handle-grip{height:3px!important}.dr-track .dr-slot-model{padding-block:0!important}' +
     // La linea passa sotto testi e luna.
@@ -180,8 +193,7 @@ Pages.schedule = function (ctx) {
     'opacity:.65;font-size:.75rem;font-weight:600}' +
     '.sm-fade{display:flex;align-items:center;gap:.7rem;min-height:2.5rem}.sm-fade-sub{padding-left:1.4rem}' +
     '.sm-fade input[type=checkbox]{width:1.5rem;height:1.5rem;margin:0;flex:none;accent-color:var(--dr-accent)}' +
-    '.sm-fade-I span:first-child,.sm-fade-O span:first-child{min-width:4.5rem}' +
-    '.sm-fade input[type=number]{width:5rem;height:2.3rem;font:inherit;text-align:end;padding:0 .4rem}' +
+    '.sm-ramps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}.sm-ramps label{display:grid;gap:.25rem;font-size:.85em}.sm-ramps select{height:2.5rem;min-width:0;font:inherit;font-size:1rem}.sm-head{border-bottom:0!important;border-top:1px solid var(--dr-border)!important;margin-top:.6rem!important;padding-top:.6rem!important;font-weight:620!important}' +
     '.sm-fade select{flex:1;min-width:0;height:2.3rem;font:inherit}.sm-fade input[type=range]{flex:1;min-width:0}' +
     '.sm-fade-X span:first-child,.sm-fade-XI span:first-child,.sm-fade-XS span:first-child{min-width:5.5rem}' +
     '.sm-ch>span:first-child{min-width:4rem}.sm-ch input{flex:1;min-width:0}.sm-ch>span:nth-child(3){min-width:3.2rem;text-align:end}' +
@@ -227,7 +239,7 @@ Pages.schedule = function (ctx) {
   };
 
   var cfg = {
-    locale: 'it', theme: window.DR_THEME_OVERPRINT || 'organic', timeFormat: '24h', minSlots: 2, snap: 5, minGap: 30, credits: 'minimal',
+    locale: 'it', theme: window.DR_THEME_OVERPRINT || 'organic', timeFormat: '24h', minSlots: 2, snap: 5, minGap: 30, credits: false,
     origin: 'midnight', styles: styles, renderers: { field: fadeField },
     messages: { nowLabel: 'Adesso', title: 'Il ritmo della luce', presetsLabel: 'Preset', daysLabel: 'Le mie giornate' },
     models: buildModels(), storage: storage,
@@ -235,7 +247,7 @@ Pages.schedule = function (ctx) {
   };
   el.config = cfg;
 
-  if (el.shadowRoot) new MutationObserver(function () { addDividers(el.shadowRoot); paintSlots(); var sp = el.shadowRoot.querySelector('.dr-spectrum'); if (sp && sp.style.display !== 'none') redrawCurve(); }).observe(el.shadowRoot, { childList: true, subtree: true });
+  if (el.shadowRoot) new MutationObserver(function () { addDividers(el.shadowRoot); paintSlots(); fit(); var sp = el.shadowRoot.querySelector('.dr-spectrum'); if (sp && sp.style.display !== 'none') redrawCurve(); }).observe(el.shadowRoot, { childList: true, subtree: true });
 
   el.addEventListener('change', function (e) {
     setDirty(true);
@@ -288,7 +300,7 @@ Pages.schedule = function (ctx) {
     if (sp) {
       sp.style.display = 'none';
       if (curve.previousSibling !== sp) sp.parentNode.insertBefore(curve, sp.nextSibling);
-      curve.style.cssText = 'display:block;width:100%;height:152px;border-radius:14px;background:#0e1840;margin:.25rem 0 1.25rem';
+      curve.style.cssText = 'width:100%;height:152px;border-radius:14px;background:#0e1840;margin:.25rem 0 1.25rem';
     }
     curve.hidden = false;
     var dpr = window.devicePixelRatio || 1, w = curve.width = curve.clientWidth * dpr, full = curve.height = 152 * dpr, h = 130 * dpr, g = curve.getContext('2d');
@@ -324,9 +336,25 @@ Pages.schedule = function (ctx) {
   curve.addEventListener('pointerdown', onHover);
   curve.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') { hoverX = null; drawCurve(); } });
   var curveT = null;
+  // Le fasce lunghe quanto lo schermo permette; di piu' solo se la piu' corta non si leggerebbe. Come fit() in web/day.mjs.
+  function fit() {
+    var track = el.shadowRoot && el.shadowRoot.querySelector('.dr-track'), content = document.querySelector('.app-content');
+    if (!track || !track.offsetHeight || track.dataset.orient !== 'vertical') return;
+    var at = el.getValue().map(function (s) { return +s.time.slice(0, 2) * 60 + +s.time.slice(3, 5); }).sort(function (a, b) { return a - b; });
+    var least = Math.min.apply(null, at.map(function (x, i) { return (at[(i + 1) % at.length] - x + 1440) % 1440 || 1440; }));
+    var rest = content.offsetHeight + parseFloat(getComputedStyle(document.getElementById('main-content')).paddingBottom) - track.offsetHeight;
+    var length = Math.round(Math.max(280, Math.min(window.innerHeight - rest, 900), 1440 / least * 14));
+    el.style.setProperty('--dr-track-length', length + 'px');
+    el.shadowRoot.querySelectorAll('.dr-slot').forEach(function (s) { s.toggleAttribute('data-short', s.offsetHeight < 24); s.toggleAttribute('data-thin', s.offsetHeight < 13); });
+  }
+  // Sul telefono il bottone sta accanto al marchio, e se ne va con la pagina.
+  var view = $('sm-view'); document.getElementById('tank-tag').append(view); ctx.signal.addEventListener('abort', function () { view.remove(); });
+  view.onclick = function () { var on = el.toggleAttribute('data-curve'); this.textContent = on ? 'Fasce' : 'Curva'; this.setAttribute('aria-pressed', on); redrawCurve(); if (!on) fit(); };
   var redrawCurve = function () { clearTimeout(curveT); curveT = setTimeout(drawCurve, 120); };
   el.addEventListener('change', redrawCurve);
-  window.addEventListener('resize', redrawCurve, { signal: ctx.signal });
+  window.addEventListener('resize', function () { redrawCurve(); fit(); }, { signal: ctx.signal });
+  // Gli avvisi in alto arrivano dopo e tolgono posto alle fasce.
+  var bar = new ResizeObserver(fit); bar.observe(document.getElementById('live-bar')); ctx.signal.addEventListener('abort', function () { bar.disconnect(); });
   ctx.every(drawCurve, 60000);
   setTimeout(drawCurve, 800);
 

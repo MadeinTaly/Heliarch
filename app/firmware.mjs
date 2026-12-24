@@ -1,6 +1,8 @@
 // Lets the app drive a device that runs firmware/, whose HTTP interface is older than SPEC.md. Same requests, same answers.
-import { describe, resolve } from '../tools/core.mjs';
-import { steps } from '../tools/header.mjs';
+import { steps } from '../profile/compile.mjs';
+import { describe } from '../profile/describe.mjs';
+import { resolve, tidy } from '../profile/read.mjs';
+import { withValues } from '../profile/settings.mjs';
 import { fromSteps } from '../web/day.mjs';
 
 const hms = (s) => [s / 3600, (s / 60) % 60, s % 60].map((x) => String(Math.floor(x)).padStart(2, '0')).join(':'), long = (id) => id[0].toUpperCase() + id.slice(1);
@@ -18,8 +20,6 @@ export async function firmware(ask) {
   // The drawing may have been changed after the profile was imported.
   const tankNow = async () => (look.nickname === undefined ? null : (await ask('GET', '/api/tank').catch(() => ({}))).tank) ?? info.profile.tank;
   device.tank = await tankNow();
-  // One curve for all the lights, kept by the device apart from the profile: the export writes it back where it belongs.
-  const curved = (gamma) => Object.fromEntries(['channels', 'outputs'].filter((k) => info.profile[k]).map((k) => [k, info.profile[k].map(({ gamma: _, ...o }) => (gamma !== 1 && (k === 'channels' || o.role === 'light') ? { ...o, gamma } : o))]));
   let cycle = 'none', asked = 0;
 
   const toList = (points) => steps(points, lights).map(([start, delta, from, to]) => {
@@ -64,9 +64,10 @@ export async function firmware(ask) {
     'GET /api/device': () => device, 'GET /api/state': state, 'POST /api/fields': write, 'POST /api/auto': () => ask('POST', '/api/auto', {}),
     'GET /api/schedule': async () => ({ points: await day() }),
     'POST /api/schedule': ({ points }) => ask('POST', '/api/schedule', { ColorTransitionList: toList(points), day: points }),
+    // The profile as it was imported, with what has changed since: the day, the drawing and the settings of profile/settings.mjs.
     'GET /api/profile': async () => {
-      const c = await ask('GET', '/api/config'), { presets, nickname, theme, ...rest } = { ...info.profile, ...curved(c.gamma ?? 1), ...(c.nickname !== undefined && { nickname: c.nickname, theme: c.theme }) };
-      return { ...await ask('GET', '/api/profile'), profile: { ...rest, ...(nickname && { nickname }), ...(theme && { theme }), ...(info.profile.tank || device.tank ? { tank: await tankNow() } : {}), schedule: { points: await day() }, ...(presets && { presets }), firmware: { ...info.profile.firmware, ui_url: c.ui_url, ...(c.mqtt && { mqtt: c.mqtt }), timezone: { rule: c.tz, name: c.tz_name } } } };
+      const [live, tank] = [await ask('GET', '/api/config'), await tankNow()];
+      return { ...await ask('GET', '/api/profile'), profile: withValues({ ...tidy(info.profile), ...(tank && { tank }), schedule: { points: await day() } }, live) };
     }
   };
   return (method, path, body, password) => (routes[`${method} ${path}`] ? routes[`${method} ${path}`](body) : ask(method, path, body, password));

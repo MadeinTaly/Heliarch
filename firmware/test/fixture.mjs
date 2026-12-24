@@ -1,8 +1,8 @@
 // Prints a C++ header for the tests: lamp() is the configuration generated from a profile, BOARD_PINS the chips of boards.json.
 import { readFileSync } from 'node:fs';
 import { parse } from 'yaml';
-import { CHIPS } from '../../tools/core.mjs';
-import { compile } from '../../tools/header.mjs';
+import { CHIPS } from '../../profile/read.mjs';
+import { compile } from '../../profile/compile.mjs';
 
 const { err, config: c } = compile(parse(readFileSync(process.argv[2], 'utf8')));
 if (err.length) throw new Error(err.join('\n'));
@@ -12,10 +12,10 @@ console.log(`#pragma once
 #include <vector>
 inline Config lamp() {
   Config c;
-${text(c, { id: 'id', name: 'name', title: 'title', chip: 'chip', maker: 'maker', host: 'host', ap: 'ap', ui_url: 'uiUrl', ui_ready: 'uiReady', mqtt: 'mqtt', ntp: 'ntp', time_url: 'timeUrl', tz: 'tz', tz_name: 'tzName' }).join('\n')}
+${text(c, { id: 'id', name: 'name', title: 'title', chip: 'chip', maker: 'maker', host: 'host', ap: 'ap', ui_url: 'set.ui_url', ui_ready: 'uiReady', mqtt: 'set.mqtt', ntp: 'ntp', time_url: 'timeUrl', tz: 'set.tz', tz_name: 'set.tz_name' }).join('\n')}
   const char *names[N_NAMES] = {${Object.values(c.names).map(q).join(', ')}};
   for (int i = 0; i < N_NAMES; i++) strcpy(c.names[i], names[i]);
-  c.led = ${c.led}; c.pwmHz = ${c.pwm_hz}; c.maxDuty = ${c.max_duty};
+  c.led = ${c.led}; c.set.pwm_hz = ${c.pwm_hz}; c.maxDuty = ${c.max_duty};
   c.n = ${c.lights.length};
 ${c.lights.map((l, i) => `  c.light[${i}] = Light{${l.pin}, ${q(l.key)}, ${q(l.id)}, ${q(l.label)}, ${l.shade}, ${l.ripple}, ${l.flash}};`).join('\n')}
   c.hasTemp = ${!!c.i2c}; c.hasFan = ${!!c.cooling};

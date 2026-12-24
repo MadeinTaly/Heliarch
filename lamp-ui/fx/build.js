@@ -13,8 +13,8 @@ const effectsHash = () => {
 
 async function build() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lamp-fx-')), wasm = path.join(dir, 'fx.wasm'), root = path.join(__dirname, '../..'), [cmd, ...pre] = (process.env.ZIG || 'zig').split(' ');
-  fs.copyFileSync(CORE, path.join(dir, 'core.h'));
-  const { compile } = await import('../../tools/header.mjs'), { parse } = await import('yaml');
+  for (const f of ['core.h', 'settings.h']) fs.copyFileSync(path.join(path.dirname(CORE), f), path.join(dir, f));
+  const { compile } = await import('../../profile/compile.mjs'), { parse } = await import('yaml');
   const { lights } = compile(parse(fs.readFileSync(path.join(root, 'profiles/lamp-tc664.yaml'), 'utf8'))).config, list = (k) => `{${lights.map((l) => l[k]).join(', ')}}`;
   fs.writeFileSync(path.join(dir, 'lamp.h'), `static const float SHADE[] = ${list('shade')}, RIPPLE[] = ${list('ripple')};\n`);
   // Senza libc++ (il modulo resta di pochi KB) manca questo solo header, che core.h usa per scorrere liste costanti.

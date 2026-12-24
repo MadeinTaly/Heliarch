@@ -1,15 +1,17 @@
 // A pretend device: same API as a real one (SPEC.md, section 5), with invented readings. For the playground and for UI work.
-import { check, checkTank, describe, resolve } from './core.mjs';
+import { check, checkTank } from '../profile/check.mjs';
+import { describe } from '../profile/describe.mjs';
+import { resolve } from '../profile/read.mjs';
+import { withValues } from '../profile/settings.mjs';
 import { inNight, simulate } from './sim.mjs';
 
 const fail = (error, field) => Object.assign(new Error(error), { field, status: 400 });
 const minuteOf = (d) => d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60;
 const DIM = { clouds: [0.45, 5], rain: [0.4, 3], lightning: [0.6, 4], storm: [0.65, 3], ripple: [0.12, 0.7], fog: [0.35, 9] };
 
-const LOOK = ['nickname', 'theme'];
 export function createDevice(source, { now = () => new Date(), day = () => null } = {}) {
   const profile = resolve(source), { outputs = [], sensors = [], controls = [], protections = [], presets = [], cycles = [] } = profile;
-  let tank = null;
+  let tank = null; const changed = {}; // settings written since it was loaded
   const device = describe(profile), field = new Map(device.fields.map((f) => [f.id, f])), started = Date.now();
   const thresholds = {}, unplugged = new Set(), tripped = new Map();
   const isLight = (id) => outputs.find((o) => o.id === id)?.role === 'light';
@@ -100,11 +102,10 @@ export function createDevice(source, { now = () => new Date(), day = () => null 
   // The profile as it runs now: with the day and the thresholds changed since it was loaded.
   function current() {
     const { firmware: { wifi, password, ...firmware } = {}, ...rest } = source, at = (c, k) => thresholds[`${c.id}_${k}`];
-    for (const k of LOOK) if (device[k]) rest[k] = device[k]; else delete rest[k];
-    return {
+    return withValues({
       ...rest, ...(device.tank && { tank: device.tank }), ...(source.schedule && { schedule: { points } }), ...(Object.keys(firmware).length && { firmware }),
       ...(controls.length && { controls: source.controls.map((c) => ({ ...c, low: at(c, 'low'), high: at(c, 'high'), ...(c.night && { night: { ...c.night, ...(c.night.low !== undefined && { low: at(c, 'night_low'), high: at(c, 'night_high') }) } }) })) })
-    };
+    }, changed);
   }
   const routes = {
     'GET /api/device': () => device,
@@ -112,9 +113,9 @@ export function createDevice(source, { now = () => new Date(), day = () => null 
     'GET /api/schedule': () => ({ points }),
     'GET /api/profile': () => ({ configured: true, simulated: true, fw: device.fw, chip: profile.board.chip, revert: false, profile: current() }),
     'POST /api/config': (b) => {
-      const look = Object.entries(b).filter(([k]) => LOOK.includes(k)), error = check({ ...source, ...Object.fromEntries(look.filter(([, v]) => v !== '')) })[0];
+      const error = check(withValues(source, b))[0];
       if (error) throw fail(error);
-      Object.assign(device, Object.fromEntries(look));
+      Object.assign(changed, b); for (const k of ['nickname', 'theme']) device[k] = b[k] ?? device[k];
       return { ok: true };
     },
     'GET /api/tank': () => ({ tank: tank ?? null }),

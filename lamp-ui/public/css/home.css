@@ -107,3 +107,20 @@
   .hm-tank::before, .hm-light, .hm-day-now { transition: none; }
 }
 .hm-quick button:disabled { opacity: .45; cursor: not-allowed; }
+/* Sul telefono la home riempie lo schermo e basta: la vasca prende quello che resta. */
+@media (max-width: 1023px) {
+  .app-main:has(.hm-tank) { min-height: 100dvh; display: flex; flex-direction: column; padding-bottom: var(--mobile-nav-height); }
+  .app-content:has(.hm-tank) { flex: 1; display: flex; flex-direction: column; padding-bottom: .75rem; }
+  #page-content:has(.hm-tank), #page-content:has(.hm-tank) > div { flex: 1; display: flex; flex-direction: column; }
+  .hm:has(.hm-tank) { flex: 1; display: flex; flex-direction: column; gap: .7rem; width: 100%; }
+  .hm-tank { flex: 1 1 auto; min-height: 19rem; padding-top: 4.6rem; gap: 1rem; }
+  .hm-brand { max-width: calc(100% - 6.2rem); }
+  .hm-moon { top: 1.2rem; right: 1.25rem; width: 3.4rem; }
+  .hm-day { margin-top: .5rem; }
+  .hm-quick button { min-height: 4.3rem; padding: .4rem .3rem; }
+  .hm-vitals { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem; }
+  .hm-vitals a { padding: .5rem .6rem; }
+  .hm-vitals span { font-size: .7rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hm-vitals strong { font-size: 1rem; white-space: nowrap; }
+  .hm-vitals small { display: none; }
+}

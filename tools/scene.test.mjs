@@ -6,7 +6,7 @@ import { BoxGeometry, Matrix4 } from 'three';
 import { habitatOf } from '../scene/habitat-of.mjs';
 import { keepIn } from '../scene/parts.mjs';
 import { habitatState } from '../web/state.mjs';
-import { check } from './core.mjs';
+import { check } from '../profile/check.mjs';
 
 const load = (id) => parse(readFileSync(new URL(`../profiles/${id}.yaml`, import.meta.url), 'utf8')), demos = JSON.parse(readFileSync(new URL('../web/demos.json', import.meta.url), 'utf8'));
 

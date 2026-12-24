@@ -18,7 +18,7 @@ h1, h2, p, dl, dd { margin: 0; }
 b, strong { font-weight: 620; }
 svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 main { max-width: 46rem; margin: 0 auto; padding: 1rem .75rem calc(var(--nav) + 1rem); display: flex; flex-direction: column; gap: 1.25rem; } /* not a grid: the habitat could not stick */
-.page { font-size: 1.6rem; }
+.page { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* the lit tab already says it; kept for screen readers */
 .tank { --light: rgb(40 56 120); position: relative; isolation: isolate; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr); align-content: end; gap: 1.4rem; min-height: 29rem; padding: 5.5rem 1.25rem 1rem; background: var(--deep); border-radius: var(--panel); }
 .tank.low { min-height: 0; padding-top: 1.25rem; }
 .light { position: absolute; inset: 0; z-index: -1; background: radial-gradient(130% 85% at 50% -10%, var(--light), transparent 74%), linear-gradient(var(--top), var(--deep) 80%); transition: background .6s; }
@@ -145,3 +145,13 @@ day-rhythm { display: block; }
 input[type=password], input[type=text] { min-height: 2.75rem; max-width: 12rem; padding: .35rem .8rem; border: 1px solid var(--field); border-radius: var(--control); background: var(--bg); }
 textarea { width: 100%; padding: .8rem; border: 1px solid var(--field); border-radius: var(--control); background: var(--deep); color: var(--ink); font: .85rem/1.5 ui-monospace, Menlo, Consolas, monospace; }
 progress { width: 100%; height: .6rem; margin-top: .8rem; accent-color: var(--accent); }
+/* On a phone the home fills the screen and no more: the tank takes what the rest leaves. With more tiles than fit, it scrolls. */
+@media (max-width: 63.99rem) {
+  main > .brand { margin-bottom: 0; }
+  main:has(> .tank:not(.low)) { min-height: 100dvh; gap: .75rem; padding-bottom: var(--nav); }
+  main > .tank:not(.low) { flex: 1 1 auto; min-height: 19rem; padding-top: 4.6rem; gap: 1rem; }
+  .tank .brand { max-width: calc(100% - 6.2rem); }
+  .tank .moon { top: 1.2rem; right: 1.25rem; width: 3.4rem; height: 3.4rem; }
+  main:has(> .tank:not(.low)) .tiles button { min-height: 4.6rem; padding: .4rem .3rem; }
+  main:has(> .tank:not(.low)) .vitals div { flex-basis: 6rem; padding: .5rem .8rem; }
+}

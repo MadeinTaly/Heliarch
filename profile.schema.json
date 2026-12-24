@@ -12,26 +12,32 @@
   ],
   "properties": {
     "$schema": {
+      "description": "Address of this schema, for editors.",
       "type": "string"
     },
     "heliarch": {
+      "description": "Version of the contract: 1.",
       "const": 1
     },
     "id": {
+      "description": "Name for machines: settings and history follow it. Never change it.",
       "type": "string",
       "pattern": "^[a-z][a-z0-9-]{1,30}$"
     },
     "name": {
+      "description": "Full name, for Home Assistant and lists of devices.",
       "type": "string",
       "minLength": 1
     },
     "nickname": {
+      "description": "Short name for people, next to Heliarch in the app and in the browser tab.",
       "type": "string",
       "minLength": 1,
       "maxLength": 16,
       "pattern": "^[^\"\\\\<>]+$"
     },
     "kind": {
+      "description": "What it looks after.",
       "enum": [
         "marine",
         "freshwater",
@@ -40,96 +46,8 @@
         "other"
       ]
     },
-    "board": {
-      "type": "object",
-      "additionalProperties": false,
-      "anyOf": [
-        {
-          "required": [
-            "model"
-          ]
-        },
-        {
-          "required": [
-            "chip"
-          ]
-        }
-      ],
-      "properties": {
-        "model": {
-          "enum": [
-            "nodemcu-v2",
-            "d1-mini",
-            "esp32-devkit-v1",
-            "esp32-devkitc",
-            "domraem-pwm5",
-            "d1-mini32",
-            "lolin-s2-mini",
-            "esp32-s3-devkitc-1",
-            "xiao-esp32s3",
-            "esp32-c3-devkitm-1",
-            "esp32-c3-supermini",
-            "lolin-c3-mini",
-            "xiao-esp32c3",
-            "esp32-c6-devkitc-1",
-            "xiao-esp32c6"
-          ]
-        },
-        "chip": {
-          "enum": [
-            "esp8266",
-            "esp32",
-            "esp32s2",
-            "esp32s3",
-            "esp32c3",
-            "esp32c6"
-          ]
-        },
-        "led": {
-          "$ref": "#/definitions/pin"
-        }
-      }
-    },
-    "expanders": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "id",
-          "driver",
-          "sda",
-          "scl",
-          "address",
-          "oe"
-        ],
-        "properties": {
-          "id": {
-            "type": "string",
-            "pattern": "^[a-z][a-z0-9_]*$"
-          },
-          "driver": {
-            "enum": [
-              "pca9685"
-            ]
-          },
-          "sda": {
-            "$ref": "#/definitions/pin"
-          },
-          "scl": {
-            "$ref": "#/definitions/pin"
-          },
-          "address": {
-            "type": "string",
-            "pattern": "^0x[0-9a-fA-F]{2}$"
-          },
-          "oe": {
-            "$ref": "#/definitions/pin"
-          }
-        }
-      }
-    },
     "habitat": {
+      "description": "Sample tank drawn by the app, or none. The keeper's own one goes in tank.",
       "enum": [
         "none",
         "reef",
@@ -142,6 +60,7 @@
       ]
     },
     "tank": {
+      "description": "The keeper's own tank, drawn by the app. It moves no output.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -403,13 +322,66 @@
       }
     },
     "theme": {
+      "description": "Colours of the app.",
       "enum": [
         "heliarch",
         "marine",
         "discus"
       ]
     },
+    "board": {
+      "description": "The controller: a model of boards.json, or just its chip.",
+      "type": "object",
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "model"
+          ]
+        },
+        {
+          "required": [
+            "chip"
+          ]
+        }
+      ],
+      "properties": {
+        "model": {
+          "enum": [
+            "nodemcu-v2",
+            "d1-mini",
+            "esp32-devkit-v1",
+            "esp32-devkitc",
+            "domraem-pwm5",
+            "d1-mini32",
+            "lolin-s2-mini",
+            "esp32-s3-devkitc-1",
+            "xiao-esp32s3",
+            "esp32-c3-devkitm-1",
+            "esp32-c3-supermini",
+            "lolin-c3-mini",
+            "xiao-esp32c3",
+            "esp32-c6-devkitc-1",
+            "xiao-esp32c6"
+          ]
+        },
+        "chip": {
+          "enum": [
+            "esp8266",
+            "esp32",
+            "esp32s2",
+            "esp32s3",
+            "esp32c3",
+            "esp32c6"
+          ]
+        },
+        "led": {
+          "$ref": "#/definitions/pin"
+        }
+      }
+    },
     "channels": {
+      "description": "The lights, the short way: a pin and a colour for each channel.",
       "type": "array",
       "minItems": 1,
       "maxItems": 16,
@@ -453,16 +425,19 @@
             "maxLength": 24
           },
           "gamma": {
+            "description": "The same for all the lights? Say it once, in lamp.",
             "type": "number",
             "minimum": 0.5,
             "maximum": 3
           },
           "freq_hz": {
+            "description": "The same for all the lights? Say it once, in lamp.",
             "type": "integer",
             "minimum": 100,
             "maximum": 40000
           },
           "max_duty": {
+            "description": "The same for all the lights? Say it once, in lamp.",
             "type": "number",
             "minimum": 1,
             "maximum": 100
@@ -475,6 +450,7 @@
       }
     },
     "outputs": {
+      "description": "Everything the device drives, the long way. A light goes either here or in channels.",
       "type": "array",
       "minItems": 1,
       "items": {
@@ -551,11 +527,13 @@
             "maximum": 15
           },
           "freq_hz": {
+            "description": "The same for all the lights? Say it once, in lamp.",
             "type": "integer",
             "minimum": 1,
             "maximum": 40000
           },
           "gamma": {
+            "description": "The same for all the lights? Say it once, in lamp.",
             "type": "number",
             "minimum": 0.5,
             "maximum": 3
@@ -581,6 +559,7 @@
             "pattern": "^[A-Za-z][A-Za-z0-9]{0,7}$"
           },
           "max_duty": {
+            "description": "The same for all the lights? Say it once, in lamp.",
             "type": "number",
             "minimum": 50,
             "maximum": 100
@@ -634,7 +613,94 @@
         ]
       }
     },
+    "lamp": {
+      "description": "What all the lights share. One light can say otherwise on its own line, where the firmware can do it.",
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "freq_hz": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 40000,
+          "description": "PWM frequency, 1000 if missing. An LED driver usually wants 1000, a strip can go up to 20000 to be silent."
+        },
+        "gamma": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 3,
+          "description": "Curve between a value and its power, 1 if missing: 2.2 to 2.5 looks even to the eye."
+        },
+        "max_duty": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "Highest duty in %, 100 if missing: for drivers that switch off near 100."
+        },
+        "relay": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "pin"
+          ],
+          "properties": {
+            "pin": {
+              "$ref": "#/definitions/pin"
+            },
+            "active_low": {
+              "type": "boolean"
+            },
+            "note": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "description": "Relay or transistor that feeds all the lights: on with the first, off 10 s after the last."
+        }
+      }
+    },
+    "expanders": {
+      "description": "I2C boards that add PWM channels.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "driver",
+          "sda",
+          "scl",
+          "address",
+          "oe"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "driver": {
+            "enum": [
+              "pca9685"
+            ]
+          },
+          "sda": {
+            "$ref": "#/definitions/pin"
+          },
+          "scl": {
+            "$ref": "#/definitions/pin"
+          },
+          "address": {
+            "type": "string",
+            "pattern": "^0x[0-9a-fA-F]{2}$"
+          },
+          "oe": {
+            "$ref": "#/definitions/pin"
+          }
+        }
+      }
+    },
     "sensors": {
+      "description": "What it measures.",
       "type": "array",
       "items": {
         "type": "object",
@@ -716,7 +782,51 @@
       },
       "minItems": 1
     },
+    "cooling": {
+      "description": "The fan of the lamp and the temperature it keeps.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sensor",
+        "output",
+        "target",
+        "max_target",
+        "from",
+        "full"
+      ],
+      "properties": {
+        "sensor": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "output": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "target": {
+          "type": "number",
+          "minimum": 20,
+          "maximum": 80
+        },
+        "max_target": {
+          "type": "number",
+          "minimum": 20,
+          "maximum": 80
+        },
+        "from": {
+          "type": "number",
+          "minimum": 20,
+          "maximum": 68
+        },
+        "full": {
+          "type": "number",
+          "minimum": 22,
+          "maximum": 70
+        }
+      }
+    },
     "controls": {
+      "description": "Loops that hold a reading between two thresholds.",
       "type": "array",
       "items": {
         "type": "object",
@@ -826,6 +936,7 @@
       }
     },
     "protections": {
+      "description": "Limits that win over everything else.",
       "type": "array",
       "items": {
         "type": "object",
@@ -895,7 +1006,56 @@
         ]
       }
     },
+    "buttons": {
+      "description": "Push buttons to ground.",
+      "type": "array",
+      "maxItems": 4,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "pin"
+        ],
+        "properties": {
+          "pin": {
+            "$ref": "#/definitions/pin"
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "watch": {
+      "description": "Pins only listened to, never driven.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "pin",
+          "read"
+        ],
+        "properties": {
+          "pin": {
+            "$ref": "#/definitions/pin"
+          },
+          "read": {
+            "enum": [
+              "analog",
+              "digital"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
     "schedule": {
+      "description": "The day: points at least 30 minutes apart, each reached with a ramp.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -907,7 +1067,73 @@
         }
       }
     },
+    "presets": {
+      "description": "Other days to choose from, lights only.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "label",
+          "points"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "points": {
+            "$ref": "#/definitions/points"
+          }
+        }
+      }
+    },
+    "effects": {
+      "description": "Weather the lights can play.",
+      "type": "array",
+      "uniqueItems": true,
+      "minItems": 1,
+      "items": {
+        "enum": [
+          "clouds",
+          "rain",
+          "lightning",
+          "storm",
+          "ripple",
+          "fog"
+        ]
+      }
+    },
+    "moon": {
+      "description": "Night light that follows the moon.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "values"
+      ],
+      "properties": {
+        "values": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "additionalProperties": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          }
+        }
+      }
+    },
     "year": {
+      "description": "Day length and intensity through the seasons.",
       "type": "array",
       "minItems": 2,
       "items": {
@@ -936,69 +1162,8 @@
         }
       }
     },
-    "presets": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "id",
-          "label",
-          "points"
-        ],
-        "properties": {
-          "id": {
-            "type": "string",
-            "pattern": "^[a-z][a-z0-9_]*$"
-          },
-          "label": {
-            "type": "string",
-            "minLength": 1
-          },
-          "points": {
-            "$ref": "#/definitions/points"
-          }
-        }
-      }
-    },
-    "effects": {
-      "type": "array",
-      "uniqueItems": true,
-      "minItems": 1,
-      "items": {
-        "enum": [
-          "clouds",
-          "rain",
-          "lightning",
-          "storm",
-          "ripple",
-          "fog"
-        ]
-      }
-    },
-    "moon": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "values"
-      ],
-      "properties": {
-        "values": {
-          "type": "object",
-          "minProperties": 1,
-          "propertyNames": {
-            "type": "string",
-            "pattern": "^[a-z][a-z0-9_]*$"
-          },
-          "additionalProperties": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 100
-          }
-        }
-      }
-    },
     "cycles": {
+      "description": "Programmes that last days: acclimation, blackout.",
       "type": "array",
       "items": {
         "type": "object",
@@ -1055,114 +1220,8 @@
         }
       }
     },
-    "cooling": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "sensor",
-        "output",
-        "target",
-        "max_target",
-        "from",
-        "full"
-      ],
-      "properties": {
-        "sensor": {
-          "type": "string",
-          "pattern": "^[a-z][a-z0-9_]*$"
-        },
-        "output": {
-          "type": "string",
-          "pattern": "^[a-z][a-z0-9_]*$"
-        },
-        "target": {
-          "type": "number",
-          "minimum": 20,
-          "maximum": 80
-        },
-        "max_target": {
-          "type": "number",
-          "minimum": 20,
-          "maximum": 80
-        },
-        "from": {
-          "type": "number",
-          "minimum": 20,
-          "maximum": 68
-        },
-        "full": {
-          "type": "number",
-          "minimum": 22,
-          "maximum": 70
-        }
-      }
-    },
-    "relay": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "pin"
-      ],
-      "properties": {
-        "pin": {
-          "$ref": "#/definitions/pin"
-        },
-        "active_low": {
-          "type": "boolean"
-        },
-        "note": {
-          "type": "string",
-          "minLength": 1
-        }
-      }
-    },
-    "buttons": {
-      "type": "array",
-      "maxItems": 4,
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "pin"
-        ],
-        "properties": {
-          "pin": {
-            "$ref": "#/definitions/pin"
-          },
-          "note": {
-            "type": "string",
-            "minLength": 1
-          }
-        }
-      }
-    },
-    "watch": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "pin",
-          "read"
-        ],
-        "properties": {
-          "pin": {
-            "$ref": "#/definitions/pin"
-          },
-          "read": {
-            "enum": [
-              "analog",
-              "digital"
-            ]
-          },
-          "note": {
-            "type": "string",
-            "minLength": 1
-          }
-        }
-      }
-    },
     "firmware": {
+      "description": "Network, broker, time zone and names shown by Home Assistant. Passwords are never stored with the profile.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -1315,6 +1374,27 @@
               "pattern": "^(.{8,})?$"
             }
           }
+        }
+      }
+    },
+    "relay": {
+      "description": "Older place of lamp.relay.",
+      "deprecated": true,
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pin"
+      ],
+      "properties": {
+        "pin": {
+          "$ref": "#/definitions/pin"
+        },
+        "active_low": {
+          "type": "boolean"
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1
         }
       }
     }

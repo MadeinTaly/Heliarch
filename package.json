@@ -13,6 +13,7 @@
     "describe": "node tools/heliarch.mjs describe",
     "json": "node tools/heliarch.mjs json",
     "header": "node tools/heliarch.mjs header",
+    "settings": "node -e \"import('./profile/settings.mjs').then((m) => require('fs').writeFileSync('firmware/heliarch/settings.h', m.settingsHeader()))\"",
     "test": "node --test tools/*.test.mjs",
     "site": "node web/build.mjs",
     "device": "npm run -s site && node tools/serve.mjs"

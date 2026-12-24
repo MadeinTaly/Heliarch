@@ -19,11 +19,25 @@ The first boot copies the configuration of `profile.h` into memory. From then on
 another `profile.h` changes nothing, unless the whole flash is erased first. An image that arrives as an update copies it only once it is confirmed, after a minute of
 Wi-Fi, so one that is rolled back leaves nothing behind.
 
+## The code
+
+| File | What it holds |
+|---|---|
+| `core.h` | pure logic, without Arduino: configuration and its checks, effects, cycles, failsafe. Tested on a computer |
+| `settings.h` | the table of what people may change later. Written by `npm run settings` from [profile/settings.mjs](../profile/settings.mjs): add a row there, nowhere else |
+| `config.h` | reads `config` and settings from JSON |
+| `state.h` | what the parts share: libraries, version, the state of the device |
+| `heliarch.ino` | start and loop |
+| `light.ino` | the day, cycles, effects, manual, the last step before the pins |
+| `settings.ino`, `memory.ino` | settings in use; what survives a restart, import and export |
+| `cooling.ino`, `panel.ino` | temperature, fan and failsafe; buttons and watched pins |
+| `api.ino`, `mqtt.ino`, `history.ino`, `wifi.ino`, `clock.ino`, `log.ino` | HTTP, broker and Home Assistant, charts, network, time, log |
+
 ## Changing it later
 
 Import a new YAML from the app. The device checks all of it, refuses what its chip cannot do, saves it and restarts. The
-imported day replaces the current one. What was set on the device stays and wins over the profile: calibration, brightness,
-PWM frequency, cooling, time zone, broker, interface address. A pin that drove a light and that the new
+profile replaces everything it can say: day, PWM frequency and curve, time zone, broker, interface address, nickname, theme, drawing.
+What it cannot say stays as it was set on the device: calibration, brightness, cooling. A pin that drove a light and that the new
 profile no longer mentions is still held low: unplug what is wired to it. Without the app: `POST /api/profile` with user `admin` and the
 password.
 

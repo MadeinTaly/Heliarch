@@ -2,7 +2,7 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { parse } from 'yaml';
-import { check } from './core.mjs';
+import { check } from '../profile/check.mjs';
 import { createDevice } from './device.mjs';
 
 const read = parse(await readFile(process.argv[2] ?? 'profiles/reef-8ch.yaml', 'utf8'));

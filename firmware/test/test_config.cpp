@@ -95,17 +95,17 @@ int main() {
   accepted([](Config &c) { strcpy(c.title, "Nonna's reef & co, caffè"); });
   for (const char *bad : {"", "Reef", "1reef", "reef/lamp", "reef lamp", "reef#"}) refused("id:", [&](Config &c) { strcpy(c.id, bad); });
   refused("host", [](Config &c) { strcpy(c.host, "reef_lamp"); });
-  refused("ui_url", [](Config &c) { strcpy(c.uiUrl, "https://x.org/'+alert(1)+'/"); });
-  refused("ui_url", [](Config &c) { strcpy(c.uiUrl, "javascript:x/"); });
-  refused("ui_url", [](Config &c) { *c.uiUrl = 0; });
+  refused("ui_url", [](Config &c) { strcpy(c.set.ui_url, "https://x.org/'+alert(1)+'/"); });
+  refused("ui_url", [](Config &c) { strcpy(c.set.ui_url, "javascript:x/"); });
+  refused("ui_url", [](Config &c) { *c.set.ui_url = 0; });
   refused("ui_ready", [](Config &c) { strcpy(c.uiReady, "a.b"); });
-  accepted([](Config &c) { strcpy(c.nickname, "L'Acquario di Anna"); strcpy(c.theme, "discus"); });
-  refused("nickname", [](Config &c) { strcpy(c.nickname, "a<b"); });
-  refused("nickname", [](Config &c) { strcpy(c.theme, "Discus 2"); });
-  refused("mqtt", [](Config &c) { strcpy(c.mqtt, "http://x"); });
+  accepted([](Config &c) { strcpy(c.set.nickname, "L'Acquario di Anna"); strcpy(c.set.theme, "discus"); });
+  refused("nickname", [](Config &c) { strcpy(c.set.nickname, "a<b"); });
+  refused("theme", [](Config &c) { strcpy(c.set.theme, "Discus 2"); });
+  refused("mqtt", [](Config &c) { strcpy(c.set.mqtt, "http://x"); });
   refused("time_url", [](Config &c) { strcpy(c.timeUrl, "https://x"); });
   refused("ntp", [](Config &c) { *c.ntp = 0; });
-  refused("tz", [](Config &c) { strcpy(c.tz, "Europe/Rome"); });
+  refused("tz", [](Config &c) { strcpy(c.set.tz, "Europe/Rome"); });
   refused("differ", [](Config &c) { strcpy(c.light[1].key, "a"); });
   refused("differ", [](Config &c) { strcpy(c.light[1].id, "AMBER"); });
   refused("reserved", [](Config &c) { strcpy(c.light[1].key, "P"); });
@@ -120,8 +120,8 @@ int main() {
     refused("day", [&](Config &c) { c.day[3].to[2] = bad; });
   }
   refused("flash", [](Config &c) { c.light[0].flash = 1.1f; });
-  for (int hz : {0, 99, 40001}) refused("pwm_hz", [&](Config &c) { c.pwmHz = hz; });
-  for (float g : {0.4f, 3.1f, NAN}) refused("gamma", [&](Config &c) { c.gamma = g; });
+  for (int hz : {0, 99, 40001}) refused("pwm_hz", [&](Config &c) { c.set.pwm_hz = hz; });
+  for (float g : {0.4f, 3.1f, NAN}) refused("gamma", [&](Config &c) { c.set.gamma = g; });
   for (int d : {0, 101}) refused("max_duty", [&](Config &c) { c.maxDuty = d; });
   refused("thermal", [](Config &c) { c.crit = 86; });
   refused("thermal", [](Config &c) { c.ok = 60; });
@@ -146,7 +146,7 @@ int main() {
   refused("fx", [](Config &c) { c.nFx = 1; c.fx[0] = FxWin{DAY, 60, FX_FOG, 50, 50}; });
 
   // five lights and two buttons on a classic ESP32, no sensor
-  { Config c = plain(5, {19, 18, 17, 16, 4}); c.pwmHz = 19531; c.nButtons = 2; c.buttons[0] = 33; c.buttons[1] = 0; assert(!configError(c, "esp32"));
+  { Config c = plain(5, {19, 18, 17, 16, 4}); c.set.pwm_hz = 19531; c.nButtons = 2; c.buttons[0] = 33; c.buttons[1] = 0; assert(!configError(c, "esp32"));
     c.relay = 12; assert(!configError(c, "esp32") && pinInUse(c, 12));  // a strapping pin, as on WLED controllers
     for (int pin : {6, 34, -2}) { c.relay = pin; assert(strstr(configError(c, "esp32"), "relay: pin not")); }
     c.relay = 19; assert(strstr(configError(c, "esp32"), "relay: pin already")); c.relay = -1;

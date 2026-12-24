@@ -2,7 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { parse } from 'yaml';
-import { check, describe, resolve } from './core.mjs';
+import { check } from '../profile/check.mjs';
+import { describe } from '../profile/describe.mjs';
+import { resolve } from '../profile/read.mjs';
 
 const dir = new URL('../profiles/', import.meta.url);
 const load = (f) => parse(readFileSync(new URL(f, dir), 'utf8'));

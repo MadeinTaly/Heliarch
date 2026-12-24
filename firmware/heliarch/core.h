@@ -6,6 +6,7 @@
 #include <strings.h>
 #include <math.h>
 #include <initializer_list>
+#include "settings.h"
 
 static const uint32_t DAY = 86400;
 static const int MAXCH = 8, MAX_STEPS = 64, MAX_FX = 32, MAX_WATCH = 16, MAX_BUTTONS = 4, MAX_TR = 4;
@@ -27,15 +28,30 @@ struct Watch { int pin; bool analog; };
 struct TrProto { char id[32]; int blackout, recovery, recStartPct, cutH; };
 enum NameId { N_LIGHT, N_TEMP, N_FAN_RPM, N_FAN, N_COOLING, N_RSSI, N_MODE, N_EFFECT, N_OUTPUT, N_LOG, N_TRIP, N_LOCK, N_FAN_MODE, N_FAN_MARGIN, N_AUTO, N_NAMES };
 static const char *const NAME_KEYS[N_NAMES] = {"light", "temperature", "fan_rpm", "fan", "cooling", "rssi", "mode", "effect", "output", "log", "overheat", "lock", "fan_mode", "fan_margin", "auto"};
+// What people may change later. The profile gives the first values, Config::set; the device keeps the ones in use apart.
+struct Settings {
+#define X(name, key, least, most, usual) float name = usual;
+  SETTINGS_NUMBER(X)
+#undef X
+#define X(name, key, least, most, usual) int name = usual;
+  SETTINGS_WHOLE(X)
+#undef X
+#define X(name, key, usual) bool name = usual;
+  SETTINGS_FLAG(X)
+#undef X
+#define X(name, key, longest, rule, hint, usual) char name[longest + 1] = usual;
+  SETTINGS_TEXT(X)
+#undef X
+};
 // The initial values are those of a device that is not configured: no pin, no sensor, no light.
 struct Config {
   int n = 0;  // lights; 0 = not configured
   Light light[MAXCH] = {};
   char id[16] = "", name[64] = "", title[64] = "Heliarch", chip[16] = "", maker[64] = "", host[32] = "heliarch", ap[32] = "Heliarch";
-  char nickname[65] = "", theme[16] = "";  // how people tell two devices apart, both optional
-  char uiUrl[121] = "", uiReady[32] = "", mqtt[121] = "", ntp[121] = "time.cloudflare.com", timeUrl[121] = "", tz[64] = "UTC0", tzName[48] = "UTC";
+  char uiReady[32] = "", ntp[121] = "time.cloudflare.com", timeUrl[121] = "";
+  Settings set;
   char names[N_NAMES][64] = {};
-  int led = -1, pwmHz = 1000, maxDuty = 100; float gamma = 1;
+  int led = -1, maxDuty = 100;
   int relay = -1; bool relayLow = false;  // supply of the lights; relayLow: on when the pin is low
   bool hasTemp = false, hasFan = false;
   int sda = -1, scl = -1, tempAddr = -1, fanAddr = -1;
@@ -186,6 +202,18 @@ inline bool wordOk(const char *s, bool upper, const char *extra) {
 inline bool nicknameOk(const char *s) { return !*s || (strlen(s) <= 64 && labelOk(s)); }
 inline bool themeOk(const char *s) { return !*s || (strlen(s) <= 15 && wordOk(s, false, "-")); }  // the names belong to the interface, which skips those it does not know
 
+inline bool mqttOk(const char *s) { return !*s || (plainText(s) && startsWith(s, "mqtt://")); }
+// The first setting outside its limits, or nullptr.
+inline const char *settingsError(const Settings &s) {
+#define X(name, key, least, most, usual) if (!within(s.name, least, most)) return #name " " #least ".." #most;
+  SETTINGS_NUMBER(X) SETTINGS_WHOLE(X)
+#undef X
+#define X(name, key, longest, rule, hint, usual) if (!rule(s.name)) return #name ": " hint;
+  SETTINGS_TEXT(X)
+#undef X
+  return nullptr;
+}
+
 // What is wrong with a configuration for this chip, or nullptr. Lengths are already within the fields.
 inline const char *configError(const Config &c, const char *chip) {
   const ChipPins *p = chipPins(chip);
@@ -195,16 +223,11 @@ inline const char *configError(const Config &c, const char *chip) {
   if (!wordOk(c.host, false, "-")) return "host: lower case letters, digits and -";
   if (!labelOk(c.name) || !labelOk(c.title) || !labelOk(c.maker) || !labelOk(c.ap)) return "name, title, maker, ap: required, without quotes, backslashes or <>";
   for (const char *n : c.names) if (!labelOk(n)) return "names: all required, without quotes, backslashes or <>";
-  if (!nicknameOk(c.nickname) || !themeOk(c.theme)) return "nickname: without quotes, backslashes or <>; theme: lower case letters";
-  if (!uiUrlOk(c.uiUrl)) return "ui_url: http(s)://.../";
+  if (const char *e = settingsError(c.set)) return e;
   if (!wordOk(c.uiReady + strspn(c.uiReady, "_"), true, "_")) return "ui_ready: not a JavaScript name";
-  if (*c.mqtt && !(plainText(c.mqtt) && startsWith(c.mqtt, "mqtt://"))) return "mqtt: mqtt://host:port or empty";
   if (!*c.ntp || !plainText(c.ntp)) return "ntp: host name required";
   if (*c.timeUrl && !(plainText(c.timeUrl) && startsWith(c.timeUrl, "http://"))) return "time_url: http://... or empty";
-  if (!tzRuleOk(c.tz) || !tzNameOk(c.tzName)) return "tz: POSIX rule with IANA tz_name";
-  if (!within(c.pwmHz, 100, 40000)) return "pwm_hz 100..40000";
   if (!within(c.maxDuty, 1, 100)) return "max_duty 1..100";
-  if (!within(c.gamma, 0.5f, 3)) return "gamma 0.5..3";
 
   uint64_t used = 0;
   auto taken = [&](int pin) { const bool t = used >> pin & 1; used |= 1ULL << pin; return t; };

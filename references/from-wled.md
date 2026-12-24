@@ -25,7 +25,7 @@ one PWM pin for each channel.
 3. Adapt [domraem-pwm5.yaml](../profiles/domraem-pwm5.yaml): keep only the outputs you have wired, set the real colour of
    each channel, and settle every `CONFIRM`.
 4. In WLED, `Config > LED Preferences`, look at **Relay GPIO**. If it is not -1 the outputs may be dead without it: copy it to
-   the profile as `relay: {pin: 12}`, with `active_low: true` if *Invert* is ticked.
+   the profile as `lamp: {relay: {pin: 12}}`, with `active_low: true` if *Invert* is ticked.
 
 ## Install
 

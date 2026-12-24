@@ -1,11 +1,11 @@
 // The Heliarch app. It knows the contract, not the device: everything on screen comes from GET /api/device.
-import { GAP } from '../tools/core.mjs';
+import { GAP } from '../profile/check.mjs';
 import { minutes, simulate } from '../tools/sim.mjs';
 import { HABITATS, habitatOf } from '../scene/habitat-of.mjs';
 import { colourOf, css, mix } from '../web/light.mjs';
 import { habitatState } from '../web/state.mjs';
 import { lang, number, setLang, t } from '../web/i18n.mjs';
-import { adopt, parts, pulseKey, toPoints, toSlots } from '../web/day.mjs';
+import { adopt, fit, FULL, parts, pulseKey, toPoints, toSlots } from '../web/day.mjs';
 import { send } from '../web/update.mjs';
 import { manage } from './manage.mjs';
 import { THEMES, dress as wear } from '../web/look.mjs';
@@ -25,7 +25,7 @@ const ICONS = {
 const svg = (inner) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = inner; return s; };
 const icon = (name) => svg(ICONS[name]);
 // Slots wear the light they give, with a veil that keeps the text readable.
-const SLOTS = ':host{--dr-tint-opacity:1;--dr-font:Archivo,system-ui,sans-serif;--dr-surface:var(--day);--dr-surface-soft:var(--day-soft);--dr-ink:var(--ink);--dr-muted:var(--muted);--dr-accent:var(--accent);--dr-border:var(--day-line);--dr-now:#e8432f}.dr-root{border-color:transparent!important}.dr-root .dr-button:not(.dr-button-primary,.dr-button-danger){border-color:transparent!important;background:var(--dr-surface-soft)!important}.dr-track-wrap{padding:0!important}.dr-track{clip-path:inset(0 round 4px);isolation:isolate}.dr-slot{border-radius:0!important;border-width:0!important;box-shadow:none!important;color:#fff}.dr-slot-tint{background:var(--flow,var(--bg))!important}.dr-track::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(90deg,rgb(var(--veil)/.7),rgb(var(--veil)/.6) 60%,rgb(var(--veil)/.12) 92%)}.dr-track[data-orient=horizontal]::before{background:linear-gradient(rgb(var(--veil)/.6),rgb(var(--veil)/.45) 55%,transparent)}.dr-slot[data-thin] .dr-slot-content{visibility:hidden}.dr-root{padding:.75rem!important}.dr-slot-content{z-index:3;text-shadow:0 1px 3px rgb(0 10 40/.6)}.dr-track[data-orient=vertical] .dr-slot-content{align-items:flex-start!important;padding:.35rem .8rem!important}.dr-slot-time{color:inherit!important;font-weight:600!important}.dr-slot-model{position:absolute!important;inset:0;width:100%;height:100%;opacity:0}.dr-handle{z-index:4!important}.dr-handle-grip{background:#fff!important}.dr-now-line,.dr-now-badge{background:#e8432f!important}.dr-model-grid{display:none!important}.dr-dialog::backdrop{background:rgb(var(--veil)/.72)!important}.dr-toggle-row{display:flex!important;align-items:center;justify-content:space-between;flex-direction:row-reverse;width:100%}.dr-toggle-row input,input[type=checkbox]{width:1.6rem!important;height:1.6rem!important;margin:0;flex:none;accent-color:var(--accent)}.dr-field:has(input[type=number]) .dr-field-value{display:none!important}input[type=number]{appearance:textfield}.dr-now-badge{color:#0a1230!important;font-weight:700}';
+const SLOTS = ':host{--dr-tint-opacity:1;--dr-font:Archivo,system-ui,sans-serif;--dr-surface:var(--day);--dr-surface-soft:var(--day-soft);--dr-ink:var(--ink);--dr-muted:var(--muted);--dr-accent:var(--accent);--dr-border:var(--day-line);--dr-now:#e8432f}.dr-root{border-color:transparent!important}.dr-root .dr-button:not(.dr-button-primary,.dr-button-danger){border-color:transparent!important;background:var(--dr-surface-soft)!important}.dr-track-wrap{padding:0!important}.dr-track{clip-path:inset(0 round 4px);isolation:isolate}.dr-slot{border-radius:0!important;border-width:0!important;box-shadow:none!important;color:#fff}.dr-slot-tint{background:var(--flow,var(--bg))!important}.dr-track::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(90deg,rgb(var(--veil)/.7),rgb(var(--veil)/.6) 60%,rgb(var(--veil)/.12) 92%)}.dr-track[data-orient=horizontal]::before{background:linear-gradient(rgb(var(--veil)/.6),rgb(var(--veil)/.45) 55%,transparent)}.dr-slot[data-thin] .dr-slot-content{visibility:hidden}.dr-track[data-orient=vertical] .dr-slot[data-short] .dr-slot-content{padding-block:0!important}.dr-track[data-orient=vertical] .dr-slot[data-short] :is(.dr-slot-time,.dr-slot-label){font-size:.75rem!important;line-height:.85rem!important}:has(> .dr-field){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:.75rem;align-items:end}:has(> .dr-field)>*{grid-column:1/-1}.dr-field:has([id$="-f-before"]),.dr-field:has([id$="-f-after"]),.dr-field:has([id$="-f-much"],[id$="-f-fast"]){grid-column:auto}.block{margin:.9rem 0 .1rem;padding-top:.8rem;border-top:1px solid var(--dr-border);font-size:.95rem;font-weight:620;color:var(--dr-ink)}.dr-dialog:has([id$="-f-fx"] option:is([value=""],[value=moon]):checked) .dr-field:has([id$="-f-much"],[id$="-f-fast"]){display:none}.dr-root{padding:.75rem!important}.dr-slot-content{z-index:3;text-shadow:0 1px 3px rgb(0 10 40/.6)}.dr-track[data-orient=vertical] .dr-slot-content{align-items:flex-start!important;padding:.35rem .8rem!important}.dr-slot-time{color:inherit!important;font-weight:600!important}.dr-slot-model{position:absolute!important;inset:0;width:100%;height:100%;opacity:0}.dr-handle{z-index:4!important}.dr-handle-grip{background:#fff!important}.dr-now-line,.dr-now-badge{background:#e8432f!important}.dr-model-grid{display:none!important}.dr-dialog::backdrop{background:rgb(var(--veil)/.72)!important}.dr-toggle-row{display:flex!important;align-items:center;justify-content:space-between;flex-direction:row-reverse;width:100%}.dr-toggle-row input,input[type=checkbox]{width:1.6rem!important;height:1.6rem!important;margin:0;flex:none;accent-color:var(--accent)}.dr-field:has(input[type=number]) .dr-field-value{display:none!important}input[type=number]{appearance:textfield}.dr-now-badge{color:#0a1230!important;font-weight:700}';
 const OUTPUT = new Set(['light', 'uv', 'fan', 'heater', 'cooler', 'pump', 'valve', 'mister', 'other']);
 const word = (s) => t((s[0].toUpperCase() + s.slice(1)).replaceAll('_', ' '));
 const percent = (v) => number(v, v > 0 && v < 10 ? 1 : 0);
@@ -36,6 +36,7 @@ const show = (f, v) => {
   return `${f.unit === '%' ? percent(v) : number(v)} ${f.unit ?? ''}`.trim();
 };
 const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(Math.floor(m % 60)).padStart(2, '0')}`;
+const brief = (m) => [m >= 60 && `${Math.floor(m / 60)} h`, m % 60 && `${m % 60} min`].filter(Boolean).join(' ');
 const span = (m) => (m >= 60 ? `${Math.floor(m / 60)} h ` : '') + `${Math.round(m % 60)} min`;
 function moon(date) {
   const age = (((date - Date.UTC(2000, 0, 6, 18, 14)) / 864e5 / 29.530588853) % 1 + 1) % 1, x = Math.cos(age * 2 * Math.PI) * 11, waxing = age < 0.5;
@@ -217,40 +218,48 @@ export async function start(root, request, speak = (l) => { setLang(l); location
       const range = kinds.steady.some((f) => f.type === 'number');
       const fieldsOf = [
         ...kinds.steady.map((f) => (f.type === 'number' ? { key: f.id, type: 'range', label: t(f.label), min: 0, max: 100, step: lamps.length === 3 ? 0.1 : 1, unit: '%', default: 0, accent: tint(f) } : { key: f.id, type: 'toggle', label: t(f.label), default: false })),
-        ...(range ? [{ key: 'ramp', type: 'number', label: t('Ramp before it (min)'), min: 0, max: 720, step: 5, default: 0 }] : []),
-        ...kinds.pulsed.map((f) => ({ key: pulseKey(f.id), type: 'number', label: t('{0}, pulse (s)', t(f.label)), min: 0, max: 3600, step: 1, default: 0 }))
+        ...(range ? [['before', 'Before'], ['after', 'After']].map(([key, label]) => ({ key, type: 'select', label: t(label), default: '0', options: [...new Set([0, 5, 15, 30, 60, 90, 120, 180, 240, ...day.map((x) => x.ramp_min ?? 0)])].sort((a, b) => a - b).map((m) => ({ value: String(m), label: m ? brief(m) : t('No ramp') })).concat({ value: FULL, label: t('Whole slot') }) })) : []),
+        ...kinds.pulsed.map((f) => ({ key: pulseKey(f.id), type: 'number', label: t('{0}, pulse (s)', t(f.label)), min: 0, max: 3600, step: 1, default: 0 })),
+        ...(effects.length && range ? [
+          { key: 'fx', type: 'select', label: t('Kind'), default: '', options: [['', t('None')], ...effects.map((e) => [e, word(e)]), ['moon', t('Moonlight')]].map(([value, label]) => ({ value, label })) },
+          ...[['much', 'Strength', ['Light', 'Medium', 'Strong'], (e) => e.intensity], ['fast', 'Speed', ['Slow', 'Normal', 'Quick'], (e) => e.speed]].map(([key, label, words, of]) => ({ key, type: 'select', label: t(label), default: '50', options: [...new Set([30, 50, 80, ...day.flatMap((x) => (x.effect && of(x.effect)) ?? [])])].sort((a, b) => a - b).map((n) => ({ value: String(n), label: [30, 50, 80].includes(n) ? t(words[[30, 50, 80].indexOf(n)]) : `${n}%` })) }))
+        ] : [])
       ];
-      let slots = toSlots(day, kinds);
+      let slots = toSlots(day, kinds), given = slots; // given: what the editor has, which stays behind while a slot is open
       // What the slot does, in words: the outputs that are on.
       const told = (s) => {
         const on = kinds.steady.filter((f) => s.values[f.id]).map((f) => (f.type === 'number' ? `${t(f.label)} ${percent(s.values[f.id])}%` : t(f.label))), pulses = kinds.pulsed.filter((f) => s.values[pulseKey(f.id)]).map((f) => `${t(f.label)} ${s.values[pulseKey(f.id)]} s`);
         const all = [...on, ...pulses]; return s.name ? t(s.name) : all.length > 2 ? t('{0} outputs on', all.length) : all.join(', ') || t('Off');
       };
       const dress = (list) => list.map((s) => ({ ...s, label: told(s).slice(0, 40) }));
+      // A light title above each group of the open slot. The editor rebuilds its fields as it likes, so they are put back when missing.
+      const blocks = [[kinds.steady[0]?.id, dimmers.length > 1 ? 'Levels' : 'Level'], ['before', 'Ramp'], [kinds.pulsed[0] && pulseKey(kinds.pulsed[0].id), 'Pulses'], ['fx', 'Effect']];
+      const group = () => { for (const [key, title] of blocks) { const field = key && editor.shadowRoot?.querySelector(`[id$="-f-${key}"]`)?.closest('.dr-field'); if (field && !field.previousElementSibling?.matches('.block')) field.before(el('h3', { className: 'block', textContent: t(title) })); } };
       const paint = () => {
-        // As long as the shortest slot needs to keep its words, within reason.
-        const at = [...new Set(day.map((x) => minutes(x.at)))].sort((a, b) => a - b), least = Math.min(...at.map((x, i) => (at[(i + 1) % at.length] - x + 1440) % 1440 || 1440));
-        editor.style.setProperty('--dr-track-length', `max(70vh, 34rem, ${Math.min(Math.ceil((1440 / least) * 24), 1200)}px)`);
+        group();
         const track = editor.shadowRoot?.querySelector('.dr-track'); if (!track) return;
+        fit(editor, day.map((x) => x.at), main.offsetHeight - track.offsetHeight - actions.offsetHeight);
         const down = track.dataset.orient === 'vertical' ? '180deg' : '90deg'; let from = 0;
         for (const s of track.querySelectorAll('.dr-slot')) {
           const length = parseFloat(s.style.flexGrow) || 0, stops = Array.from({ length: 17 }, (_, i) => css(mix(lamps, plan(Math.min(1439.9, from + (length * i) / 16))).rgb.map((c, k) => c + [0.0015, 0.003, 0.012][k])));
-          s.toggleAttribute('data-thin', down === '180deg' ? s.offsetHeight < 22 : s.offsetWidth < 44); // no room for words: they would fall on those of the next one
+          s.toggleAttribute('data-short', s.offsetHeight < 24); // a smaller line
+          s.toggleAttribute('data-thin', down === '180deg' ? s.offsetHeight < 13 : s.offsetWidth < 44); // no room for words: they would fall on those of the next one
           s.style.setProperty('--flow', `linear-gradient(${down}, ${stops.join()})`); from += length;
         }
       };
       editor.config = {
-        locale: lang, theme: 'organic', colorScheme: 'dark', timeFormat: '24h', origin: 'midnight', minSlots: 1, maxSlots: 32, minGap: GAP, snap: 5, credits: 'minimal', rename: false, spectrum: false, styles: SLOTS,
+        locale: lang, theme: 'organic', colorScheme: 'dark', timeFormat: '24h', origin: 'midnight', minSlots: 1, maxSlots: 32, minGap: GAP, snap: 5, credits: false, rename: false, spectrum: false, styles: SLOTS,
         clock: () => (state ? new Date(state.time * 1000) : new Date()), messages: { nowLabel: t('Now') }, models: [{ id: 'set', label: t('Levels'), fields: fieldsOf, defaults: Object.fromEntries(fieldsOf.map((f) => [f.key, f.default])), preview: () => 'transparent' }]
       };
       editor.value = dress(slots);
       editor.addEventListener('change', () => {
-        slots = adopt(editor.getValue(), slots, kinds); day = toPoints(slots, kinds); rethink();
+        slots = adopt(editor.getValue(), given, kinds); day = toPoints(slots, kinds); rethink();
         // Neighbours follow what they inherit; wait for the editor to finish its own update.
-        queueMicrotask(() => { if (!editor.editing) editor.setValue(dress(slots)); paint(); });
+        queueMicrotask(() => { if (!editor.editing) { editor.setValue(dress(slots)); given = slots; } paint(); });
         actions.hidden = JSON.stringify(day) === saved;
       });
-      editor.addEventListener('slotclose', () => { editor.setValue(dress(slots)); paint(); });
+      editor.addEventListener('slotclose', () => { editor.setValue(dress(slots)); given = slots; paint(); });
+      addEventListener('resize', () => editor.isConnected && paint());
       requestAnimationFrame(() => { if (!editor.shadowRoot) return; new MutationObserver(paint).observe(editor.shadowRoot, { childList: true, subtree: true }); paint(); });
       return [title, editor, actions];
     },

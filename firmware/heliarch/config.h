@@ -16,6 +16,23 @@ inline bool readNum(JsonVariantConst j, float &dst) { if (!j.is<float>()) return
 // Profiles may hold fractions where a whole percent is enough.
 inline bool readWhole(JsonVariantConst j, int &dst) { float f; if (!readNum(j, f) || !within(f, -1e6f, 1e6f)) return false; dst = (int)f; return true; }
 
+// Settings from a configuration or from POST /api/config, which look the same. What is missing stays as it was.
+inline const char *readSettings(JsonVariantConst j, Settings &s) {
+#define X(name, key, least, most, usual) if (!j[#name].isNull() && !readNum(j[#name], s.name)) return #name ": a number";
+  SETTINGS_NUMBER(X)
+#undef X
+#define X(name, key, least, most, usual) if (!j[#name].isNull() && !readInt(j[#name], s.name)) return #name ": a whole number";
+  SETTINGS_WHOLE(X)
+#undef X
+#define X(name, key, usual) if (!j[#name].isNull()) { if (!j[#name].is<bool>()) return #name ": true or false"; s.name = j[#name]; }
+  SETTINGS_FLAG(X)
+#undef X
+#define X(name, key, longest, rule, hint, usual) if (!j[#name].isNull() && !readText(j[#name], s.name)) return #name ": up to " #longest " characters";
+  SETTINGS_TEXT(X)
+#undef X
+  return nullptr;
+}
+
 // nullptr = c is complete and safe to use; otherwise what is wrong, and c must not be used.
 inline const char *readConfig(JsonVariantConst j, const char *chip, Config &c) {
   int v = 0;
@@ -24,13 +41,11 @@ inline const char *readConfig(JsonVariantConst j, const char *chip, Config &c) {
   if (!readText(j["host"], c.host) || !readText(j["ap"], c.ap)) return "host and ap: up to 31 characters";
   if (!readText(j["name"], c.name) || !readText(j["title"], c.title) || !readText(j["maker"], c.maker)) return "name, title, maker: up to 63 bytes";
   if (!readText(j["chip"], c.chip)) return "chip: required";
-  if ((!j["nickname"].isNull() && !readText(j["nickname"], c.nickname)) || (!j["theme"].isNull() && !readText(j["theme"], c.theme))) return "nickname: up to 64 bytes; theme: up to 15 characters";
-  if (!readText(j["ui_url"], c.uiUrl) || !readText(j["ui_ready"], c.uiReady) || !readText(j["mqtt"], c.mqtt) || !readText(j["ntp"], c.ntp) || !readText(j["time_url"], c.timeUrl)) return "ui_url, ui_ready, mqtt, ntp, time_url: required, up to 120 characters (ui_ready 31)";
-  if (!readText(j["tz"], c.tz) || !readText(j["tz_name"], c.tzName)) return "tz and tz_name: required";
+  if (const char *e = readSettings(j, c.set)) return e;
+  if (!readText(j["ui_ready"], c.uiReady) || !readText(j["ntp"], c.ntp) || !readText(j["time_url"], c.timeUrl)) return "ui_ready, ntp, time_url: required, up to 120 characters (ui_ready 31)";
   for (int i = 0; i < N_NAMES; i++) if (!readText(j["names"][NAME_KEYS[i]], c.names[i])) return "names: all required, up to 63 bytes";
-  if (!readInt(j["led"], c.led) || !readInt(j["pwm_hz"], c.pwmHz) || !readWhole(j["max_duty"], c.maxDuty)) return "led, pwm_hz, max_duty: numbers required";
+  if (!readInt(j["led"], c.led) || !readWhole(j["max_duty"], c.maxDuty)) return "led, max_duty: numbers required";
 
-  if (!j["gamma"].isNull() && !readNum(j["gamma"], c.gamma)) return "gamma: a number";
   if (!j["relay"].isNull() && (!readInt(j["relay"]["pin"], c.relay) || !j["relay"]["low"].is<bool>())) return "relay: pin and low required";
   c.relayLow = j["relay"]["low"] | false;
 

@@ -1,55 +1,20 @@
-// Shared by the command line and the playground.
+// Step 2. What is wrong with a profile, in words: first the schema, then what a schema cannot say. An empty list means it is fine.
 import Ajv from 'ajv';
 import schema from '../profile.schema.json' with { type: 'json' };
-import data from '../boards.json' with { type: 'json' };
+import { describe } from './describe.mjs';
+import { BOARDS, CHIPS, expand, resolve } from './read.mjs';
 
 const ajv = new Ajv({ allErrors: true, allowUnionTypes: true }), valid = ajv.compile(schema), drawn = ajv.compile(schema.properties.tank);
 const reasons = (v) => v.errors.map((e) => `${e.instancePath || '/'} ${e.message}`);
 export const checkTank = (tank) => (drawn(tank) ? [] : reasons(drawn));
 
-// boards.json. avoid: flash, USB and strapping pins. adc: ADC1 only, because ADC2 does not work reliably with Wi-Fi on.
-// pwm: LEDC channels, or a sensible number of software ones on esp8266, where 17 stands for A0.
-export const { chips: CHIPS, boards: BOARDS } = data;
-
 // Minutes between two points of a day. Closer ones cannot be read or touched on a timeline: a fast change is a ramp, a short one a pulse.
 export const GAP = 30;
 
-// The short way to describe a light: a pin and a colour for each channel. Everything else has a sensible value, and the day
-// can be left out, to be drawn in the app.
-export const COLOURS = { red: 625, orange: 605, amber: 590, green: 525, cyan: 500, blue: 465, 'royal blue': 450, violet: 420, 'warm white': '3000K', white: '6500K', 'cold white': '10000K' };
-export function expand(p) {
-  if (!Array.isArray(p?.channels)) return p;
-  const { channels, outputs = [], ...rest } = p, taken = new Set(outputs.map((o) => o.id));
-  const lights = channels.map(({ pin, color, name, ...more }) => {
-    const text = String(color), light = COLOURS[text] ?? text, kelvin = /^\d+K$/.test(light), label = name ?? text[0].toUpperCase() + text.slice(1);
-    const base = (name ?? (/^\d/.test(text) ? `${kelvin ? 'white' : 'light'}_${text}` : text)).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^[^a-z]+|_+$/g, '') || 'light';
-    let id = base; for (let i = 2; taken.has(id); i++) id = `${base}_${i}`;
-    taken.add(id);
-    return { id, label, type: 'pwm', role: 'light', pin, safe: 0, [kelvin ? 'cct_k' : 'peak_nm']: parseInt(light, 10), ...more };
-  });
-  const all = (v) => Object.fromEntries(lights.map((o) => [o.id, v]));
-  return {
-    schedule: { points: [{ at: '10:00', name: 'Sunrise', values: all(10), ramp_min: 30 }, { at: '12:00', name: 'Daylight', values: all(50), ramp_min: 120 }, { at: '18:00', name: 'Afternoon', values: all(50) }, { at: '20:00', name: 'Sunset', values: all(10), ramp_min: 120 }, { at: '21:00', name: 'Night', values: all(0), ramp_min: 45 }] },
-    effects: ['clouds', 'rain', 'lightning', 'storm', 'ripple', 'fog'],
-    cycles: [{ id: 'acclimation', label: 'Acclimation', steps: [{ days: 28, from: 50, to: 100 }] }, { id: 'blackout', label: 'Algae blackout', steps: [{ days: 3, from: 0, to: 0 }, { days: 7, from: 30, to: 100 }] }],
-    ...rest, outputs: [...lights, ...outputs]
-  };
-}
-
-// Fills in the chip and turns the labels printed on the board into GPIO numbers.
-export function resolve(source) {
-  const p = expand(source);
-  const board = BOARDS[p.board?.model];
-  if (!board) return p;
-  const gpio = (x) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, ['pin', 'sda', 'scl', 'oe', 'led'].includes(k) ? board.labels?.[v] ?? v : v]));
-  const q = { ...p, board: gpio({ chip: board.chip, ...p.board }) };
-  for (const k of ['expanders', 'outputs', 'sensors', 'watch', 'buttons']) if (p[k]) q[k] = p[k].map(gpio);
-  if (p.relay) q.relay = gpio(p.relay);
-  return q;
-}
-
 export function check(profile) {
-  for (const x of profile?.channels ? [profile, expand(profile)] : [profile]) if (!valid(x)) return reasons(valid);
+  // First as it was written, then in full: a short form can hide a mistake that only shows once it is spelled out.
+  for (const read of [(x) => x, expand]) if (!valid(read(profile))) return reasons(valid);
+  if (profile.relay && profile.lamp?.relay) return ['relay is written twice: keep the one in lamp'];
   const p = resolve(profile), board = BOARDS[p.board.model];
   const err = [], { outputs = [], expanders = [], sensors = [], controls = [], protections = [], schedule, presets = [], effects, moon, year = [] } = p;
   const out = new Map(outputs.map((o) => [o.id, o])), sens = new Map(sensors.map((s) => [s.id, s]));
@@ -120,14 +85,15 @@ export function check(profile) {
     used.set(b.pin, 'buttons');
   }
   // Strapping pins are fine: a board that wires its relay to one is made for it.
-  if (p.relay) {
-    const { pin } = p.relay;
-    if (typeof pin === 'string') err.push(`relay: no pin labelled ${pin}`);
-    else if (board && !board.pins.includes(pin)) err.push(`relay: GPIO${pin} is not available on ${p.board.model}`);
-    if (chip.inputOnly.includes(pin)) err.push(`relay: GPIO${pin} is input only`);
-    if (used.has(pin)) err.push(`relay: GPIO${pin} is already used`);
+  if (p.lamp?.relay) {
+    const { pin } = p.lamp.relay;
+    if (typeof pin === 'string') err.push(`lamp.relay: no pin labelled ${pin}`);
+    else if (board && !board.pins.includes(pin)) err.push(`lamp.relay: GPIO${pin} is not available on ${p.board.model}`);
+    if (chip.inputOnly.includes(pin)) err.push(`lamp.relay: GPIO${pin} is input only`);
+    if (used.has(pin)) err.push(`lamp.relay: GPIO${pin} is already used`);
     used.set(pin, 'relay');
   }
+  if (p.lamp && !outputs.some((o) => o.role === 'light')) err.push('lamp: needs a light');
   if (p.board.led !== undefined && used.has(p.board.led)) err.push(`board.led: GPIO${p.board.led} is already used`);
   if (p.cooling && !(sens.has(p.cooling.sensor) && out.has(p.cooling.output))) err.push('cooling: unknown sensor or output');
   const roms = sensors.map((s) => s.rom).filter(Boolean);
@@ -189,26 +155,4 @@ export function check(profile) {
   const ids = describe(p).fields.map((f) => f.id);
   for (const id of new Set(ids.filter((x, i) => ids.indexOf(x) !== i))) err.push(`field id "${id}" is not unique`);
   return err;
-}
-
-export function describe(source) {
-  const p = expand(source), pct = { unit: '%', min: 0, max: 100 }, { outputs = [], sensors = [], controls = [], protections = [], presets = [], effects, cycles = [] } = p;
-  const unitOf = (id) => sensors.find((s) => s.id === id)?.unit;
-  const select = (id, label, options) => ({ id, label, type: 'enum', access: 'rw', role: id, options });
-  const fields = [
-    ...(outputs.length ? [select('mode', 'Mode', ['auto', 'manual', 'off'])] : []),
-    ...(outputs.some((o) => o.role === 'light') ? [{ id: 'intensity', label: 'Intensity', type: 'number', access: 'rw', role: 'intensity', ...pct, step: 1 }] : []),
-    ...(presets.length ? [select('preset', 'Preset', ['default', ...presets.map((x) => x.id), 'custom'])] : []),
-    ...(effects ? [select('effect', 'Effect', ['none', ...effects])] : []),
-    ...(cycles.length ? [select('cycle', 'Cycle', ['none', ...cycles.map((x) => x.id)])] : []),
-    ...outputs.map((o) => ({ id: o.id, label: o.label, type: o.type === 'relay' ? 'boolean' : 'number', access: 'rw', role: o.role, ...(o.type === 'pwm' && { ...pct, step: 0.1 }), ...Object.fromEntries(['peak_nm', 'cct_k', 'max_w'].filter((k) => o[k]).map((k) => [k, o[k]])) })),
-    ...sensors.map((s) => ({ id: s.id, label: s.label, type: 'number', access: 'r', role: s.role, unit: s.unit, min: s.min, max: s.max })),
-    ...controls.flatMap((c) => ['low', 'high'].map((k) => ({ id: `${c.id}_${k}`, label: `${c.label}, ${k}`, type: 'number', access: 'rw', role: 'threshold', unit: unitOf(c.sensor), ...c.limits, step: 0.1 }))),
-    ...controls.filter((c) => c.night?.low !== undefined).flatMap((c) => ['low', 'high'].map((k) => ({ id: `${c.id}_night_${k}`, label: `${c.label}, night ${k}`, type: 'number', access: 'rw', role: 'threshold', unit: unitOf(c.sensor), ...c.limits, step: 0.1 }))),
-    ...protections.map((x) => ({ id: `${x.id}_fault`, label: x.label, type: 'boolean', access: 'r', role: 'fault' })),
-    ...(outputs.some((o) => o.max_w) ? [{ id: 'est_power', label: 'Estimated power', type: 'number', access: 'r', role: 'power', unit: 'W' }] : []),
-    { id: 'rssi', label: 'Wi-Fi signal', type: 'number', access: 'r', role: 'signal', unit: 'dBm' },
-    { id: 'uptime', label: 'Uptime', type: 'number', access: 'r', role: 'duration', unit: 's' }
-  ];
-  return { heliarch: p.heliarch, id: p.id, name: p.name, nickname: p.nickname ?? '', kind: p.kind, theme: p.theme ?? '', ...(p.tank && { tank: p.tank }), ...(p.habitat && { habitat: p.habitat }), fw: '0.0.0', fields };
 }

@@ -18,7 +18,7 @@ new device with several functions, propose an ESP32.
 On ESP32 chips, LEDC trades frequency for resolution: clock / frequency = steps, 14 bits at most. The clock is 80 MHz on the
 classic ESP32 and 40 MHz on C3, S2 and S3 with this firmware: 1 kHz gives 14 bits on both, 19.5 kHz gives 12 and 11, 40 kHz gives 10 and 9.
 
-**Choosing `freq_hz`** (100 to 40000, 1000 if missing, the same for all the lights). It depends on what the pin drives, not on the chip:
+**Choosing `lamp.freq_hz`** (100 to 40000, 1000 if missing). It depends on what the pin drives, not on the chip:
 
 - MOSFET on an LED strip: up to 20 kHz if the controller is made for it. High is silent, low may whine when dimmed.
 - LED driver with a `DIM` input: stay near 1 kHz unless its datasheet says otherwise. The LM3414 asks for at most 1/10 of

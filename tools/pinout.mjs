@@ -1,7 +1,7 @@
 // Draws docs/boards/<model>.svg from boards.json: the pins of a board, which are safe, and what a sample profile puts on them.
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { parse } from 'yaml';
-import { BOARDS, CHIPS, resolve } from './core.mjs';
+import { BOARDS, CHIPS, resolve } from '../profile/read.mjs';
 
 const root = new URL('..', import.meta.url), out = new URL('docs/boards/', root);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);

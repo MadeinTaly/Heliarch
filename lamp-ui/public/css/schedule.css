@@ -22,3 +22,14 @@ day-rhythm {
 }
 .sm-curve { display: block; width: 100%; height: 130px; border-radius: 14px; background: var(--deep); margin: 0 0 1rem; }
 .sm-curve[hidden] { display: none; }
+/* Sul telefono si vedono le fasce o la curva, non tutte e due: la giornata sta in uno schermo. */
+#sm-view { margin-left: auto; min-height: 2.25rem; padding: 0 .9rem; border: 0; border-radius: 999px; background: var(--app-surface); color: var(--app-ink); font-size: .9rem; font-weight: 500; font-stretch: 100%; letter-spacing: 0; cursor: pointer; }
+@media (min-width: 1024px) { #sm-view { display: none; } }
+@media (max-width: 1023px) {
+  .sm-studio { gap: .5rem; }
+  .sm-studio .sm-editor { margin-top: 0; }
+  .sm-studio:not(:has(+ .sm-apply-bar #sm-dirty:not([hidden]), + .sm-apply-bar #sm-status:not(:empty))) { padding-bottom: 0; }
+  .sm-apply-bar:not(:has(#sm-dirty:not([hidden]), #sm-status:not(:empty))) { display: none; }
+  .app-content:has(.sm-studio) { padding-bottom: .5rem; }
+  .app-main:has(.sm-studio) { padding-bottom: var(--mobile-nav-height); }
+}

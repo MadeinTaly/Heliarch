@@ -2,8 +2,10 @@
 // header: prints profile.h for the firmware. tank: validates a drawing, alone or inside a profile.
 import { readFileSync } from 'node:fs';
 import { parse } from 'yaml';
-import { check, checkTank, describe, resolve } from './core.mjs';
-import { header } from './header.mjs';
+import { check, checkTank } from '../profile/check.mjs';
+import { header } from '../profile/compile.mjs';
+import { describe } from '../profile/describe.mjs';
+import { resolve } from '../profile/read.mjs';
 
 const [cmd, ...files] = process.argv.slice(2);
 if (!['check', 'describe', 'json', 'header', 'tank'].includes(cmd) || !files.length) { console.error('usage: heliarch.mjs check|describe|json|header|tank <profile.yaml>...'); process.exit(2); }
