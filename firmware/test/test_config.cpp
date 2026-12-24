@@ -186,6 +186,12 @@ int main() {
     assert(shorts == 1); run(true, 300); run(false, 100); assert(shorts == 2 && longs == 1);
     t = 4294966000u; b = Button{}; run(false, 100); run(true, 600); run(false, 1000); assert(shorts == 3);  // across the wrap of millis()
   }
+  {  // a pin counts as used whatever its job is, and the I2C ones only with a sensor
+    Config c = lamp(); const int sda = c.sda;
+    assert(pinInUse(c, c.light[0].pin) && pinInUse(c, c.sda) && pinInUse(c, c.scl) && pinInUse(c, c.led) && !pinInUse(c, 10));
+    c.hasTemp = c.hasFan = false; assert(!pinInUse(c, sda));
+    c.nButtons = 1; c.buttons[0] = 10; assert(pinInUse(c, 10));
+  }
   std::puts("test_config OK");
   return 0;
 }

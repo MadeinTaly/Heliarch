@@ -23,7 +23,8 @@ Wi-Fi, so one that is rolled back leaves nothing behind.
 
 Import a new YAML from the app. The device checks all of it, refuses what its chip cannot do, saves it and restarts. The
 imported day replaces the current one. What was set on the device stays and wins over the profile: calibration, brightness,
-PWM frequency, cooling, time zone, broker, interface address. Without the app: `POST /api/profile` with user `admin` and the
+PWM frequency, cooling, time zone, broker, interface address. A pin that drove a light and that the new
+profile no longer mentions is still held low: unplug what is wired to it. Without the app: `POST /api/profile` with user `admin` and the
 password.
 
 ## Public image
@@ -32,7 +33,8 @@ Built without `profile.h`, the image is the same for everyone. On a new device i
 access point `Heliarch`, where you choose the Wi-Fi network, then its page offers to import a profile. On a device that is
 already configured it is a plain update. If an update finds no configuration, the device goes back to the image it had.
 
-**The password of the access point and of the updates is `heliarch` until a profile sets another one.** Set it.
+**The password of the access point and of the updates is `heliarch` until a profile sets another one.** Set it. Updates from the Arduino
+IDE or `espota.py` ask for it too.
 
 `POST /api/revert` starts the previous image again, when the other slot still holds one. After an install over WLED that is
 WLED, but its settings may be lost: the newer file system can become unreadable to it. Save a backup from WLED first.

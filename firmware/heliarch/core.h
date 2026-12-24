@@ -47,6 +47,13 @@ struct Config {
   Step day[MAX_STEPS] = {};
   FxWin fx[MAX_FX] = {};
 };
+static const int MAX_PINS = 16;
+inline bool pinInUse(const Config &c, int pin) {
+  for (int i = 0; i < c.n; i++) if (c.light[i].pin == pin) return true;
+  for (int i = 0; i < c.nWatch; i++) if (c.watch[i].pin == pin) return true;
+  for (int i = 0; i < c.nButtons; i++) if (c.buttons[i] == pin) return true;
+  return pin == c.led || (c.hasTemp && (pin == c.sda || pin == c.scl));
+}
 inline Config cfg;  // never changes after boot: a new one is saved and applies at the restart
 
 // Linear ramp per channel.

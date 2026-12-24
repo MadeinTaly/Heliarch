@@ -35,7 +35,7 @@
 #define AP_PASS ""
 #endif
 
-#define FW "1.6.0"  // MAJOR.MINOR.PATCH
+#define FW "1.6.1"  // MAJOR.MINOR.PATCH
 const char *const CHIP = CONFIG_IDF_TARGET, *const DEFAULT_PASS = "heliarch";  // the password until one is given
 const int BITS = 14, MAXD = (1 << BITS) - 1;  // 14 bits = the C3 LEDC maximum
 int dutyMax = 0;  // some drivers switch off near 100 % duty
@@ -1311,10 +1311,14 @@ bool saveFiles(const String &config, const String &profile) {
   LittleFS.remove(c); LittleFS.remove(p);
   return false;
 }
+// The pins held low at boot: those of the lights, then those an earlier configuration used for lights and nothing uses now.
+// A driver still wired to a pin that a new profile forgets would float, and many of them shine at 100 % like that.
 void savePins(const Config &c) {
-  uint8_t now[MAXCH], old[MAXCH];
-  for (int i = 0; i < c.n; i++) now[i] = c.light[i].pin;
-  if (sys.getBytesLength("pins") != (size_t)c.n || sys.getBytes("pins", old, sizeof old) != (size_t)c.n || memcmp(now, old, c.n)) sys.putBytes("pins", now, c.n);
+  uint8_t now[MAX_PINS], old[MAX_PINS]; size_t n = 0, had = sys.getBytesLength("pins");
+  had = had && had <= sizeof old ? sys.getBytes("pins", old, sizeof old) : 0;
+  for (int i = 0; i < c.n; i++) now[n++] = c.light[i].pin;
+  for (size_t i = 0; i < had && n < MAX_PINS; i++) if (!pinInUse(c, old[i])) now[n++] = old[i];
+  if (n != had || memcmp(now, old, n)) sys.putBytes("pins", now, n);
 }
 
 std::unique_ptr<Config> parseText(const char *what, const String &text) {
@@ -1452,7 +1456,7 @@ void lampRoutes() {
 void setup() {
   // First of all: outputs low (LEDs off), never floating = 100%. The pins are saved apart, readable before the file system.
   sys.begin("heliarch", false);
-  uint8_t pins[MAXCH];
+  uint8_t pins[MAX_PINS];
   const size_t known = sys.getBytes("pins", pins, sizeof pins);
   for (size_t i = 0; i < known; i++) outputLow(pins[i]);
   std::unique_ptr<Config> own;
@@ -1534,6 +1538,7 @@ void setup() {
   wifiStart = millis();
 
   ArduinoOTA.setHostname(cfg.host);
+  ArduinoOTA.setPassword(apPass.c_str());  // the same as /update
   ArduinoOTA.onStart([] { logf("OTA start"); fadeToBlack(); });
   ArduinoOTA.onError([](ota_error_t e) { logf("OTA error %d", (int)e); });
   ArduinoOTA.onProgress([](unsigned, unsigned) { esp_task_wdt_reset(); });  // the OTA holds the loop for the whole transfer
