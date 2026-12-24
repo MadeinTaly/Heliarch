@@ -1,10 +1,11 @@
 // Configuration and updates, as in the options page of any device: export, import, update, go back.
 import { resolve } from '../profile/read.mjs';
 import { fromYaml, readTank, toYaml } from '../profile/yaml.mjs';
+import { together } from '../web/look.mjs';
 import { available, back, install } from '../web/update.mjs';
 
-// `drawn`: the device can keep a drawing of its tank; `redrawn` is told when it changes.
-export function manage({ el, t, request, runs = true, drawn = false, redrawn = () => {} }) {
+// `drawn`: the device can keep a drawing of its tank, next to its `icon`; `redrawn` is told when it changes.
+export function manage({ el, t, request, runs = true, drawn = false, icon = () => '', redrawn = () => {} }) {
   const say = el('p', { className: 'note' }), box = el('div', { className: 'ask', hidden: true }), bar = el('progress', { max: 1, value: 0, hidden: true }), version = el('p', { className: 'note', textContent: t('Reading the device') });
   say.setAttribute('role', 'status'); bar.setAttribute('aria-label', t('Update in progress'));
   const button = (text, cls, click) => el('button', { type: 'button', className: cls, textContent: text, onclick: click }), row = (...kids) => el('div', { className: 'pair' }, ...kids);
@@ -39,7 +40,7 @@ export function manage({ el, t, request, runs = true, drawn = false, redrawn = (
     if (errors.length) { box.hidden = false; box.replaceChildren(el('p', { textContent: t('This file cannot be used. Nothing has changed.') }), el('ul', {}, ...errors.slice(0, 8).map((e) => el('li', { textContent: e })))); return; }
     draw(tank);
   } });
-  const draw = async (tank) => { try { await request('POST', '/api/tank', { tank }); await redrawn(tank); say.textContent = t(tank ? 'Your tank is in Colour.' : 'Drawing removed.'); } catch (e) { say.textContent = why(e); } };
+  const draw = async (tank) => { try { const kept = await icon(); await request('POST', '/api/tank', { tank: tank || kept ? together(tank, tank?.icon ?? kept) : null }); await redrawn(); say.textContent = t(tank ? 'Your tank is in Colour.' : 'Drawing removed.'); } catch (e) { say.textContent = why(e); } };
   const save = async () => {
     try {
       const { profile } = await request('GET', '/api/profile'), a = el('a', { href: URL.createObjectURL(new Blob([toYaml(profile)], { type: 'text/yaml' })), download: `${profile.id}.yaml` });

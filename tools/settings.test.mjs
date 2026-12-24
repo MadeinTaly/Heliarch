@@ -3,7 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { SETTINGS, settingsHeader, usual, values, withValues } from '../profile/settings.mjs';
-import { THEMES } from '../web/look.mjs';
+import { checkTank } from '../profile/check.mjs';
+import { habitatOf } from '../scene/habitat-of.mjs';
+import { apart, emblemOf, EMBLEMS, together } from '../web/look.mjs';
 
 const file = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), schema = JSON.parse(file('profile.schema.json'));
 const inSchema = (at) => at.split('.').reduce((s, k) => s.properties[k], schema);
@@ -26,6 +28,13 @@ test('what is back to usual leaves the profile, the time zone stays', () => {
   const own = { outputs: [{ id: 'a', role: 'light', freq_hz: 1000 }, { id: 'b', role: 'light' }, { id: 'fan', role: 'cooling', freq_hz: 25000 }] };
   assert.deepEqual(withValues(own, { pwm_hz: 4000 }), { outputs: [{ id: 'a', role: 'light' }, { id: 'b', role: 'light' }, { id: 'fan', role: 'cooling', freq_hz: 25000 }], lamp: { freq_hz: 4000 } });
 });
-test('every theme with an emblem has its app icon', () => {
-  for (const [theme, { emblem }] of Object.entries(THEMES)) if (emblem) for (const f of [emblem, ...['icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'].map((x) => `${theme}/${x}`)]) assert.ok(existsSync(new URL(`../brand/${f}`, import.meta.url)), f);
+test('every emblem has its app icon', () => {
+  for (const k of Object.keys(EMBLEMS)) for (const f of [`${k}.svg`, ...['icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'].map((x) => `${k}/${x}`)]) assert.ok(existsSync(new URL(`../brand/${f}`, import.meta.url)), f);
+});
+test('the icon: that of the theme unless chosen, only pictures as data, next to the drawing of the tank', () => {
+  const mine = 'data:image/webp;base64,UklGRg==';
+  assert.deepEqual([{ theme: 'discus' }, { theme: 'discus', icon: 'marine' }, { theme: 'discus', icon: 'none' }, { icon: mine }, { theme: 'marine', icon: 'javascript:alert(1)' }, { icon: 'data:image/svg+xml;base64,AA==' }, { theme: 'heliarch' }].map(emblemOf), ['discus', 'marine', null, mine, 'marine', null, null]);
+  assert.deepEqual(apart({ icon: mine }), { icon: mine, tank: undefined }); assert.deepEqual(apart(null), { icon: '', tank: undefined });
+  assert.deepEqual(together(apart({ water: 'tea', icon: mine }).tank, 'none'), { water: 'tea', icon: 'none' }); assert.deepEqual(together({ water: 'tea' }, ''), { water: 'tea' });
+  assert.equal(habitatOf({ kind: 'marine', tank: { icon: mine } }), 'reef'); assert.deepEqual(checkTank({ icon: mine }), []); assert.equal(checkTank({ icon: 'https://x/y.png' }).length, 1);
 });

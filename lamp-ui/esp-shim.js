@@ -203,9 +203,17 @@
       return { selection: XA.normalizeSelection(sel.length ? sel : XA.defaultSelection()) };
     }
 
-    // Soprannome e tema stanno nella lampada (firmware 1.7.0): chi la apre vede la stessa cosa.
-    async function getLook() { const { nickname, theme } = await call('GET', '/api/config'); return nickname === undefined ? {} : { nickname, theme, tank: (await call('GET', '/api/tank')).tank ?? (await call('GET', '/api/profile')).profile?.tank ?? null }; }
-    const postLook = async ({ nickname, theme }) => { await send('POST', '/api/config', { nickname, theme }); return OK; };
+    // Soprannome, tema e icona stanno nella lampada (firmware 1.7.0): chi la apre vede la stessa cosa. L'icona sta con la vasca, in tank.
+    async function getLook() {
+      const { nickname, theme } = await call('GET', '/api/config'); if (nickname === undefined) return {};
+      const { icon = '', ...tank } = (await call('GET', '/api/tank')).tank ?? (await call('GET', '/api/profile')).profile?.tank ?? {};
+      return { nickname, theme, icon, tank: Object.keys(tank).length ? tank : null };
+    }
+    async function postLook({ nickname, theme, icon }) {
+      if (icon === undefined) await send('POST', '/api/config', { nickname, theme });
+      else await send('POST', '/api/tank', { tank: { ...(await getLook()).tank, ...(icon && { icon }) } });
+      return OK;
+    }
     async function getSettings() {
       let powerScale = 100, uiUrl = '', timezone, fanTarget;
       try { const cfg = await call('GET', '/api/config'); powerScale = Math.round(cfg.masterPower); uiUrl = cfg.ui_url || ''; timezone = cfg.tz_name; } catch (e) { /* ESP giu': mostra 100 */ }

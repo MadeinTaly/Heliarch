@@ -60,11 +60,13 @@ Pages.settings = function ({ byId }) {
   }
 
   // Questa vasca: ogni scelta parte subito, senza Salva.
+  const ICON = { Icon: 'Icona', 'Blue tang': 'Pesce chirurgo', 'Your picture': 'La tua immagine', 'This picture cannot be used.': 'Questa immagine non si può usare.' };
   function showLook(look) {
     if (look.nickname === undefined) return;
     byId('look-card').hidden = false;
     byId('nickname').value = look.nickname;
     byId('theme').value = look.theme || 'heliarch';
+    byId('icon').replaceChildren(xaLook.picker((k) => ICON[k] ?? k, (icon) => setLook({ icon }), (text) => showToast(text, 'error')));
   }
   const setLook = (values) => postJson('/api/look', values).then(xaLook.load).then((look) => { showLook(look); showToast('Salvato', 'success'); }).catch((e) => showToast(e.message, 'error'));
   byId('nickname').onchange = (e) => setLook({ nickname: e.target.value.trim() });

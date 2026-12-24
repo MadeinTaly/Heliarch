@@ -8,7 +8,7 @@ import { lang, number, setLang, t } from '../web/i18n.mjs';
 import { adopt, fit, FULL, parts, pulseKey, toPoints, toSlots } from '../web/day.mjs';
 import { send } from '../web/update.mjs';
 import { manage } from './manage.mjs';
-import { THEMES, dress as wear } from '../web/look.mjs';
+import { apart, dress as wear, picker, THEMES, together } from '../web/look.mjs';
 import '../lamp-ui/public/js/vendor/dayrhythm.min.js';
 
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -55,7 +55,7 @@ export async function start(root, request, speak = (l) => { setLang(l); location
   // The tank of the preview: the one of the profile, or the one chosen in the options of this browser.
   const picked = { get: () => { try { return localStorage.getItem(`tank ${device.id}`); } catch { return null; } }, set: (v) => { try { localStorage.setItem(`tank ${device.id}`, v); } catch { /* private window */ } } };
   const tankOf = () => { const x = picked.get(); return x && x !== 'own' ? x : habitatOf({ kind: device.kind, id: device.id, outputs, habitat: device.habitat, tank: device.tank }); };
-  const look = () => wear(device, logo); look();
+  Object.assign(device, apart(device.tank)); const look = () => wear(device, logo); look();
   const name = (id) => t(by[id]?.label ?? id), tint = (f) => css(colourOf(f).map((v) => 0.22 + v * 0.78));
   let state = null, day = [], saved = '[]', plan = () => ({}), phases = [], updates = [], held = null, timer, page = 'home';
 
@@ -141,14 +141,15 @@ export async function start(root, request, speak = (l) => { setLang(l); location
     }).catch(() => { box.hidden = true; });
     return box;
   }
-  // Nickname and theme live in the device: whoever opens it sees the same.
+  // Nickname, theme and icon live in the device: whoever opens it sees the same.
   function identity() {
     if (device.nickname === undefined) return [];
     const change = async (values) => { if (await post('/api/config', values)) { Object.assign(device, values); open('options'); said.textContent = t('Saved.'); } };
     const nick = el('input', { type: 'text', id: 'nickname', maxLength: 16, value: device.nickname, autocomplete: 'off', onchange: () => change({ nickname: nick.value.trim() }) });
     const theme = el('select', { id: 'theme', onchange: () => change({ theme: theme.value }) }, ...Object.entries(THEMES).map(([value, x]) => el('option', { value, textContent: t(x.label) })));
     theme.value = device.theme in THEMES ? device.theme : 'heliarch';
-    return [el('section', {}, el('h2', { textContent: t('This tank') }), el('div', { className: 'list' }, el('label', { className: 'row' }, el('span', { textContent: t('Nickname') }), nick), el('label', { className: 'row' }, el('span', { textContent: t('Theme') }), theme)))];
+    const icons = picker({ look: device, logo, t, fail: (text) => { said.textContent = text; }, save: async (icon) => { if (await post('/api/tank', { tank: together(device.tank, icon) })) { device.icon = icon; open('options'); said.textContent = t('Saved.'); } } });
+    return [el('section', {}, el('h2', { textContent: t('This tank') }), el('div', { className: 'list' }, el('label', { className: 'row' }, el('span', { textContent: t('Nickname') }), nick), el('label', { className: 'row' }, el('span', { textContent: t('Theme') }), theme), el('div', { className: 'row' }, el('span', { textContent: t('Icon') }), icons)))];
   }
   function strip() {
     const canvas = el('canvas'), mark = el('i'), clock = el('span'), bar = el('button', { type: 'button', className: 'strip', ariaLabel: t('The day'), onclick: () => open('day', true) }, canvas, mark, clock);
@@ -277,7 +278,7 @@ export async function start(root, request, speak = (l) => { setLang(l); location
         ...(by.mode ? [...part(t('Device'), [by.mode], control), ...(others.length ? [el('p', { className: 'note', textContent: t('Off mode also stops heaters and pumps.') })] : [])] : []), ...part(t('More'), unknown, control),
         el('div', { className: 'row' }, el('span', { textContent: t('Language') }), choose),
         ...(lamps.length ? [el('div', { className: 'row' }, el('span', { textContent: t('Tank in the preview') }), tank)] : []),
-        ...manage({ el, t, request, drawn: device.nickname !== undefined && lamps.length > 0, redrawn: async (x) => { device.tank = x ?? (await request('GET', '/api/profile')).profile?.tank; picked.set('own'); open('options'); } }),
+        ...manage({ el, t, request, drawn: device.nickname !== undefined && lamps.length > 0, icon: () => device.icon, redrawn: async () => { Object.assign(device, apart((await request('GET', '/api/profile')).profile?.tank)); picked.set('own'); open('options'); } }),
         el('p', { className: 'note', textContent: `${t('{0}, firmware {1}.', device.id, device.fw)} ${t('Based on Heliarch by MadeinTaly, AGPL-3.0.')}` })
       ];
     }

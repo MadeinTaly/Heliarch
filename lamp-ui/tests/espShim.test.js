@@ -206,6 +206,8 @@ describe('esp-shim', () => {
     expect(await shim.handle('GET', '/api/look')).toEqual({});
     await shim.handle('POST', '/api/look', { nickname: 'Marine' });
     expect(posts(calls)).toEqual([['POST', '/api/config', { nickname: 'Marine', theme: undefined }]]);
+    await shim.handle('POST', '/api/look', { icon: 'discus' });
+    expect(posts(calls)[1]).toEqual(['POST', '/api/tank', { tank: { icon: 'discus' } }]);
   });
 
   test('log dell\'ESP -> voci con ora e livello; endpoint sconosciuto = 404', async () => {

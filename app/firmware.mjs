@@ -17,7 +17,7 @@ export async function firmware(ask) {
   // Firmware before 1.7.0 keeps neither: the app then does not offer them.
   const look = await ask('GET', '/api/config').catch(() => ({}));
   for (const k of ['nickname', 'theme']) if (look[k] === undefined) delete device[k]; else device[k] = look[k];
-  // The drawing may have been changed after the profile was imported.
+  // The drawing and the icon may have been changed after the profile was imported.
   const tankNow = async () => (look.nickname === undefined ? null : (await ask('GET', '/api/tank').catch(() => ({}))).tank) ?? info.profile.tank;
   device.tank = await tankNow();
   let cycle = 'none', asked = 0;
@@ -66,8 +66,8 @@ export async function firmware(ask) {
     'POST /api/schedule': ({ points }) => ask('POST', '/api/schedule', { ColorTransitionList: toList(points), day: points }),
     // The profile as it was imported, with what has changed since: the day, the drawing and the settings of profile/settings.mjs.
     'GET /api/profile': async () => {
-      const [live, tank] = [await ask('GET', '/api/config'), await tankNow()];
-      return { ...await ask('GET', '/api/profile'), profile: withValues({ ...tidy(info.profile), ...(tank && { tank }), schedule: { points: await day() } }, live) };
+      const [live, tank] = [await ask('GET', '/api/config'), await tankNow()], { tank: imported, ...bare } = tidy(info.profile);
+      return { ...await ask('GET', '/api/profile'), profile: withValues({ ...bare, ...(Object.keys(tank ?? {}).length && { tank }), schedule: { points: await day() } }, live) };
     }
   };
   return (method, path, body, password) => (routes[`${method} ${path}`] ? routes[`${method} ${path}`](body) : ask(method, path, body, password));

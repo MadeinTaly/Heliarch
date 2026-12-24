@@ -64,6 +64,12 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "icon": {
+          "description": "Next to the nickname and on the app icon: none, marine, discus or a small picture as a data URI, best chosen in the options of the app. Without it, the emblem of the theme.",
+          "type": "string",
+          "maxLength": 4096,
+          "pattern": "^(none|marine|discus|data:image/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+)$"
+        },
         "width_cm": {
           "type": "number",
           "minimum": 15,
