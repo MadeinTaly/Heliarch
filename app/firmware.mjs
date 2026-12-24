@@ -21,8 +21,9 @@ export async function firmware(ask) {
   // The points as they were written, names included, when they still are the day the device runs.
   async function day() {
     const [{ ColorTransitionList: list }, src] = [await ask('GET', '/api/schedule'), await ask('GET', '/api/schedule?src=1').catch(() => ({}))];
-    const same = (points) => { const mine = points && toList(points); return mine?.length === list.length && mine.every((s, i) => s.Time === list[i].Time && s.DeltaSeconds === list[i].DeltaSeconds && Object.keys(names).every((k) => Math.abs(s.To[k] - list[i].To[k]) < 0.05)); };
-    return [src.day, p.schedule?.points].find(same) ?? fromSteps(list, names);
+    const same = (mine) => mine?.length === list.length && mine.every((s, i) => s.Time === list[i].Time && s.DeltaSeconds === list[i].DeltaSeconds && Object.keys(names).every((k) => Math.abs(s.To[k] - list[i].To[k]) < 0.05));
+    // The device lists its steps without their effects: those are in the text it was sent.
+    return [src.day, p.schedule?.points].find((points) => points && same(toList(points))) ?? fromSteps(same(src.ColorTransitionList) ? src.ColorTransitionList : list, names);
   }
   async function state() {
     const s = await ask('GET', '/api/state'), now = new Date(), [h, m, sec] = s.time.split(':').map(Number), v = { rssi: s.rssi, uptime: s.uptime, intensity: s.masterPower, effect: s.effect?.name ?? 'none' };

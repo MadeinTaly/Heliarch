@@ -142,8 +142,9 @@ from the same list.
 ## Status
 
 Version 0.1, a draft. The behaviour comes from a lamp controller in daily use on a reef tank, generalised to other
-devices. The checker, app and simulator are tested. Configuration at run time, import, export and updates from the app are
-new in firmware 1.6.0 and **have not been tried on hardware yet**: keep a serial cable at hand. Expect the contract to
+devices. The checker, app and simulator are tested. The original lamp runs firmware 1.6.0, which reads its
+configuration at run time. Importing a profile, updating from the app and every other board **have not been tried on
+hardware yet**: keep a serial cable at hand. Expect the contract to
 change before 1.0.
 
 ## Working on the app and the simulator

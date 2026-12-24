@@ -17,7 +17,7 @@ Pages.schedule = function (ctx) {
     { key: 'I', type: 'number', label: 'Entrata', min: 0, max: 720, step: 5, default: 0 },
     { key: 'O', type: 'number', label: 'Uscita', min: 0, max: 720, step: 5, default: 0 },
     { key: 'X', type: 'select', label: 'Effetto', default: '', options: [['', 'Nessuno'], ['clouds', 'Nuvole'], ['rain', 'Pioggia'],
-      ['lightning', 'Fulmini'], ['storm', 'Temporale'], ['ripple', 'Riflessi'], ['fog', 'Nebbia']].map(function (o) { return { value: o[0], label: o[1] }; }) },
+      ['lightning', 'Fulmini'], ['storm', 'Temporale'], ['ripple', 'Riflessi'], ['fog', 'Nebbia'], ['moon', 'Fase lunare']].map(function (o) { return { value: o[0], label: o[1] }; }) },
     { key: 'XI', type: 'range', label: 'Intensità', min: 0, max: 100, step: 1, unit: '%', default: 50 },
     { key: 'XS', type: 'range', label: 'Velocità', min: 0, max: 100, step: 1, unit: '%', default: 50 }]);
   // Fade e' un interruttore; Temporizzata (sotto Fade) apre i minuti di rampa in entrata/uscita.

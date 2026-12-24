@@ -64,7 +64,7 @@ function board(file) {
   const clock = (s) => new Date(s * 1000).toISOString().slice(11, 19), side = (v) => Object.fromEntries(names.map((n, i) => [n, v[i]]));
   let list = config.day.map(([s, d, a, b]) => ({ From: side(a), To: side(b), DeltaSeconds: d, Time: clock(s) })), src = {};
   const zero = Object.fromEntries(config.lights.map((o) => [o.key, 0])), answers = {
-    'GET /api/profile': () => ({ configured: true, fw: '1.6.0', chip: config.chip, revert: true, profile }), 'GET /api/schedule': () => ({ ColorTransitionList: list }), 'GET /api/schedule?src=1': () => src,
+    'GET /api/profile': () => ({ configured: true, fw: '1.6.0', chip: config.chip, revert: true, profile }), 'GET /api/schedule': () => ({ ColorTransitionList: list.map(({ Effect, ...s }) => s) }), 'GET /api/schedule?src=1': () => src,
     'POST /api/schedule': (b) => { list = b.ColorTransitionList; src = b; return { ok: true }; }, 'GET /api/config': () => ({ ui_url: config.ui_url, mqtt: '', tz: 'UTC0', tz_name: 'UTC' }),
     'GET /api/state': () => ({ fw: '1.6.0', time: '12:00:00', time_ok: true, mode: 'AUTO', base: zero, out: { ...zero, [config.lights[0].key]: 40 }, masterPower: 100, effect: null, temp: null, fan: { pct: -1 }, thermal: {}, uptime: 5, rssi: -60, exp: { active: false }, manual_left_s: 0 })
   };
@@ -76,6 +76,9 @@ for (const file of ['domraem-pwm5.yaml', 'lamp-tc664.yaml']) test(`the app drive
   const points = structuredClone(profile.schedule.points); points[1].values[Object.keys(points[1].values)[0]] = 7; points[1].name = 'Mine'; points[2].effect = { name: 'rain', intensity: 30, speed: 50 };
   await go('POST', '/api/schedule', { points }); assert.deepEqual(await day(), points);
   assert.deepEqual(check((await go('GET', '/api/profile')).profile), []);
+  // A day sent by another client has no points, only steps: the effects on them must not be lost.
+  const steps = (await ask('GET', '/api/schedule')).ColorTransitionList, held = steps.findIndex((s) => Object.keys(s.To).every((k) => s.From[k] === s.To[k])); steps[held].Effect = { name: 'moon' };
+  await ask('POST', '/api/schedule', { ColorTransitionList: steps }); assert.deepEqual((await day()).filter((x) => x.effect).map((x) => [`${x.at}:00`, x.effect.name]), [[steps[held].Time, 'moon']]);
   const [first, second] = profile.outputs, key = (o) => o.key ?? o.id; await go('POST', '/api/fields', { values: { [second.id]: 30 }, hold_min: 5 });
   assert.deepEqual(calls.at(-1), ['POST', '/api/color', { [key(second)]: 30, hold_min: 5, fade_ms: 300 }]);
   const s = await go('GET', '/api/state'); assert.deepEqual([s.fields[first.id], s.mode, s.faults], [40, 'auto', []]);

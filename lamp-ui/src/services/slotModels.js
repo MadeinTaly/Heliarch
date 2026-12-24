@@ -104,7 +104,7 @@ function normalizeModelId(modelId, time) {
   return (BAND_ASSET[band] || 'picco') + (/nuvol|piov|acquazz/.test(String(modelId)) ? '-nuvoloso' : '');
 }
 const pct = v => Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
-const FX_NAMES = ['clouds', 'rain', 'lightning', 'storm', 'ripple', 'fog'];
+const FX_NAMES = ['clouds', 'rain', 'lightning', 'storm', 'ripple', 'fog', 'moon'];
 function cleanColor(c) {
   c = c && typeof c === 'object' ? c : {};
   // Vecchi salvataggi con Power (P): intensita' fusa nei canali.

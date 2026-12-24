@@ -63,6 +63,5 @@ export function fromSteps(list, names) {
     const flat = keys.every(([k]) => s.From[k] === s.To[k]), after = list.find((x) => x.Time.slice(0, 5) === at(s) && x.Effect)?.Effect;
     points.set(at(s), { at: at(s), values: Object.fromEntries(keys.map(([k, id]) => [id, s.To[k]])), ramp_min: flat ? 0 : Math.min(Math.round(s.DeltaSeconds / 60), 720), ...(after && { effect: after }) });
   }
-  // A hold that ends where the next ramp starts needs a point of its own only if the values change there.
-  return [...points.values()];
+  return [...points.values()].sort((a, b) => minutes(a.at) - minutes(b.at));
 }
