@@ -40,7 +40,7 @@ legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-pat
 .segments span { min-width: 5.25rem; padding: .5rem 1rem; border-radius: 2rem; text-align: center; line-height: 1.35; color: var(--pale); transition: background-color .15s, color .15s; }
 .segments :checked + span { background: var(--ivory); color: var(--night); font-weight: 620; }
 .segments :focus-visible + span { outline: 3px solid var(--amber); outline-offset: 2px; }
-#gadget { padding: 9px; overflow: hidden; background: #050814; border-radius: 2.3rem; box-shadow: 0 0 0 1px rgb(255 255 255 / 16%), 0 30px 60px -20px rgb(2 5 18 / 80%); }
+#gadget { padding: 9px; overflow: clip; background: #050814; border-radius: 2.3rem; box-shadow: 0 0 0 1px rgb(255 255 255 / 16%), 0 30px 60px -20px rgb(2 5 18 / 80%); }
 #gadget[data-kind=tablet] { border-radius: 1.4rem; }
 #gadget[data-kind=computer] { border-radius: .8rem; }
 #frame { display: block; border: 0; border-radius: 1.75rem; background: var(--night); transform-origin: 0 0; }
