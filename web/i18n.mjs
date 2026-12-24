@@ -3,11 +3,9 @@ const IT = {
   Demos: 'Demo', 'A day in nature, in one minute': 'Una giornata in natura, in un minuto', 'Ten light schedules with weather, prepared from published sources on reefs, reptiles and amphibians. Each strip shows the light of its 24 hours.': 'Dieci programmi di luce e meteo, preparati da fonti pubblicate su reef, rettili e anfibi. Ogni striscia mostra la luce delle sue 24 ore.',
   'Before using it': 'Prima di usarlo', Sources: 'Fonti', 'Leopard gecko terrarium': 'Terrario per geco leopardino', 'Rainforest vivarium': 'Terrario pluviale', Fogger: 'Nebbia ultrasonica', 'Air saturated or humidity unknown': 'Aria satura o umidità ignota',
   'Live preview': 'Anteprima dal vivo', 'The habitat shows the light of the device and the effect in progress.': 'L\'habitat mostra la luce del dispositivo e l\'effetto in corso.',
- 
   'Ramp before it (min)': 'Rampa prima (min)', '{0}, pulse (s)': '{0}, impulso (s)', Levels: 'Livelli', Now: 'Adesso',
   'Tank in the preview': 'Vasca nell\'anteprima', 'No tank': 'Nessuna', 'Reef tank': 'Acquario marino', 'Crested gecko vivarium': 'Terrario per geco crestato',
   Configuration: 'Configurazione', Updates: 'Aggiornamenti', 'Export YAML': 'Esporta YAML', 'Import YAML': 'Importa YAML', Cancel: 'Annulla', 'Device password': 'Password del dispositivo', 'Wrong password.': 'Password sbagliata.', 'Not done: {0}.': 'Non eseguito: {0}.',
- 
   'Saved as {0}. Edit it and import it again.': 'Salvato come {0}. Modificalo e importalo di nuovo.', 'This file cannot be used. Nothing has changed.': 'Questo file non è utilizzabile. Non è cambiato nulla.',
   '{0}: {1} outputs, {2} points in the day. It replaces the configuration and the day of this device, which then restarts with its outputs off. Check that the pins match the wiring.': '{0}: {1} uscite, {2} punti nella giornata. Sostituisce configurazione e giornata di questo dispositivo, che poi si riavvia con le uscite spente. Controlla che i pin corrispondano ai cavi.',
   'Import and restart': 'Importa e riavvia', 'The device is restarting. Its outputs start from off.': 'Il dispositivo si riavvia. Le uscite ripartono da spente.', 'Configuration of {0} in use.': 'Configurazione di {0} in uso.',
