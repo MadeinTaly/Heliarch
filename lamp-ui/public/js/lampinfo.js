@@ -117,7 +117,7 @@ Pages.lampinfo = function ({ byId, every }) {
     const x = (at) => left + (at - from) / span * (right - left);
     const y = (v) => bottom - ((v - min) / (max - min)) * (bottom - top);
 
-    ctx.font = '11px "Alegreya Sans", system-ui, sans-serif';
+    ctx.font = '12px Archivo, system-ui, sans-serif';
     ctx.fillStyle = css.getPropertyValue('--app-muted');
     ctx.strokeStyle = css.getPropertyValue('--app-border');
     ctx.textAlign = 'right';

@@ -90,7 +90,16 @@ Pages.color = function ({ byId, signal }) {
   showFxLight(stageBase());
   syncStage();
   effectSource(() => chosen ? { name: chosen, base: stageBase(), intensity: +byId('fx-intensity').value, speed: +byId('fx-speed').value, short: true } : lampFx)
-    .then(showFxLight.play).catch(() => { byId('fx-stage-box').hidden = true; });
+    .then((play) => { showFxLight.play(play); return show3d(play); }).catch(() => { byId('fx-stage-box').hidden = true; });
+  // La vasca in 3D prende il posto di quella piatta solo quando e' pronta.
+  function show3d(play) {
+    const flat = byId('fx-stage'), tank = byId('fx-habitat');
+    tank.hidden = false; tank.style.opacity = 0;
+    return window.habitatView(tank, (t) => {
+      const fx = play(t), c = stageBase();
+      return { light: fx ? fx.light : [c.Amber / 100, c.Blue / 100, c.White / 100], flash: fx ? fx.flash : 0, effect: (chosen || (lampFx && lampFx.name)) ?? 'none' };
+    }).then(() => { flat.hidden = true; tank.style.opacity = ''; }).catch((e) => { console.warn('Vasca 3D non disponibile:', e.message); tank.hidden = true; });
+  }
   byId('btn-fx-go').addEventListener('click', async () => {
     try {
       await postJson('/api/effect', {

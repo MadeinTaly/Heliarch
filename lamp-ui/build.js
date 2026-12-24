@@ -72,6 +72,7 @@ async function main() {
   fs.writeFileSync(path.join(OUT, 'xa-compose.js'), bundle());
   execFileSync(process.execPath, [require.resolve('tailwindcss/lib/cli.js'), '-c', path.join(__dirname, 'tailwind.config.js'),
     '-i', path.join(__dirname, 'tailwind.css'), '-o', path.join(OUT, 'css/tw.css'), '--minify'], { stdio: 'ignore' });
+  await (await import('../scene/build.mjs')).buildScene(path.join(OUT, 'scene'));   // vuole `npm ci` anche nella radice del repo
   const html = await ejs.renderFile(path.join(SRC, 'views/index.ejs'), { i18n, pages: PAGES, data: DATA });
   fs.writeFileSync(path.join(OUT, 'index.html'), transform(html, assetVersion(OUT)));
   console.log('site/ generato: ' + PAGES.join(', '));

@@ -13,9 +13,9 @@
     $('.now-mode').textContent = !st ? 'Non raggiungibile' : d.lampOff ? 'Spenta' : st.mode === 'MANUAL' ? 'Colore manuale'
       : st.exp && st.exp.active ? 'Ciclo experimental' : 'Giornata';
     const c = d.color || {};
-    $('.now-ch .ch-a').textContent = st ? num(c.Amber) : '—';
-    $('.now-ch .ch-b').textContent = st ? num(c.Blue) : '—';
-    $('.now-ch .ch-w').textContent = st ? num(c.White) : '—';
+    $('.now-ch .ch-a .now-v').textContent = st ? num(c.Amber) : '—';
+    $('.now-ch .ch-b .now-v').textContent = st ? num(c.Blue) : '—';
+    $('.now-ch .ch-w .now-v').textContent = st ? num(c.White) : '—';
     now.style.setProperty('--now-light', (st && !d.lampOff && lightTint(c)) || 'transparent');
     $('#power-toggle').disabled = !st;
     if (st && Date.now() > heldUntil) $('#power-toggle').checked = !d.lampOff;

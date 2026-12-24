@@ -37,6 +37,7 @@
     markNav(name);
     window.scrollTo(0, 0);
     Pages[name](pageCtx);
+    document.title = name === 'home' ? 'Heliarch' : root.querySelector('h1').textContent + ' - Heliarch';
   }
 
   window.addEventListener('hashchange', (e) => {

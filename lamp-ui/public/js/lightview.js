@@ -62,7 +62,7 @@ void main(){
     gl.enableVertexAttribArray(0); gl.bindAttribLocation(prog, 0, 'p'); gl.vertexAttribPointer(gl.getAttribLocation(prog, 'p'), 2, gl.FLOAT, false, 0, 0);
     const uR = gl.getUniformLocation(prog, 'R'), uT = gl.getUniformLocation(prog, 'T'), uL = gl.getUniformLocation(prog, 'L'), uE = gl.getUniformLocation(prog, 'E');
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let want = [0, 0, 0], now = null, source = null, seen = true, prev = 0, live = true, scale = Math.min(1.5, window.devicePixelRatio || 1), slow = 0, phase = Math.random() * 60, scene = CALM;
+    let want = [0, 0, 0], fresh = true, now = null, source = null, seen = true, prev = 0, live = true, scale = Math.min(1.5, window.devicePixelRatio || 1), slow = 0, phase = Math.random() * 60, scene = CALM;
 
     const io = new IntersectionObserver((e) => { seen = e[e.length - 1].isIntersecting; });
     io.observe(canvas);
@@ -71,16 +71,17 @@ void main(){
         if (live && prev) { live = false; io.disconnect(); const x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); return; }
       }
       requestAnimationFrame(frame);
-      if (!seen || document.hidden || t - prev < 30) return;
-      const dt = Math.min(200, t - prev);
+      if (!seen || document.hidden || t - prev < (still && !fresh ? 900 : 30)) return;   // con "riduci animazioni" l'acqua sta ferma: basta seguire la luce
+      const dt = still ? 350 : Math.min(200, t - prev);
+      fresh = false;
       prev = t;
       const fx = source && source(t), k = Math.min(1, dt / 350), aim = fx ? fx.scene : CALM;
       scene = scene.map((v, i) => v + (aim[i] - v) * k);
-      phase += dt / 1000 * (still ? 0.35 : 1 + scene[0]);   // con "riduci animazioni" l'acqua va piano, non si ferma
+      if (!still) phase += dt / 1000 * (1 + scene[0]);
       if (fx) now = fx.light;
       else now = now ? now.map((v, i) => v + (want[i] - v) * k) : want;
       // telefono lento: meno punti invece di andare a scatti
-      slow = dt > 70 ? slow + 1 : Math.max(0, slow - 1);
+      slow = !still && dt > 70 ? slow + 1 : Math.max(0, slow - 1);
       if (slow > 8 && scale > 0.4) { scale *= 0.7; slow = 0; }
       const w = Math.round(canvas.clientWidth * scale), h = Math.round(canvas.clientHeight * scale);
       if (!w || !h) return;
@@ -89,7 +90,7 @@ void main(){
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     requestAnimationFrame(frame);
-    const show = (c) => { const v = c ? [c.Amber, c.Blue, c.White].map((x) => Math.max(0, Math.min(100, x || 0)) / 100) : [0, 0, 0], f = lift(Math.max(...v)); want = v.map((x) => x * f); };
+    const show = (c) => { const v = c ? [c.Amber, c.Blue, c.White].map((x) => Math.max(0, Math.min(100, x || 0)) / 100) : [0, 0, 0], f = lift(Math.max(...v)); want = v.map((x) => x * f); fresh = true; };
     show.play = (fn) => { source = fn; };   // fn(t) -> { light: [ambra, blu, bianco] 0..1, flash, scene }; null = luce di show()
     return show;
   }

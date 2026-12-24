@@ -3,7 +3,7 @@
 /* La vasca: il colore arriva dall'alto come dalla plafoniera, il fondo e' la giornata. */
 .hm-tank { --hm-light: rgb(40 56 120); position: relative; isolation: isolate; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.4rem;
   padding: 2.25rem 1.25rem 1rem; min-height: 27rem; align-content: end; color: #f3ecdd; background: #0a1230;
-  border-radius: 1.75rem; box-shadow: 0 18px 40px -24px rgb(6 14 46 / 70%); }
+  border-radius: var(--r-panel); box-shadow: 0 18px 40px -24px rgb(6 14 46 / 70%); }
 /* La luce vera nell'acqua (lightview.js); sotto, il gradiente per chi non ha WebGL. */
 .hm-water { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; }
 .hm-tank::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(180deg, transparent 22%, rgb(5 10 30 / 55%) 62%, rgb(5 10 30 / 82%)); }
@@ -15,22 +15,22 @@
 
 .hm-moon { position: absolute; top: 1.5rem; right: 1.6rem; width: 4.2rem; color: #dfe9ff; filter: drop-shadow(0 0 14px rgb(150 185 255 / 55%)); }
 .hm-moon[hidden] { display: none; }
-.hm-brand { position: absolute; top: 1.4rem; left: 1.25rem; display: flex; align-items: center; gap: .55rem; font-size: 1.5rem; line-height: 1; }
-.hm-brand img { width: 2.75rem; height: 2.75rem; }
+.hm-brand { position: absolute; top: 1.4rem; left: 1.25rem; display: flex; align-items: center; gap: .6rem; font-size: 1.35rem; }
+.hm-brand img { width: 2.5rem; height: 2.5rem; }
 @media (min-width: 1024px) { .hm-brand { display: none; } }
 .hm-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; }
-.hm-mode { font-size: .9rem; font-weight: 600; opacity: .8; }
-.hm-tank h1 { font-size: clamp(2.6rem, 11vw, 3.9rem); line-height: 1; margin: .3rem 0 .5rem; color: #fff; text-wrap: balance; }
-.hm-since { font-size: .95rem; opacity: .82; min-height: 1.4em; }
+.hm-mode { font-size: .9rem; font-weight: 500; opacity: .8; }
+.hm-tank h1 { font-size: clamp(2.2rem, 9.5vw, 3.4rem); margin: .3rem 0 .5rem; color: #fff; text-wrap: balance; }
+.hm-since { font-variant-numeric: tabular-nums; font-size: .95rem; opacity: .82; min-height: 1.4em; }
 .hm-power { flex-shrink: 0; width: 3.6rem; height: 3.6rem; display: grid; place-items: center; border-radius: 50%; cursor: pointer;
-  border: 1.5px solid rgb(255 255 255 / 35%); background: rgb(0 0 0 / 25%); color: #fff; transition: background .2s, color .2s; }
+  border: 1.5px solid rgb(255 255 255 / 35%); background: rgb(0 0 0 / 25%); color: #fff; }
 .hm-power[aria-pressed=true] { background: #fff; color: #0a1230; border-color: #fff; }
 .hm-power:disabled { opacity: .45; cursor: wait; }
 
-.hm-ch { display: flex; gap: clamp(.5rem, 2.8vw, 1.6rem); }
-.hm-ch dt { display: flex; align-items: center; gap: .4rem; font-size: .78rem; opacity: .75; }
+.hm-ch { display: flex; gap: clamp(.6rem, 2.8vw, 1.6rem); }
+.hm-ch dt { display: flex; align-items: center; gap: .4rem; font-size: .8rem; opacity: .75; }
 .hm-ch dt::before { content: ""; width: .5rem; height: .5rem; border-radius: 50%; background: var(--c); }
-.hm-ch dd { font-size: clamp(1.15rem, 5.6vw, 1.45rem); font-weight: 650; font-variant-numeric: tabular-nums; }
+.hm-ch dd { font-size: clamp(1.1rem, 5vw, 1.4rem); font-weight: 620; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .hm-ch .hm-watt { margin-left: auto; text-align: right; white-space: nowrap; }
 .hm-ch .hm-watt dt { justify-content: flex-end; }
 .hm-ch .hm-watt dt::before { content: none; }
@@ -38,19 +38,25 @@
 .hm-ch dd::after { content: "%"; font-size: .8rem; font-weight: 500; opacity: .6; margin-left: .1rem; }
 .hm-ch-a { --c: #f4b860; } .hm-ch-b { --c: #6aa8ff; } .hm-ch-w { --c: #f2f6f8; }
 
-.hm-day { position: relative; display: block; height: 2.6rem; margin: .8rem -.25rem 0; border-radius: .9rem; }
+.hm-day { position: relative; display: block; height: 2.75rem; margin: .8rem 0 0; border-radius: var(--r-control); }
 .hm-day-bar { position: absolute; inset: 0; border-radius: inherit; background: #050a1e; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 12%); }
 .hm-day-slots span { position: absolute; bottom: 0; width: 1px; height: .5rem; background: rgb(255 255 255 / 55%); }
 .hm-day-now { position: absolute; top: -.45rem; bottom: -.45rem; left: 0; width: 3px; margin-left: -1.5px; background: #e8432f; box-shadow: 0 0 0 1.5px #f3ecdd; border-radius: 2px; transition: left .6s; }
-.hm-day-now span { position: absolute; top: -1.25rem; left: 50%; transform: translateX(-50%); font-size: .72rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-.hm-hours { display: flex; justify-content: space-between; margin-top: -.9rem; font-size: .68rem; opacity: .55; font-variant-numeric: tabular-nums; }
+.hm-day-now span { position: absolute; top: -1.25rem; left: 50%; transform: translateX(-50%); font-size: .8rem; font-weight: 620; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hm-hours { position: relative; height: 1.2rem; margin-top: -.9rem; font-size: .75rem; line-height: 1.2rem; opacity: .65; font-variant-numeric: tabular-nums; }
+.hm-hours span { position: absolute; transform: translateX(-50%); }
+.hm-hours span:nth-child(1) { left: 0; transform: none; }
+.hm-hours span:nth-child(2) { left: 25%; }
+.hm-hours span:nth-child(3) { left: 50%; }
+.hm-hours span:nth-child(4) { left: 75%; }
+.hm-hours span:nth-child(5) { left: 100%; transform: translateX(-100%); }
 
 .hm-next { padding: 0 .35rem; font-size: .95rem; color: var(--app-muted); }
-.hm-next b { color: var(--app-ink); font-weight: 650; }
+.hm-next b { color: var(--app-ink); }
 
 .hm-quick, #fx-buttons { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
-.hm-quick button, .pg #fx-buttons .pg-chip { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .15rem; min-width: 0; min-height: 5rem; padding: .6rem .3rem; border-radius: 1.1rem; cursor: pointer;
-  font-size: .88rem; font-weight: 600; line-height: 1.3; text-align: center; color: var(--app-ink); background: var(--app-surface); border: 1px solid var(--app-border); }
+.hm-quick button, .pg #fx-buttons .pg-chip { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .15rem; min-width: 0; min-height: 5rem; padding: .6rem .3rem; border-radius: var(--r-tile); cursor: pointer;
+  font-size: .88rem; font-weight: 500; line-height: 1.3; text-align: center; color: var(--app-ink); background: var(--app-surface); border: 0; }
 .pg #fx-buttons .pg-chip { justify-self: stretch; }
 .pg #fx-buttons .pg-chip[aria-pressed=true] { color: var(--app-surface); background: var(--app-accent); border-color: var(--app-accent); }
 .hm-quick button svg, .pg #fx-buttons svg { width: 1.5rem; height: 1.5rem; margin-bottom: .2rem; }
@@ -58,48 +64,44 @@
 .hm-quick :is(#hm-q-auto, #hm-q-fxstop) svg { width: 1.15rem; height: 1.15rem; margin: 0; }
 .hm-quick button:hover { background: var(--app-surface-soft); }
 .hm-quick button[hidden] { display: none; }
-.hm-quick small { font-weight: 500; color: var(--app-muted); }
+.hm-quick small { font-size: .8rem; font-weight: 400; color: var(--app-muted); }
 .hm-quick svg, .hm-install-x svg { width: 1.15rem; height: 1.15rem; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-.hm-quick .is-on { border-color: var(--app-accent); box-shadow: inset 0 0 0 1px var(--app-accent); }
-.hm-quick #hm-q-auto { background: var(--app-ink); color: var(--app-surface); border-color: var(--app-ink); }
+.hm-quick .is-on { box-shadow: inset 0 0 0 2px var(--app-accent); }
+.hm-quick #hm-q-auto { background: var(--app-ink); color: var(--app-surface); }
 
-.hm-vitals { display: grid; grid-template-columns: repeat(2, 1fr); margin-top: .4rem; border-top: 1px solid var(--app-border); }
-.hm-vitals a { display: flex; flex-direction: column; gap: .1rem; padding: .9rem .35rem; color: var(--app-ink); border-bottom: 1px solid var(--app-border); }
-.hm-vitals a:nth-child(odd) { border-right: 1px solid var(--app-border); }
-.hm-vitals a:nth-child(even) { padding-left: 1rem; }
-.hm-vitals span { font-size: .78rem; color: var(--app-muted); }
-.hm-vitals strong { font-size: 1.3rem; font-weight: 650; font-variant-numeric: tabular-nums; }
-.hm-vitals small { font-size: .78rem; color: var(--app-muted); }
-.hm-vitals [data-tone=warn] strong { color: #b06a00; }
+.hm-vitals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+.hm-vitals a { display: flex; flex-direction: column; gap: .1rem; padding: .75rem 1rem; border-radius: var(--r-tile); color: var(--app-ink); background: var(--app-surface); }
+.hm-vitals a:hover { background: var(--app-surface-soft); }
+.hm-vitals span { font-size: .8rem; color: var(--app-muted); }
+.hm-vitals strong { font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+.hm-vitals small { font-size: .8rem; line-height: 1.35; color: var(--app-muted); font-variant-numeric: tabular-nums; }
+.hm-vitals [data-tone=warn] strong { color: #8f5600; }
 .hm-vitals [data-tone=danger] strong, .hm-vitals [data-tone=danger] small { color: #c0362c; }
 .dark .hm-vitals [data-tone=warn] strong { color: #f2b54a; }
 .dark .hm-vitals [data-tone=danger] strong, .dark .hm-vitals [data-tone=danger] small { color: #ff8a7d; }
 
-.hm-install { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: .9rem; padding: .9rem 2.75rem .9rem 1rem; border-radius: 1.25rem; background: var(--app-surface); border: 1px solid var(--app-border); }
+.hm-install { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: .9rem; padding: .9rem 2.75rem .9rem 1rem; border-radius: var(--r-tile); background: var(--app-surface); }
 .hm-install[hidden] { display: none; }
-.hm-install img { border-radius: .8rem; flex-shrink: 0; }
+.hm-install img { border-radius: var(--r-control); flex-shrink: 0; }
 .hm-install div { flex: 1 1 11rem; }
-.hm-install h2 { font-size: .95rem; font-weight: 650; color: var(--app-ink); }
+.hm-install h2 { font-size: .95rem; font-weight: 620; color: var(--app-ink); }
 .hm-install p { font-size: .82rem; color: var(--app-muted); }
-#hm-install-go { margin-left: auto; padding: .55rem 1.1rem; border-radius: 999px; font-weight: 650; font-size: .88rem; background: var(--app-accent); color: var(--app-surface); cursor: pointer; }
-.hm-install-x { position: absolute; top: .45rem; right: .45rem; padding: .35rem; color: var(--app-muted); cursor: pointer; }
+#hm-install-go { margin-left: auto; min-height: 2.75rem; padding: .55rem 1.1rem; border-radius: var(--r-control); font-weight: 620; font-size: .88rem; background: var(--app-accent); color: var(--app-surface); cursor: pointer; }
+.hm-install-x { position: absolute; top: 0; right: 0; min-width: 2.75rem; min-height: 2.75rem; display: grid; place-items: center; color: var(--app-muted); cursor: pointer; }
 
-.hm-howto { max-width: 22rem; padding: 1.4rem; border-radius: 1.25rem; border: 0; background: var(--app-surface); color: var(--app-ink); }
+.hm-howto { max-width: 22rem; padding: 1.4rem; border-radius: var(--r-panel); border: 0; background: var(--app-surface); color: var(--app-ink); }
 .hm-howto::backdrop { background: rgb(0 0 0 / 50%); }
-.hm-howto h2 { font-size: 1.1rem; font-weight: 650; margin-bottom: .8rem; }
+.hm-howto h2 { font-size: 1.1rem; font-weight: 620; margin-bottom: .8rem; }
 .hm-howto ol { list-style: decimal; padding-left: 1.2rem; display: grid; gap: .5rem; font-size: .92rem; }
 .hm-howto form { margin-top: 1.2rem; text-align: right; }
-.hm-howto form button { padding: .55rem 1.1rem; border-radius: 999px; font-weight: 650; background: var(--app-accent); color: var(--app-surface); cursor: pointer; }
+.hm-howto form button { min-height: 2.75rem; padding: .55rem 1.1rem; border-radius: var(--r-control); font-weight: 620; background: var(--app-accent); color: var(--app-surface); cursor: pointer; }
 
 .hm button:focus-visible, .hm a:focus-visible, .hm input:focus-visible { outline: 2px solid var(--app-accent); outline-offset: 3px; }
 .hm-tank a:focus-visible, .hm-tank button:focus-visible { outline-color: #fff; }
 
 @media (min-width: 768px) {
   .hm-tank { min-height: 28rem; padding: 2.75rem 2rem 1.25rem; }
-  .hm-vitals { grid-template-columns: repeat(4, 1fr); }
-  .hm-vitals a { border-right: 1px solid var(--app-border); padding-left: 1rem; }
-  .hm-vitals a:first-child { padding-left: .35rem; }
-  .hm-vitals a:last-child { border-right: 0; }
+  .hm-vitals { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @media (prefers-reduced-motion: reduce) {
   .hm-tank::before, .hm-light, .hm-day-now { transition: none; }

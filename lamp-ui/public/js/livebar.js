@@ -35,17 +35,25 @@
       else if (th.sensor_lost) chips.push(chip('warn', 'Sensore temperatura muto: luci limitate al 50%, ventola al 100%'));
       if (!st.timeOk) chips.push(chip('warn', 'Ora della lampada assente: la giornata segue l\'orologio interno'));
       if (d.lampOff) chips.push(chip('muted', 'Lampada spenta', { label: 'Accendi', url: '/api/power', body: { on: true }, done: 'Lampada accesa' }));
-      else if (st.mode === 'MANUAL') chips.push(chip('info', 'Colore manuale' + (st.manualLeftS > 0 ? ' · torna alla giornata tra ' + mins(st.manualLeftS) : ''), { label: 'Torna alla giornata', url: '/api/color/auto', done: 'Giornata ripresa' }));
+      else if (st.mode === 'MANUAL') chips.push(chip('info', 'Colore manuale' + (st.manualLeftS > 0 ? ', torna alla giornata tra ' + mins(st.manualLeftS) : ''), { label: 'Torna alla giornata', url: '/api/color/auto', done: 'Giornata ripresa' }));
       else if (st.exp && st.exp.active) chips.push(chip('accent', `Ciclo experimental: luce ${st.exp.factor}%` + (st.exp.cut_min ? `, fotoperiodo −${st.exp.cut_min} min` : '')));
 
       const fx = st.effect;
-      if (fx) chips.push(chip('accent', `Effetto ${FX[fx.name] || fx.name}${fx.source === 'schedule' ? ' (dalla giornata)' : ''}${fx.stopping ? ' · in uscita' : fx.remaining_s > 0 ? ' · ' + mins(fx.remaining_s) : ''}`,
+      if (fx) chips.push(chip('accent', `Effetto ${FX[fx.name] || fx.name}${fx.source === 'schedule' ? ' (dalla giornata)' : ''}${fx.stopping ? ', in uscita' : fx.remaining_s > 0 ? ', ' + mins(fx.remaining_s) : ''}`,
         fx.source === 'manual' && !fx.stopping ? { label: 'Ferma', url: '/api/effect/stop', done: 'Effetto in uscita' } : null));
     }
     // In home modo ed effetto stanno gia' nella pagina: qui solo gli allarmi.
     const home = !location.hash || location.hash === '#/';
     const show = home ? chips.filter((c) => /live-(danger|warn)/.test(c.className)) : chips;
-    bar.replaceChildren(...show);
+    // Nodi riusati: la regione non si rilegge a ogni giro e il tasto non perde il fuoco.
+    const sig = (el) => el.className + (el.querySelector('button')?.textContent || '');
+    show.forEach((c, i) => {
+      const old = bar.children[i];
+      if (!old) bar.append(c);
+      else if (sig(old) !== sig(c)) old.replaceWith(c);
+      else if (old.firstChild.textContent !== c.firstChild.textContent) old.firstChild.textContent = c.firstChild.textContent;
+    });
+    while (bar.children.length > show.length) bar.lastChild.remove();
     bar.hidden = !show.length;
   }
 

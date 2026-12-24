@@ -1,0 +1,27 @@
+'use strict';
+// La vasca in 3D con la luce e gli effetti della lampada. Si scarica solo quando serve; se non parte resta la luce di lightview.js.
+(function () {
+  const BASE = new URL('../scene/', document.currentScript.src).href;
+  const LAMPS = [{ id: 'A', role: 'light', peak_nm: 597, max_w: 11 }, { id: 'B', role: 'light', peak_nm: 470, max_w: 60 }, { id: 'W', role: 'light', cct_k: 10000, max_w: 70 }];
+
+  // now(t) -> { light: [ambra, blu, bianco] 0..1, flash, effect }
+  window.habitatView = async function (canvas, now) {
+    const { createHabitat, mix } = await import(BASE + 'habitat.js');
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches, view = createHabitat(canvas, { base: BASE, still, compact: true });
+    const size = new ResizeObserver(() => view.resize());
+    let last = 0, seen = true;
+    const io = new IntersectionObserver((e) => { seen = e[e.length - 1].isIntersecting; });
+    view.setLamps(LAMPS);
+    try { await view.setHabitat('reef'); } catch (e) { view.dispose(); throw e; }
+    size.observe(canvas); io.observe(canvas);
+    requestAnimationFrame(function draw(t) {
+      if (!canvas.isConnected) { size.disconnect(); io.disconnect(); view.dispose(); return; }
+      requestAnimationFrame(draw);
+      if (!seen || document.hidden || t - last < 32) return;
+      last = t;
+      const { light, flash, effect } = now(t), [A, B, W] = light;
+      view.set({ lamp: true, ...mix(LAMPS, { A: A * 100, B: B * 100, W: W * 100 }), levels: { A, B, W }, flash, effect });
+      view.render(t / 1000);
+    });
+  };
+})();

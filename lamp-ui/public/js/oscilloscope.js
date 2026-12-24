@@ -25,7 +25,7 @@ Pages.oscilloscope = function ({ byId: $, every, signal }) {
     const left = 40, right = w - 8, top = 10, bottom = h - 10;
     const x = (i) => left + i / (HISTORY_SIZE - 1) * (right - left), y = (v) => bottom - v / 100 * (bottom - top);
 
-    ctx.font = '11px sans-serif';
+    ctx.font = '12px Archivo, system-ui, sans-serif';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = css.getPropertyValue('--app-muted');

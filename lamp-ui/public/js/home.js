@@ -82,7 +82,11 @@ Pages.home = function ({ byId, signal, every }) {
     byId('hm-q-fxstop').hidden = !fx || fx.source !== 'manual';
     set('hm-q-fxname', fx ? 'Ferma ' + (FX[fx.name] || fx.name).toLowerCase() : 'Ferma effetto');
     byId('hm-quick').querySelectorAll('[data-q=clouds],[data-q=storm]').forEach((b) => {
-      b.classList.toggle('is-on', !!fx && fx.name === b.dataset.q);
+      const on = !!fx && fx.name === b.dataset.q, note = b.querySelector('small');
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-pressed', on);
+      note.dataset.idle ||= note.textContent;
+      note.textContent = on ? 'In corso' : note.dataset.idle;
       b.disabled = !!exp;   // ciclo experimental: niente effetti sopra
     });
     byId('hm-exp-note').hidden = !exp;

@@ -86,6 +86,7 @@ Pages.schedule = function (ctx) {
     out.textContent = pctTxt(Number(ctx.value) || 0);
     inp.oninput = function () { out.textContent = pctTxt(ctx.set(inp.value, false)); };
     inp.onchange = function () { out.textContent = pctTxt(ctx.set(inp.value, true)); };
+    btn.setAttribute('aria-label', ctx.field.label + ': regola i decimali');
     var fr = window.fineRange(inp, btn, Number(ctx.value) || 0);
     row.append(txt, fr.box, out, btn);
     setTimeout(function () { syncFade(row); });
@@ -150,6 +151,8 @@ Pages.schedule = function (ctx) {
     return ASSETS.find(function (a) { return !a.custom && !a.off && sameColor(v, assetColor(a)); });
   };
   var styles = ':host{--dr-tint-opacity:1}' +
+    // Niente contorni: i comandi si staccano per il tono della superficie.
+    '.dr-root{border-color:transparent!important}.dr-root .dr-button:not(.dr-button-primary,.dr-button-danger),.dr-root .dr-preset{border-color:transparent!important;background:var(--dr-surface-soft)!important}' +
     // Preset e giornate salvate: una riga ciascuno che scorre, cosi' curva e fasce restano in vista.
     '.dr-root .dr-presets{flex-wrap:nowrap}.dr-presets-group{flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;padding:3px;margin:0 -3px}.dr-presets-group>*{flex-shrink:0}.dr-preset-row{flex-wrap:nowrap!important}' +
     '@container dr (max-width:420px){.dr-toolbar .dr-button{padding-inline:.7rem!important;font-size:.8em!important}}' +
@@ -185,9 +188,9 @@ Pages.schedule = function (ctx) {
     'border-bottom:1px solid var(--dr-border);background:none;color:inherit;font:inherit;font-weight:600;cursor:pointer;text-align:start}' +
     '.sm-head::before{content:"▾";transition:transform .15s}.sm-head[aria-expanded=false]::before{transform:rotate(-90deg)}' +
     '.sm-sum{margin-inline-start:auto;font-weight:400;font-size:.8rem;opacity:.6}' +
-    '.fr{flex:1;min-width:0;display:flex;flex-direction:column}.fr input{width:100%;margin:0}.fr-ticks{height:7px;margin:2px 8px 0;opacity:.6;background:linear-gradient(90deg,currentColor 1px,transparent 1px) 0 0/calc((100% - 1px) / var(--n)) 100% repeat-x}.fr-scale{display:flex;justify-content:space-between;font-size:.7rem;opacity:.6;margin:1px 4px 0}' +
-    '.sm-fine{flex:none;font:inherit;font-size:.7rem;padding:.15rem .4rem;border:1px solid currentColor;border-radius:.4rem;' +
-    'background:none;color:inherit;opacity:.55;cursor:pointer}.sm-fine[aria-pressed=true]{opacity:1;background:var(--dr-accent);border-color:var(--dr-accent);color:var(--dr-surface)}';
+    '.fr{flex:1;min-width:0;display:flex;flex-direction:column}.fr input{width:100%;margin:0}.fr-ticks{height:7px;margin:2px 8px 0;opacity:.6;background:linear-gradient(90deg,currentColor 1px,transparent 1px) 0 0/calc((100% - 1px) / var(--n)) 100% repeat-x}.fr-scale{display:flex;justify-content:space-between;font-size:.75rem;font-variant-numeric:tabular-nums;opacity:.7;margin:1px 4px 0}' +
+    '.sm-fine{flex:none;font:inherit;font-size:.75rem;min-height:1.75rem;padding:.15rem .4rem;border:1px solid currentColor;border-radius:.4rem;' +
+    'background:none;color:inherit;opacity:.8;cursor:pointer}.sm-fine[aria-pressed=true]{opacity:1;background:var(--dr-accent);border-color:var(--dr-accent);color:var(--dr-surface)}';
   function addDividers(root) {
     Array.prototype.forEach.call(root.querySelectorAll('.dr-model-option.sm-grp'), function (b) {
       var prev = b.previousElementSibling;
@@ -298,14 +301,14 @@ Pages.schedule = function (ctx) {
     });
     var nx = lampSec() / 86400 * w;
     g.fillStyle = '#e8432f'; g.fillRect(nx, 0, 2 * dpr, h); g.fillStyle = '#fff';
-    g.font = (11 * dpr) + 'px "Alegreya Sans",system-ui,sans-serif'; g.textAlign = nx > w - 30 * dpr ? 'right' : 'left';
+    g.font = (12 * dpr) + 'px Archivo,system-ui,sans-serif'; g.textAlign = nx > w - 30 * dpr ? 'right' : 'left';
     g.fillText('ora', nx + (g.textAlign === 'left' ? 5 : -3) * dpr, 11 * dpr); g.textAlign = 'left';
     if (hoverX != null) {
       var hx = Math.max(0, Math.min(w - 1, Math.round(hoverX * dpr))), hc = cols[hx], min = Math.floor(hx / w * 1440);
       var label = String(Math.floor(min / 60)).padStart(2, '0') + ':' + String(min % 60).padStart(2, '0') +
         '  Ambra ' + Math.round(hc.Amber) + '  Blu ' + Math.round(hc.Blue) + '  Bianco ' + Math.round(hc.White);
       g.fillStyle = '#ffffffaa'; g.fillRect(hx, 0, 1 * dpr, h);
-      g.font = (12 * dpr) + 'px "Alegreya Sans",system-ui,sans-serif';
+      g.font = (12 * dpr) + 'px Archivo,system-ui,sans-serif';
       var tw = g.measureText(label).width + 12 * dpr, tx = Math.min(Math.max(hx - tw / 2, 0), w - tw), ty = h * .36;
       g.fillStyle = '#0a1230ee'; g.fillRect(tx, ty, tw, 20 * dpr);
       g.fillStyle = '#f3ecdd'; g.fillText(label, tx + 6 * dpr, ty + 14 * dpr);

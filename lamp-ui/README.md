@@ -4,6 +4,7 @@ The interface of the three-channel lamp described by [lamp-tc664](../profiles/la
 loads it from `firmware.ui_url`; it talks only to the device. The generic app, built from the profile, is in [app/](../app).
 
 ```
+(cd .. && npm ci)  # the 3D habitat is built from ../scene
 npm ci
 npm test
 npm run build      # writes site/
