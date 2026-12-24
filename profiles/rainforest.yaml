@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=../profile.schema.json
+heliarch: 1
+id: rainforest-vivarium
+name: Rainforest vivarium
+kind: terrarium
+board:
+  chip: esp32c3
+outputs:
+  - {id: daylight, label: Daylight, type: pwm, role: light, pin: 0, safe: 0, cct_k: 6500, max_w: 20}
+  - {id: uvb, label: UVB, type: relay, role: uv, pin: 1, safe: false, max_w: 14}
+  - {id: mister, label: Misting, type: relay, role: mister, pin: 3, safe: false, max_w: 20, max_on_s: 60}
+  - {id: fogger, label: Fogger, type: relay, role: mister, pin: 4, safe: false, max_w: 25, max_on_s: 600}
+  - {id: fan, label: Ventilation, type: relay, role: fan, pin: 5, safe: true, max_w: 3}
+sensors:
+  - {id: air_temp, label: Air, role: temperature, driver: sht31, sda: 6, scl: 7, address: "0x44", unit: °C, min: -20, max: 80, stale_s: 60}
+  - {id: air_humidity, label: Humidity, role: humidity, driver: sht31, sda: 6, scl: 7, address: "0x44", unit: "%", min: 0, max: 100, stale_s: 60}
+controls:
+  - {id: airing, label: Ventilation, sensor: air_humidity, output: fan, action: lower, low: 85, high: 95, limits: {min: 60, max: 98}, max_on_s: 86400, min_off_s: 0}
+protections:
+  - {id: overheat, label: Air too hot, sensor: air_temp, above: 29, clear: 27, on_stale: true, latch_after: 3, force: {daylight: 0, uvb: false, fogger: false, fan: true}}
+  - {id: saturated, label: Air saturated or humidity unknown, sensor: air_humidity, above: 98, clear: 92, on_stale: true, latch_after: 3, force: {mister: false, fogger: false, fan: true}}
+schedule:
+  points:
+    - {at: "05:45", values: {fogger: true}, for_s: 300}
+    - {at: "07:30", values: {daylight: 25}, ramp_min: 60}
+    - {at: "08:00", values: {mister: true}, for_s: 30}
+    - {at: "10:00", values: {daylight: 70, uvb: true}, ramp_min: 120}
+    - {at: "16:00", values: {daylight: 70, uvb: false}}
+    - {at: "18:00", values: {mister: true}, for_s: 30}
+    - {at: "19:00", values: {daylight: 0}, ramp_min: 90}
+effects: [clouds, rain, storm, fog]

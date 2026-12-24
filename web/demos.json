@@ -1,0 +1,1241 @@
+[
+ {
+  "id": "reef-crest-clear-day",
+  "group": "reef",
+  "profile": "marine",
+  "scene": "reef",
+  "title": {
+   "en": "Reef crest, clear day",
+   "it": "Cresta del reef, giornata serena"
+  },
+  "about": {
+   "en": "On a shallow tropical crest, light climbs to a broad midday peak and waves focus it into rapid flashes. SPS corals live near the upper limit of the light they can use.",
+   "it": "Sulla cresta tropicale la luce sale a un ampio picco di mezzogiorno e le onde la concentrano in lampi rapidi. I coralli SPS vivono vicino al limite della luce che riescono a usare."
+  },
+  "day": 15,
+  "points": [
+   {
+    "at": "07:30",
+    "values": {
+     "amber": 5,
+     "blue": 30,
+     "white": 10
+    },
+    "ramp_min": 90
+   },
+   {
+    "at": "11:00",
+    "values": {
+     "amber": 40,
+     "blue": 85,
+     "white": 70
+    },
+    "ramp_min": 210
+   },
+   {
+    "at": "13:30",
+    "values": {
+     "amber": 40,
+     "blue": 85,
+     "white": 70
+    },
+    "ramp_min": 0
+   },
+   {
+    "at": "16:30",
+    "values": {
+     "amber": 25,
+     "blue": 70,
+     "white": 40
+    },
+    "ramp_min": 150
+   },
+   {
+    "at": "18:30",
+    "values": {
+     "amber": 0,
+     "blue": 0,
+     "white": 0
+    },
+    "ramp_min": 90
+   }
+  ],
+  "events": [
+   {
+    "at": "06:00",
+    "note": {
+     "en": "Sunrise: a long ramp, blue first",
+     "it": "Alba: rampa lunga, prima il blu"
+    }
+   },
+   {
+    "at": "09:30",
+    "effect": "ripple",
+    "min": 120,
+    "note": {
+     "en": "Surface waves focus sunlight into moving bands",
+     "it": "Le onde concentrano la luce in bande mobili"
+    }
+   },
+   {
+    "at": "11:30",
+    "effect": "ripple",
+    "min": 120,
+    "note": {
+     "en": "Midday: the sun is high, ripple continues",
+     "it": "Mezzogiorno: sole alto, l'increspatura continua"
+    }
+   },
+   {
+    "at": "14:30",
+    "effect": "ripple",
+    "min": 90,
+    "note": {
+     "en": "Afternoon: light starts to decline",
+     "it": "Pomeriggio: la luce inizia a calare"
+    }
+   },
+   {
+    "at": "18:30",
+    "note": {
+     "en": "Sunset: tropical days stay close to 12 hours",
+     "it": "Tramonto: ai tropici il giorno resta vicino alle 12 ore"
+    }
+   }
+  ],
+  "caution": {
+   "en": "Values are percentages of lamp power, not PAR: measure at coral height and acclimate gradually.",
+   "it": "I valori sono percentuali della potenza della lampada, non PAR: misurare all'altezza dei coralli e acclimatare."
+  },
+  "sources": [
+   {
+    "title": "Hoogenboom et al. 2006, energetic cost of photoinhibition (MEPS)",
+    "url": "https://researchonline.jcu.edu.au/1517/1/Hoogenboom_et_al_2006.pdf"
+   }
+  ]
+ },
+ {
+  "id": "reef-afternoon-storm",
+  "group": "reef",
+  "profile": "marine",
+  "scene": "reef",
+  "title": {
+   "en": "Mixed reef, afternoon storm",
+   "it": "Reef misto, temporale pomeridiano"
+  },
+  "about": {
+   "en": "In the wet season, cloud build-up and squalls cut light for part of the afternoon. Cloudy spells are also followed by cooler surface water.",
+   "it": "Nella stagione umida nubi e groppi riducono la luce per parte del pomeriggio. Ai periodi nuvolosi segue anche acqua superficiale più fresca."
+  },
+  "day": 40,
+  "points": [
+   {
+    "at": "08:00",
+    "values": {
+     "amber": 5,
+     "blue": 30,
+     "white": 10
+    },
+    "ramp_min": 90
+   },
+   {
+    "at": "11:30",
+    "values": {
+     "amber": 35,
+     "blue": 80,
+     "white": 60
+    },
+    "ramp_min": 180
+   },
+   {
+    "at": "13:00",
+    "values": {
+     "amber": 35,
+     "blue": 80,
+     "white": 60
+    },
+    "ramp_min": 0
+   },
+   {
+    "at": "17:00",
+    "values": {
+     "amber": 20,
+     "blue": 60,
+     "white": 30
+    },
+    "ramp_min": 120
+   },
+   {
+    "at": "19:00",
+    "values": {
+     "amber": 0,
+     "blue": 0,
+     "white": 0
+    },
+    "ramp_min": 90
+   }
+  ],
+  "events": [
+   {
+    "at": "09:00",
+    "effect": "ripple",
+    "min": 90,
+    "note": {
+     "en": "Calm, clear morning",
+     "it": "Mattina calma e serena"
+    }
+   },
+   {
+    "at": "13:30",
+    "effect": "clouds",
+    "min": 60,
+    "note": {
+     "en": "Cumulus builds up",
+     "it": "Si accumulano cumuli"
+    }
+   },
+   {
+    "at": "15:00",
+    "effect": "storm",
+    "min": 45,
+    "note": {
+     "en": "Squall: light drops sharply",
+     "it": "Groppo: la luce cala bruscamente"
+    }
+   },
+   {
+    "at": "15:45",
+    "effect": "rain",
+    "min": 30,
+    "note": {
+     "en": "Rain roughens the surface",
+     "it": "La pioggia increspa la superficie"
+    }
+   },
+   {
+    "at": "16:30",
+    "effect": "clouds",
+    "min": 30,
+    "note": {
+     "en": "Clearing before sunset",
+     "it": "Schiarite prima del tramonto"
+    }
+   }
+  ],
+  "caution": {
+   "en": "Values are percentages of lamp power, not PAR: measure at coral height and acclimate gradually.",
+   "it": "I valori sono percentuali della potenza della lampada, non PAR: misurare all'altezza dei coralli e acclimatare."
+  },
+  "sources": [
+   {
+    "title": "Leahy et al. 2013, clouds and sea temperature on the GBR",
+    "url": "https://researchonline.jcu.edu.au/30253/1/Leahy-Kingsford-Steinberg-PLoS_One-2013.pdf"
+   }
+  ]
+ },
+ {
+  "id": "deep-slope-blue",
+  "group": "reef",
+  "profile": "reef-8ch",
+  "scene": "reef",
+  "title": {
+   "en": "Deeper slope, dim blue",
+   "it": "Pendio più profondo, blu tenue"
+  },
+  "about": {
+   "en": "With depth, red and UV fade and a dimmer blue light remains. Many corals from deeper slopes are adapted to low, blue-shifted light.",
+   "it": "Con la profondità rosso e UV si attenuano e resta una luce blu più debole. Molti coralli delle scarpate sono adattati a luce scarsa e spostata sul blu."
+  },
+  "day": 100,
+  "points": [
+   {
+    "at": "09:00",
+    "values": {
+     "uv_a": 0,
+     "violet": 10,
+     "royal": 20,
+     "blue": 15,
+     "cyan": 5,
+     "green": 0,
+     "red": 0,
+     "white": 2
+    },
+    "ramp_min": 90
+   },
+   {
+    "at": "12:00",
+    "values": {
+     "uv_a": 5,
+     "violet": 20,
+     "royal": 40,
+     "blue": 35,
+     "cyan": 12,
+     "green": 0,
+     "red": 0,
+     "white": 5
+    },
+    "ramp_min": 150
+   },
+   {
+    "at": "15:00",
+    "values": {
+     "uv_a": 5,
+     "violet": 20,
+     "royal": 40,
+     "blue": 35,
+     "cyan": 12,
+     "green": 0,
+     "red": 0,
+     "white": 5
+    },
+    "ramp_min": 0
+   },
+   {
+    "at": "19:00",
+    "values": {
+     "uv_a": 0,
+     "violet": 0,
+     "royal": 0,
+     "blue": 0,
+     "cyan": 0,
+     "green": 0,
+     "red": 0,
+     "white": 0
+    },
+    "ramp_min": 150
+   }
+  ],
+  "events": [
+   {
+    "at": "07:30",
+    "note": {
+     "en": "Late, soft dawn: little light reaches this depth",
+     "it": "Alba tarda e tenue: poca luce arriva a questa profondità"
+    }
+   },
+   {
+    "at": "10:30",
+    "note": {
+     "en": "Red is absent, blue dominates",
+     "it": "Il rosso manca, domina il blu"
+    }
+   },
+   {
+    "at": "13:00",
+    "effect": "clouds",
+    "min": 30,
+    "note": {
+     "en": "A cloud overhead dims even the deeper slope",
+     "it": "Una nube in cielo attenua anche la scarpata"
+    }
+   },
+   {
+    "at": "16:30",
+    "note": {
+     "en": "Early fade to dusk",
+     "it": "Calo anticipato verso il crepuscolo"
+    }
+   }
+  ],
+  "caution": {
+   "en": "Not a true mesophotic spectrum and not measured in PAR: for LPS kept in low light, watch polyps and colour.",
+   "it": "Non è uno spettro mesofotico reale né misurato in PAR: per LPS da poca luce, osservare polipi e colore."
+  },
+  "sources": [
+   {
+    "title": "Lesser et al. 2021, incident light on mesophotic corals (MEPS)",
+    "url": "https://par.nsf.gov/servlets/purl/10374045"
+   },
+   {
+    "title": "Hoogenboom et al. 2006, energetic cost of photoinhibition (MEPS)",
+    "url": "https://researchonline.jcu.edu.au/1517/1/Hoogenboom_et_al_2006.pdf"
+   }
+  ]
+ },
+ {
+  "id": "coral-spawning-night",
+  "group": "reef",
+  "profile": "marine",
+  "scene": "reef",
+  "title": {
+   "en": "Coral spawning night",
+   "it": "Notte di riproduzione dei coralli"
+  },
+  "about": {
+   "en": "A few nights after the full moon, the moon rises after sunset and leaves a dark interval. In some corals that darkness helps synchronise spawning.",
+   "it": "Poche notti dopo il plenilunio la luna sorge dopo il tramonto e lascia un intervallo di buio. In alcuni coralli questo buio aiuta a sincronizzare la riproduzione."
+  },
+  "day": 335,
+  "moonPhase": 0,
+  "points": [
+   {
+    "at": "08:00",
+    "values": {
+     "amber": 5,
+     "blue": 30,
+     "white": 10
+    },
+    "ramp_min": 90
+   },
+   {
+    "at": "11:30",
+    "values": {
+     "amber": 35,
+     "blue": 80,
+     "white": 60
+    },
+    "ramp_min": 180
+   },
+   {
+    "at": "14:00",
+    "values": {
+     "amber": 35,
+     "blue": 80,
+     "white": 60
+    },
+    "ramp_min": 0
+   },
+   {
+    "at": "17:00",
+    "values": {
+     "amber": 15,
+     "blue": 55,
+     "white": 20
+    },
+    "ramp_min": 120
+   },
+   {
+    "at": "18:30",
+    "values": {
+     "amber": 0,
+     "blue": 0,
+     "white": 0
+    },
+    "ramp_min": 60
+   },
+   {
+    "at": "21:15",
+    "values": {
+     "amber": 0,
+     "blue": 0,
+     "white": 0
+    },
+    "ramp_min": 0
+   },
+   {
+    "at": "21:45",
+    "values": {
+     "amber": 0,
+     "blue": 0.5,
+     "white": 0
+    },
+    "ramp_min": 30
+   },
+   {
+    "at": "05:30",
+    "values": {
+     "amber": 0,
+     "blue": 0.5,
+     "white": 0
+    },
+    "ramp_min": 0
+   },
+   {
+    "at": "06:30",
+    "values": {
+     "amber": 0,
+     "blue": 0,
+     "white": 0
+    },
+    "ramp_min": 30
+   }
+  ],
+  "events": [
+   {
+    "at": "12:00",
+    "note": {
+     "en": "Warm late-spring water, days after the full moon",
+     "it": "Acqua calda di fine primavera, giorni dopo il plenilunio"
+    }
+   },
+   {
+    "at": "17:30",
+    "note": {
+     "en": "Sunset colours fade to blue",
+     "it": "I colori del tramonto virano al blu"
+    }
+   },
+   {
+    "at": "18:45",
+    "note": {
+     "en": "Darkness: the moon has not risen yet",
+     "it": "Buio: la luna non è ancora sorta"
+    }
+   },
+   {
+    "at": "20:00",
+    "note": {
+     "en": "Many GBR colonies spawn within a few hours of sunset",
+     "it": "Molte colonie della GBR rilasciano i gameti poche ore dopo il tramonto"
+    }
+   },
+   {
+    "at": "21:45",
+    "note": {
+     "en": "Moonrise: faint blue light",
+     "it": "Sorge la luna: debole luce blu"
+    }
+   }
+  ],
+  "caution": {
+   "en": "A demonstration only: a light schedule alone will not make aquarium corals spawn.",
+   "it": "Solo dimostrativo: un programma luci da solo non fa riprodurre i coralli in acquario."
+  },
+  "sources": [
+   {
+    "title": "Academia Sinica, darkness and coral spawning",
+    "url": "https://biodiv.sinica.edu.tw/research-20210816144529"
+   },
+   {
+    "title": "Mera et al. 2025, coral spawning in the Palm Islands (Coral Reefs)",
+    "url": "https://researchonline.jcu.edu.au/88556/1/88556.pdf"
+   }
+  ]
+ },
+ {
+  "id": "lagoon-trade-clouds",
+  "group": "reef",
+  "profile": "marine",
+  "scene": "reef",
+  "title": {
+   "en": "Lagoon under trade-wind clouds",
+   "it": "Laguna con nubi degli alisei"
+  },
+  "about": {
+   "en": "In a shallow lagoon, small clouds drifting on the trade winds make light dip again and again. Shallow corals cope with changing light; long bright, still spells are harder on them.",
+   "it": "In laguna le piccole nubi portate dagli alisei fanno calare la luce più volte. I coralli di acqua bassa tollerano questa variabilità; i lunghi periodi di sole e calma sono più stressanti."
+  },
+  "day": 200,
+  "points": [
+   {
+    "at": "08:30",
+    "values": {
+     "amber": 8,
+     "blue": 35,
+     "white": 15
+    },
+    "ramp_min": 90
+   },
+   {
+    "at": "11:30",
+    "values": {
+     "amber": 40,
+     "blue": 80,
+     "white": 65
+    },
+    "ramp_min": 180
+   },
+   {
+    "at": "14:00",
+    "values": {
+     "amber": 40,
+     "blue": 80,
+     "white": 65
+    },
+    "ramp_min": 0
+   },
+   {
+    "at": "17:00",
+    "values": {
+     "amber": 20,
+     "blue": 60,
+     "white": 30
+    },
+    "ramp_min": 120
+   },
+   {
+    "at": "18:30",
+    "values": {
+     "amber": 0,
+     "blue": 0,
+     "white": 0
+    },
+    "ramp_min": 60
+   }
+  ],
+  "events": [
+   {
+    "at": "09:30",
+    "effect": "clouds",
+    "min": 12,
+    "note": {
+     "en": "First fair-weather cloud",
+     "it": "Prima nube di bel tempo"
+    }
+   },
+   {
+    "at": "11:00",
+    "effect": "ripple",
+    "min": 90,
+    "note": {
+     "en": "Breeze ripples the lagoon",
+     "it": "La brezza increspa la laguna"
+    }
+   },
+   {
+    "at": "12:40",
+    "effect": "clouds",
+    "min": 20,
+    "note": {
+     "en": "A cloud shades the midday peak",
+     "it": "Una nube ombreggia il picco di mezzogiorno"
+    }
+   },
+   {
+    "at": "14:20",
+    "effect": "clouds",
+    "min": 10,
+    "note": {
+     "en": "Another cloud passes",
+     "it": "Passa un'altra nube"
+    }
+   },
+   {
+    "at": "15:45",
+    "effect": "clouds",
+    "min": 35,
+    "note": {
+     "en": "Clouds thicken for a while",
+     "it": "Le nubi si addensano per un po'"
+    }
+   }
+  ],
+  "caution": {
+   "en": "Values are percentages of lamp power, not PAR: measure at coral height and acclimate gradually.",
+   "it": "I valori sono percentuali della potenza della lampada, non PAR: misurare all'altezza dei coralli e acclimatare."
+  },
+  "sources": [
+   {
+    "title": "Hoogenboom et al. 2006, energetic cost of photoinhibition (MEPS)",
+    "url": "https://researchonline.jcu.edu.au/1517/1/Hoogenboom_et_al_2006.pdf"
+   },
+   {
+    "title": "Leahy et al. 2013, clouds and sea temperature on the GBR",
+    "url": "https://researchonline.jcu.edu.au/30253/1/Leahy-Kingsford-Steinberg-PLoS_One-2013.pdf"
+   }
+  ]
+ },
+ {
+  "id": "post-bleaching-recovery",
+  "group": "reef",
+  "profile": "reef-8ch",
+  "scene": "reef",
+  "title": {
+   "en": "Gentle light after bleaching",
+   "it": "Luce ridotta dopo lo sbiancamento"
+  },
+  "about": {
+   "en": "A bleached coral has lost much of its symbiotic algae and handles excess light poorly. Lower light can reduce stress, but the benefit differs between species.",
+   "it": "Un corallo sbiancato ha perso molte alghe simbionti e sopporta male la luce in eccesso. Ridurla può limitare lo stress, ma il beneficio cambia da specie a specie."
+  },
+  "points": [
+   {
+    "at": "10:00",
+    "values": {
+     "uv_a": 10,
+     "violet": 20,
+     "royal": 30,
+     "blue": 25,
+     "cyan": 5,
+     "green": 0,
+     "red": 0,
+     "white": 5
+    },
+    "ramp_min": 90
+   },
+   {
+    "at": "12:30",
+    "values": {
+     "uv_a": 20,
+     "violet": 35,
+     "royal": 50,
+     "blue": 45,
+     "cyan": 15,
+     "green": 5,
+     "red": 2,
+     "white": 15
+    },
+    "ramp_min": 120
+   },
+   {
+    "at": "15:00",
+    "values": {
+     "uv_a": 20,
+     "violet": 35,
+     "royal": 50,
+     "blue": 45,
+     "cyan": 15,
+     "green": 5,
+     "red": 2,
+     "white": 15
+    },
+    "ramp_min": 0
+   },
+   {
+    "at": "19:00",
+    "values": {
+     "uv_a": 0,
+     "violet": 0,
+     "royal": 0,
+     "blue": 0,
+     "cyan": 0,
+     "green": 0,
+     "red": 0,
+     "white": 0
+    },
+    "ramp_min": 150
+   }
+  ],
+  "events": [
+   {
+    "at": "09:00",
+    "note": {
+     "en": "Slow dawn, no sudden steps",
+     "it": "Alba lenta, senza salti"
+    }
+   },
+   {
+    "at": "11:30",
+    "note": {
+     "en": "Peak kept well below the usual day",
+     "it": "Picco ben sotto quello di una giornata normale"
+    }
+   },
+   {
+    "at": "13:30",
+    "effect": "clouds",
+    "min": 20,
+    "note": {
+     "en": "A passing cloud",
+     "it": "Una nube di passaggio"
+    }
+   },
+   {
+    "at": "17:00",
+    "note": {
+     "en": "Long dusk; feeding and stable water matter too",
+     "it": "Crepuscolo lungo; contano anche nutrimento e acqua stabile"
+    }
+   }
+  ],
+  "caution": {
+   "en": "Fix temperature and water chemistry first: less light does not cure bleaching. Percentages are not PAR.",
+   "it": "Prima correggere temperatura e chimica dell'acqua: meno luce non cura lo sbiancamento. Le percentuali non sono PAR."
+  },
+  "sources": [
+   {
+    "title": "Ellis et al. 2024, shading in thermally stressed corals",
+    "url": "https://www.frontiersin.org/journals/marine-science/articles/10.3389/fmars.2024.1333806/full"
+   },
+   {
+    "title": "Hoogenboom et al. 2006, energetic cost of photoinhibition (MEPS)",
+    "url": "https://researchonline.jcu.edu.au/1517/1/Hoogenboom_et_al_2006.pdf"
+   }
+  ]
+ },
+ {
+  "id": "bearded-dragon-summer",
+  "group": "terrarium",
+  "profile": "terrarium",
+  "scene": "desert",
+  "title": {
+   "en": "Bearded dragon, summer day",
+   "it": "Pogona, giornata estiva"
+  },
+  "about": {
+   "en": "A diurnal desert lizard warms up after sunrise, basks, then moves between sun and shade. It needs a heat gradient and a UVB gradient with a shaded retreat.",
+   "it": "Sauro diurno di ambiente arido: si scalda dopo l'alba, si espone, poi alterna sole e ombra. Servono un gradiente termico e uno di UVB con un rifugio in ombra."
+  },
+  "points": [
+   {
+    "at": "07:30",
+    "values": {
+     "daylight": 50
+    },
+    "ramp_min": 30
+   },
+   {
+    "at": "10:00",
+    "values": {
+     "daylight": 100
+    },
+    "ramp_min": 120
+   },
+   {
+    "at": "09:00",
+    "values": {
+     "uvb": true
+    }
+   },
+   {
+    "at": "17:00",
+    "values": {
+     "uvb": false
+    }
+   },
+   {
+    "at": "17:30",
+    "values": {
+     "daylight": 100
+    },
+    "ramp_min": 0
+   },
+   {
+    "at": "20:00",
+    "values": {
+     "daylight": 0
+    },
+    "ramp_min": 120
+   }
+  ],
+  "events": [
+   {
+    "at": "07:00",
+    "note": {
+     "en": "Lights rise; about 13 hours of day",
+     "it": "La luce sale: circa 13 ore di giorno"
+    }
+   },
+   {
+    "at": "08:00",
+    "note": {
+     "en": "Basking heat becomes available",
+     "it": "Si attiva il calore del punto caldo"
+    }
+   },
+   {
+    "at": "09:00",
+    "note": {
+     "en": "UVB on: the animal chooses sun or shade",
+     "it": "UVB acceso: l'animale sceglie tra sole e ombra"
+    }
+   },
+   {
+    "at": "13:00",
+    "note": {
+     "en": "Hottest hours: the cool side must stay cooler",
+     "it": "Ore più calde: il lato fresco deve restare più fresco"
+    }
+   },
+   {
+    "at": "20:00",
+    "note": {
+     "en": "Full darkness, no light-emitting heat",
+     "it": "Buio completo, nessun riscaldamento luminoso"
+    }
+   }
+  ],
+  "caution": {
+   "en": "UVB dose depends on lamp, distance and mesh: check with a UV Index meter (basking spot UVI about 3 to 5).",
+   "it": "La dose UVB dipende da lampada, distanza e rete: verificare con un misuratore UVI (circa 3-5 al punto caldo)."
+  },
+  "sources": [
+   {
+    "title": "Baines et al. 2016, UV-Tool and Ferguson zones (JZAR)",
+    "url": "https://jzar.org/jzar/article/download/150/89"
+   },
+   {
+    "title": "RSPCA, Bearded dragon care sheet",
+    "url": "https://www.rspca.org.uk/documents/1494939/0/Bearded+Dragon+Care+Sheet+%28PDF+350KB%29.pdf/151bb6df-1c35-a484-6de8-bffed4985abf?t=15561"
+   }
+  ]
+ },
+ {
+  "id": "leopard-gecko-twilight",
+  "group": "terrarium",
+  "profile": "leopard-gecko",
+  "scene": "gecko",
+  "title": {
+   "en": "Leopard gecko, long twilight",
+   "it": "Geco leopardino, crepuscolo lungo"
+  },
+  "about": {
+   "en": "The leopard gecko hides by day and becomes active around dusk. Slow twilight gives it a clear cue, and low UVB with deep shade is enough.",
+   "it": "Il geco leopardino sta nascosto di giorno e si attiva verso il tramonto. Un crepuscolo lento è un segnale chiaro; bastano poco UVB e rifugi in ombra."
+  },
+  "points": [
+   {
+    "at": "08:30",
+    "values": {
+     "daylight": 30
+    },
+    "ramp_min": 90
+   },
+   {
+    "at": "11:00",
+    "values": {
+     "uvb": true
+    }
+   },
+   {
+    "at": "13:00",
+    "values": {
+     "uvb": false
+    }
+   },
+   {
+    "at": "17:30",
+    "values": {
+     "daylight": 30
+    },
+    "ramp_min": 0
+   },
+   {
+    "at": "20:00",
+    "values": {
+     "daylight": 0
+    },
+    "ramp_min": 150
+   }
+  ],
+  "events": [
+   {
+    "at": "07:00",
+    "note": {
+     "en": "Faint dawn while the gecko returns to its hide",
+     "it": "Alba tenue mentre il geco torna nel rifugio"
+    }
+   },
+   {
+    "at": "11:00",
+    "note": {
+     "en": "A short, weak UVB window",
+     "it": "Breve finestra di UVB debole"
+    }
+   },
+   {
+    "at": "14:00",
+    "note": {
+     "en": "Resting in the humid or warm hide",
+     "it": "Riposo nel rifugio umido o caldo"
+    }
+   },
+   {
+    "at": "17:30",
+    "note": {
+     "en": "Long dusk begins: activity starts",
+     "it": "Inizia il lungo tramonto: comincia l'attività"
+    }
+   },
+   {
+    "at": "20:00",
+    "note": {
+     "en": "Night: dark, temperature may fall",
+     "it": "Notte: buio, la temperatura può scendere"
+    }
+   }
+  ],
+  "caution": {
+   "en": "Check the warm surface with a probe (about 32 °C) and use a weak UVB, UVI under 1. Albinos need even less.",
+   "it": "Verificare la superficie calda con una sonda (circa 32 °C) e usare un UVB debole, UVI sotto 1. Agli albini ne serve ancora meno."
+  },
+  "sources": [
+   {
+    "title": "Baines et al. 2016, UV-Tool and Ferguson zones (JZAR)",
+    "url": "https://jzar.org/jzar/article/download/150/89"
+   },
+   {
+    "title": "Oonincx et al. 2020, UVb and leopard geckos",
+    "url": "https://edepot.wur.nl/531850"
+   },
+   {
+    "title": "ReptiFiles, Leopard gecko temperatures and humidity",
+    "url": "https://reptifiles.com/leopard-gecko-care/leopard-gecko-temperatures-humidity/"
+   }
+  ]
+ },
+ {
+  "id": "dart-frog-rainy-day",
+  "group": "terrarium",
+  "profile": "rainforest",
+  "scene": "rainforest",
+  "title": {
+   "en": "Dart frogs, rainy-season day",
+   "it": "Rane freccia, giornata di stagione piovosa"
+  },
+  "about": {
+   "en": "Dart frogs are active by day in the shaded, humid forest floor. Mist, fog and afternoon rain keep their skin and breeding sites moist.",
+   "it": "Le rane freccia sono diurne e vivono nel sottobosco ombroso e umido. Nebbia, nebulizzazioni e piogge pomeridiane mantengono umidi pelle e siti di deposizione."
+  },
+  "points": [
+   {
+    "at": "05:45",
+    "values": {
+     "fogger": true
+    },
+    "for_s": 300
+   },
+   {
+    "at": "07:30",
+    "values": {
+     "daylight": 30
+    },
+    "ramp_min": 60
+   },
+   {
+    "at": "08:00",
+    "values": {
+     "mister": true
+    },
+    "for_s": 30
+   },
+   {
+    "at": "10:00",
+    "values": {
+     "daylight": 70,
+     "uvb": true
+    },
+    "ramp_min": 120
+   },
+   {
+    "at": "15:00",
+    "values": {
+     "mister": true
+    },
+    "for_s": 45
+   },
+   {
+    "at": "16:00",
+    "values": {
+     "uvb": false
+    }
+   },
+   {
+    "at": "16:30",
+    "values": {
+     "daylight": 70
+    },
+    "ramp_min": 0
+   },
+   {
+    "at": "18:00",
+    "values": {
+     "mister": true
+    },
+    "for_s": 30
+   },
+   {
+    "at": "19:00",
+    "values": {
+     "daylight": 0
+    },
+    "ramp_min": 90
+   }
+  ],
+  "events": [
+   {
+    "at": "05:45",
+    "note": {
+     "en": "Dawn fog in the cool air",
+     "it": "Nebbia dell'alba nell'aria fresca"
+    }
+   },
+   {
+    "at": "06:45",
+    "effect": "fog",
+    "min": 45,
+    "note": {
+     "en": "Light filters through the mist",
+     "it": "La luce filtra nella foschia"
+    }
+   },
+   {
+    "at": "08:00",
+    "note": {
+     "en": "Morning misting; the frogs begin to call",
+     "it": "Nebulizzazione del mattino; le rane iniziano a cantare"
+    }
+   },
+   {
+    "at": "14:15",
+    "effect": "clouds",
+    "min": 40,
+    "note": {
+     "en": "Clouds build over the canopy",
+     "it": "Nubi sopra la volta della foresta"
+    }
+   },
+   {
+    "at": "15:00",
+    "effect": "storm",
+    "min": 30,
+    "note": {
+     "en": "Thunderstorm without flashes: dim light and rain",
+     "it": "Temporale senza lampi: luce bassa e pioggia"
+    }
+   },
+   {
+    "at": "15:35",
+    "effect": "rain",
+    "min": 20,
+    "note": {
+     "en": "Gentle rain continues",
+     "it": "La pioggia leggera continua"
+    }
+   },
+   {
+    "at": "18:00",
+    "note": {
+     "en": "Evening misting before dusk",
+     "it": "Nebulizzazione serale prima del tramonto"
+    }
+   }
+  ],
+  "caution": {
+   "en": "Mist and fog need drainage, ventilation and treated water; keep air below about 28 °C. No lightning: flashes may startle.",
+   "it": "Servono drenaggio, ventilazione e acqua trattata; aria sotto circa 28 °C. Niente lampi: possono spaventare."
+  },
+  "sources": [
+   {
+    "title": "Baines et al. 2016, UV-Tool and Ferguson zones (JZAR)",
+    "url": "https://jzar.org/jzar/article/download/150/89"
+   },
+   {
+    "title": "MSD Veterinary Manual, amphibian husbandry",
+    "url": "https://www.msdvetmanual.com/exotic-and-laboratory-animals/amphibians/environment-and-husbandry-for-amphibians"
+   }
+  ]
+ },
+ {
+  "id": "crested-gecko-night",
+  "group": "terrarium",
+  "profile": "rainforest",
+  "scene": "crested",
+  "title": {
+   "en": "Crested gecko, humid evening",
+   "it": "Geco crestato, serata umida"
+  },
+  "about": {
+   "en": "The crested gecko rests by day in vegetation and moves at night. A humid evening followed by partial drying suits it better than constant wetness.",
+   "it": "Il geco crestato riposa di giorno tra la vegetazione e si muove di notte. Una serata umida seguita da una parziale asciugatura è meglio del bagnato costante."
+  },
+  "points": [
+   {
+    "at": "06:00",
+    "values": {
+     "fogger": true
+    },
+    "for_s": 180
+   },
+   {
+    "at": "08:00",
+    "values": {
+     "daylight": 30
+    },
+    "ramp_min": 60
+   },
+   {
+    "at": "10:30",
+    "values": {
+     "daylight": 50
+    },
+    "ramp_min": 120
+   },
+   {
+    "at": "11:00",
+    "values": {
+     "uvb": true
+    }
+   },
+   {
+    "at": "15:00",
+    "values": {
+     "uvb": false
+    }
+   },
+   {
+    "at": "17:00",
+    "values": {
+     "daylight": 50
+    },
+    "ramp_min": 0
+   },
+   {
+    "at": "19:30",
+    "values": {
+     "daylight": 0
+    },
+    "ramp_min": 120
+   },
+   {
+    "at": "20:00",
+    "values": {
+     "mister": true
+    },
+    "for_s": 45
+   }
+  ],
+  "events": [
+   {
+    "at": "06:00",
+    "note": {
+     "en": "Short dawn fog",
+     "it": "Breve nebbia all'alba"
+    }
+   },
+   {
+    "at": "07:15",
+    "effect": "fog",
+    "min": 30,
+    "note": {
+     "en": "Misty, muted morning",
+     "it": "Mattina velata"
+    }
+   },
+   {
+    "at": "13:00",
+    "effect": "clouds",
+    "min": 40,
+    "note": {
+     "en": "Filtered light: the gecko stays hidden",
+     "it": "Luce filtrata: il geco resta nascosto"
+    }
+   },
+   {
+    "at": "17:00",
+    "note": {
+     "en": "Dusk starts",
+     "it": "Inizia il tramonto"
+    }
+   },
+   {
+    "at": "20:00",
+    "note": {
+     "en": "Evening misting: droplets to drink, activity begins",
+     "it": "Nebulizzazione serale: gocce da bere, inizia l'attività"
+    }
+   },
+   {
+    "at": "23:00",
+    "note": {
+     "en": "Night: surfaces slowly dry",
+     "it": "Notte: le superfici si asciugano lentamente"
+    }
+   }
+  ],
+  "caution": {
+   "en": "Crested geckos suffer above about 28 °C; provide a UV-free retreat and check humidity falls between mistings.",
+   "it": "Il geco crestato soffre sopra circa 28 °C; offrire un rifugio senza UV e verificare che l'umidità cali tra le nebulizzazioni."
+  },
+  "sources": [
+   {
+    "title": "Baines et al. 2016, UV-Tool and Ferguson zones (JZAR)",
+    "url": "https://jzar.org/jzar/article/download/150/89"
+   },
+   {
+    "title": "MSD Veterinary Manual, amphibian husbandry",
+    "url": "https://www.msdvetmanual.com/exotic-and-laboratory-animals/amphibians/environment-and-husbandry-for-amphibians"
+   }
+  ]
+ }
+]

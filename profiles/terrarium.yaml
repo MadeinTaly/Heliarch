@@ -28,3 +28,4 @@ schedule:
 year:
   - {on: 01-15, day_min: 600, intensity: 80}
   - {on: 06-21, day_min: 840, intensity: 100}
+effects: [clouds]
