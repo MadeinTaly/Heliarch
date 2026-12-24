@@ -5,8 +5,9 @@ MUST, SHOULD and MAY have their usual RFC 2119 meaning.
 ## 1. Profile
 
 A profile is a YAML or JSON file that follows [profile.schema.json](profile.schema.json). It is the single source of truth:
-firmware tables, the field list and the UI are all derived from it. The hardware part is compiled into the firmware;
-thresholds, schedule and the active preset, effect and cycle change at run time.
+firmware tables, the field list and the UI are all derived from it. A device receives it with its first flash or when it is
+imported, and stores it. From then on its own memory is the truth: thresholds, schedule and the active preset, effect and
+cycle change at run time, and an export returns the profile with the values in use.
 
 Only the identity, `board` and at least one output or sensor are required. A device may have no lamp, no fan, no
 sensor or no output. What is absent from the profile MUST be absent from fields, API and UI.
@@ -16,6 +17,8 @@ sensor or no output. What is absent from the profile MUST be absent from fields,
 | `id`, `name`, `kind` | identity; `id` is the default and MUST be changeable per unit, so two equal devices can share a network |
 | `board` | `model`, one of [boards.json](boards.json), or just `chip` for a board not listed there. With a model, pins may be written as printed on the board: `pin: D5` |
 | `expanders` | optional: I²C PWM boards for more channels than the chip has |
+| `channels` | the short way to describe lights: one `{pin, color}` for each PWM channel, as many as are wired. `color` is a name (`red`, `royal blue`, `warm white`…), a wavelength (`660nm`) or a white (`4000K`); `name`, `freq_hz`, `max_duty` and `max_w` are optional. Each becomes an entry of `outputs`, and a missing schedule becomes a plain day to start from |
+| `habitat` | optional: the tank the app draws, or `none` |
 | `outputs` | what the device drives: `pwm` (0–100 %) or `relay` (on/off), each with a `role` and a `safe` value, on a `pin` or on an expander `channel` |
 | `sensors` | what it measures, with the valid range and the age after which a reading is stale |
 | `controls` | automatic loops: one sensor holds one output between `low` and `high` |
@@ -25,6 +28,7 @@ sensor or no output. What is absent from the profile MUST be absent from fields,
 | `presets` | optional: named light days |
 | `effects` | optional: weather the lights can play |
 | `moon` | optional: night light that follows the lunar phase, as each light's value at full moon |
+| `buttons` | optional: push buttons to ground. Short press: lights off, or back to the day. Held 10 s: Wi-Fi and password are forgotten and the setup network opens |
 | `cycles` | optional: intensity programmes lasting days, such as acclimation or blackout |
 
 Optional output properties: `freq_hz`; `gamma`; `min_duty`, the duty in % at which the load starts, onto which values
@@ -80,11 +84,13 @@ A protection changes only what is driven. When it clears, the previous mode, sch
 
 ## 4. Behaviour
 
+- **Without a configuration** no output is driven. The device opens its setup network and waits for a profile.
 - **Boot.** Outputs start at `safe` before networking begins. PWM outputs then ramp to their target over 60 s.
 - **Offline first.** Schedule, controls and protections run on the device. Losing Wi-Fi, broker or central system changes nothing.
 - **Time.** NTP with a POSIX timezone rule. Without a valid time, scheduled outputs stay at `safe`; controls and protections keep running.
 - **Schedule.** Points repeat every 24 h of local time. A point sets values at `at`, reached by a linear ramp that starts `ramp_min` earlier,
-  or at the previous point of the same output if that is later. An output a point does not name is not affected by it.
+  or at the previous point of the same output if that is later. An output a point does not name is not affected by it. Two points may share a time if they name different outputs.
+  `name` is a label for people. `effect` plays from that point to the next; `moon` scales the light by tonight's phase.
   When clocks change, a time that does not exist is skipped and a time that repeats counts once. Relays switch at `at`; with `for_s` they
   switch back off after that many seconds. A pulse missed while the device was off or had no time is skipped, never
   replayed: a late dose could double the next one.
@@ -126,6 +132,9 @@ JSON over the local network. Every `POST` MUST carry `Content-Type: application/
 | `GET /api/log?since=N` | `{seq, lines[]}` |
 | `POST /api/protections/unlock` | `{"id": "overheat"}`; refused while the cause persists |
 | `POST /api/time` | `{"epoch": 1700000000}`; used only when the device has no time |
+| `GET /api/profile` | `{configured, fw, chip, revert, profile}`: the profile in use, never with a password |
+| `POST /api/profile` | a new configuration, always authenticated. Checked whole before anything changes; then the device restarts with its outputs at `safe` |
+| `POST /api/revert` | back to the previous firmware image, always authenticated; refused when there is none |
 | `POST /update` | firmware image, always authenticated |
 
 ```json

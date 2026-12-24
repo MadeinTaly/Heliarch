@@ -9,9 +9,8 @@ aquariums, terrariums and greenhouses.
 
 A single YAML profile declares outputs, sensors, automatic controls, protections and the daily schedule. Firmware,
 control app and wiring table are derived from it, and every device exposes the same self-describing interface over HTTP
-and MQTT. Heliarch does not distribute prebuilt firmware.
-A first firmware, configured only by the profile, is in [firmware/](firmware/README.md); the Italian
-interface of the lamp it runs on is in [lamp-ui/](lamp-ui/README.md).
+and MQTT. One [firmware](firmware/README.md) image serves every lighting device: it reads the profile at run time.
+The Italian interface of the lamp it was born on is in [lamp-ui/](lamp-ui/README.md).
 
 **[Open the simulator](https://madeintaly.github.io/Heliarch/)**: edit a profile with real-time validation, run its
 24-hour schedule on a 3D reef, terrarium or planted tank, play ten days in nature prepared from published sources, operate the control app on a virtual device and verify how the protections respond to a sensor
@@ -42,21 +41,92 @@ be verified on the bench. The same steps can be followed manually, as described 
 3. **See its fields**: `npm run describe -- my-device.yaml`
 4. **Build** firmware and UI by following [GENERATE.md](GENERATE.md), against the contract in [SPEC.md](SPEC.md).
 
-## Supported boards
+## Compatible boards and controllers
 
 The profile names the board, and the checker knows its pins: which exist, which are safe at boot, which can read analog
-signals and how many PWM channels there are. Any other board with one of these chips works by giving `chip` and GPIO numbers.
+signals and how many PWM channels there are. Every light channel takes one PWM pin. Any other board with one of these
+chips works by giving `chip` and GPIO numbers.
 
-| Chip | Models |
-|---|---|
-| esp8266 | `nodemcu-v2`, `d1-mini` |
-| esp32 | `esp32-devkit-v1`, `esp32-devkitc`, `d1-mini32` |
-| esp32s2 | `lolin-s2-mini` |
-| esp32s3 | `esp32-s3-devkitc-1`, `xiao-esp32s3` |
-| esp32c3 | `esp32-c3-devkitm-1`, `esp32-c3-supermini`, `lolin-c3-mini`, `xiao-esp32c3` |
-| esp32c6 | `esp32-c6-devkitc-1`, `xiao-esp32c6` |
+| Pins | Board, and its name in the profile | Chip | PWM channels | Runs [firmware/](firmware/README.md) | Sample to download |
+|---|---|---|---|---|---|
+| <img src="docs/boards/domraem-pwm5.svg" width="300" alt="Pins of DOMRAEM ESP32 PWM 5 in 1 (DOM-WLE-ACLE)"> | DOMRAEM ESP32 PWM 5 in 1 (DOM-WLE-ACLE)<br>`domraem-pwm5` | esp32 | 16 | yes | [domraem-pwm5.yaml](https://madeintaly.github.io/Heliarch/profiles/domraem-pwm5.yaml) |
+| <img src="docs/boards/nodemcu-v2.svg" width="300" alt="Pins of NodeMCU ESP8266 v2, v3"> | NodeMCU ESP8266 v2, v3<br>`nodemcu-v2` | esp8266 | 8 | not yet |  |
+| <img src="docs/boards/d1-mini.svg" width="300" alt="Pins of Wemos / LOLIN D1 mini"> | Wemos / LOLIN D1 mini<br>`d1-mini` | esp8266 | 8 | not yet | [d1-mini.yaml](https://madeintaly.github.io/Heliarch/profiles/d1-mini.yaml) |
+| <img src="docs/boards/esp32-devkit-v1.svg" width="300" alt="Pins of DOIT ESP32 DevKit V1, 30 pins"> | DOIT ESP32 DevKit V1, 30 pins<br>`esp32-devkit-v1` | esp32 | 16 | yes |  |
+| <img src="docs/boards/esp32-devkitc.svg" width="300" alt="Pins of Espressif ESP32-DevKitC V4, 38 pins"> | Espressif ESP32-DevKitC V4, 38 pins<br>`esp32-devkitc` | esp32 | 16 | yes |  |
+| <img src="docs/boards/d1-mini32.svg" width="300" alt="Pins of Wemos D1 mini ESP32"> | Wemos D1 mini ESP32<br>`d1-mini32` | esp32 | 16 | yes |  |
+| <img src="docs/boards/lolin-s2-mini.svg" width="300" alt="Pins of LOLIN S2 mini"> | LOLIN S2 mini<br>`lolin-s2-mini` | esp32s2 | 8 | not yet |  |
+| <img src="docs/boards/esp32-s3-devkitc-1.svg" width="300" alt="Pins of Espressif ESP32-S3-DevKitC-1"> | Espressif ESP32-S3-DevKitC-1<br>`esp32-s3-devkitc-1` | esp32s3 | 8 | yes |  |
+| <img src="docs/boards/xiao-esp32s3.svg" width="300" alt="Pins of Seeed XIAO ESP32S3"> | Seeed XIAO ESP32S3<br>`xiao-esp32s3` | esp32s3 | 8 | yes |  |
+| <img src="docs/boards/esp32-c3-devkitm-1.svg" width="300" alt="Pins of Espressif ESP32-C3-DevKitM-1"> | Espressif ESP32-C3-DevKitM-1<br>`esp32-c3-devkitm-1` | esp32c3 | 6 | yes |  |
+| <img src="docs/boards/esp32-c3-supermini.svg" width="300" alt="Pins of ESP32-C3 Super Mini"> | ESP32-C3 Super Mini<br>`esp32-c3-supermini` | esp32c3 | 6 | yes | [reef-simple.yaml](https://madeintaly.github.io/Heliarch/profiles/reef-simple.yaml) |
+| <img src="docs/boards/lolin-c3-mini.svg" width="300" alt="Pins of LOLIN C3 mini"> | LOLIN C3 mini<br>`lolin-c3-mini` | esp32c3 | 6 | yes |  |
+| <img src="docs/boards/xiao-esp32c3.svg" width="300" alt="Pins of Seeed XIAO ESP32C3"> | Seeed XIAO ESP32C3<br>`xiao-esp32c3` | esp32c3 | 6 | yes |  |
+| <img src="docs/boards/esp32-c6-devkitc-1.svg" width="300" alt="Pins of Espressif ESP32-C6-DevKitC-1"> | Espressif ESP32-C6-DevKitC-1<br>`esp32-c6-devkitc-1` | esp32c6 | 6 | not yet |  |
+| <img src="docs/boards/xiao-esp32c6.svg" width="300" alt="Pins of Seeed XIAO ESP32C6"> | Seeed XIAO ESP32C6<br>`xiao-esp32c6` | esp32c6 | 6 | not yet |  |
+
+The first row is a ready-made controller sold with WLED: [how to install Heliarch over it, and how to go back](references/from-wled.md).
+**Its profile and firmware image have never been tried on the real device.**
 
 ESP8266 suits small devices: few safe pins, one analog input, software PWM and no automatic rollback after an update.
+
+## Aquariums, terrariums and greenhouses
+
+One profile describes one tank. Download the closest one, open it in the
+[simulator](https://madeintaly.github.io/Heliarch/) and adapt it. Pins and thresholds are examples: choose yours for your
+wiring, your species and your equipment.
+
+| Habitat | What the profile controls | Runs firmware/ | YAML |
+|---|---|---|---|
+| <img src="docs/habitats/reef.jpg" width="260" alt="Reef tank"> | **Reef, simple**: three light channels, no sensor | yes | [reef-simple.yaml](https://madeintaly.github.io/Heliarch/profiles/reef-simple.yaml) |
+| | **Reef lamp**: three channels, I²C temperature probe and fan, thermal protection | yes, in daily use | [lamp-tc664.yaml](https://madeintaly.github.io/Heliarch/profiles/lamp-tc664.yaml) |
+| | **Reef light**: three channels, heatsink fan, water temperature | not yet | [marine.yaml](https://madeintaly.github.io/Heliarch/profiles/marine.yaml) |
+| | **Reef, eight channels**: PWM expander, dosing, top-off, leak detection | not yet | [reef-8ch.yaml](https://madeintaly.github.io/Heliarch/profiles/reef-8ch.yaml) |
+| <img src="docs/habitats/planted.jpg" width="260" alt="Planted freshwater tank"> | **Planted tank strip**: RGB and two whites on a DOMRAEM controller | yes, untested | [domraem-pwm5.yaml](https://madeintaly.github.io/Heliarch/profiles/domraem-pwm5.yaml) |
+| | **Freshwater**: planted-tank light, CO₂ valve, heater | not yet | [freshwater.yaml](https://madeintaly.github.io/Heliarch/profiles/freshwater.yaml) |
+| | **Small tank**: light and heater on an ESP8266 | not yet | [d1-mini.yaml](https://madeintaly.github.io/Heliarch/profiles/d1-mini.yaml) |
+| <img src="docs/habitats/desert.jpg" width="260" alt="Desert terrarium"> | **Desert terrarium**: daylight, UVB, basking lamp, misting | not yet | [terrarium.yaml](https://madeintaly.github.io/Heliarch/profiles/terrarium.yaml) |
+| <img src="docs/habitats/gecko.jpg" width="260" alt="Leopard gecko terrarium"> | **Leopard gecko**: dim daylight, two hours of UVB, a cooler basking spot | not yet | [leopard-gecko.yaml](https://madeintaly.github.io/Heliarch/profiles/leopard-gecko.yaml) |
+| <img src="docs/habitats/rainforest.jpg" width="260" alt="Rainforest vivarium"> | **Rainforest**: daylight, UVB, scheduled misting and fog, ventilation | not yet | [rainforest.yaml](https://madeintaly.github.io/Heliarch/profiles/rainforest.yaml) |
+| | **Unlit vivarium**: heat mat with a cooler night and misting | not yet | [unlit-vivarium.yaml](https://madeintaly.github.io/Heliarch/profiles/unlit-vivarium.yaml) |
+| <img src="docs/habitats/greenhouse.jpg" width="260" alt="Greenhouse bench"> | **Greenhouse**: grow light, ventilation, irrigation, heating | not yet | [greenhouse.yaml](https://madeintaly.github.io/Heliarch/profiles/greenhouse.yaml) |
+| | **Monitor**: readings only | not yet | [monitor.yaml](https://madeintaly.github.io/Heliarch/profiles/monitor.yaml) |
+
+"Not yet" means that the simulator and the app run it, while the ready firmware refuses it: relays, automatic controls and
+expanders come next. [GENERATE.md](GENERATE.md) says how to build a firmware for them.
+
+## Your channels, your pins
+
+A light needs one line for each channel: the pin it is wired to and the colour of its LEDs. Put as many as you have.
+
+```yaml
+heliarch: 1
+id: my-light
+name: My light
+kind: marine
+board: {model: esp32-c3-supermini}
+habitat: reef          # the tank drawn in the app, or none
+channels:
+  - {pin: 0, color: royal blue}
+  - {pin: 1, color: 10000K}
+  - {pin: 3, color: 420nm, name: Violet}
+```
+
+`color` is a name (red, orange, amber, green, cyan, blue, royal blue, violet, warm white, white, cold white), a wavelength
+such as `660nm` or a white such as `4000K`. The day is drawn in the app. Fans, probes, relays and protections have their own
+sections: see [SPEC.md](SPEC.md) and the examples above.
+
+## One firmware, a YAML to start, then the app
+
+It works like WLED. The YAML goes in with the first flash, or when you want to set the device up from scratch. After that
+the device keeps its own configuration:
+
+- **The day** is edited on the timeline of [dayrhythm](https://github.com/MadeinTaly/dayrhythm), whatever the device.
+- **Export YAML** gives back what the device is doing now, day included, without passwords: a backup, or a file to edit.
+- **Import YAML** replaces configuration and day, after checking them. The device restarts with its outputs off.
+- **Updates** come from the releases of this repository. The browser downloads the image and hands it to the device, so a
+  lamp on a network without Internet is updated too. If the new version cannot reach the network, the old one returns by
+  itself, and one button goes back at any time.
 
 ## Every device exposes its fields
 
@@ -69,28 +139,12 @@ from the same list.
 { "id": "water_temp", "label": "Water", "type": "number", "unit": "°C", "access": "r", "role": "temperature" }
 ```
 
-## Example profiles
-
-| Profile | Controls |
-|---|---|
-| [marine](profiles/marine.yaml) | three-channel reef light, heatsink fan, water temperature |
-| [lamp-tc664](profiles/lamp-tc664.yaml) | three-channel reef lamp with an I2C fan, the one the [firmware](firmware/README.md) runs today |
-| [reef-8ch](profiles/reef-8ch.yaml) | eight light channels on an expander, dosing, top-off, leak detection |
-| [freshwater](profiles/freshwater.yaml) | planted-tank light, CO₂ valve, heater |
-| [terrarium](profiles/terrarium.yaml) | daylight, UVB, basking lamp, misting |
-| [leopard-gecko](profiles/leopard-gecko.yaml) | dim daylight, two hours of UVB, a cooler basking spot |
-| [rainforest](profiles/rainforest.yaml) | daylight, UVB, scheduled misting and fog, ventilation |
-| [greenhouse](profiles/greenhouse.yaml) | grow light, ventilation, irrigation, heating |
-| [d1-mini](profiles/d1-mini.yaml) | light and heater on an ESP8266, pins named as on the board |
-| [unlit-vivarium](profiles/unlit-vivarium.yaml) | heat mat with a cooler night and misting, no lamp |
-| [monitor](profiles/monitor.yaml) | readings only |
-
-Pins and thresholds are examples. Choose yours for your wiring, your species and your equipment.
-
 ## Status
 
 Version 0.1, a draft. The behaviour comes from a lamp controller in daily use on a reef tank, generalised to other
-devices. The checker, app and simulator are tested; no device has been built from these example profiles yet, so expect the contract to change before 1.0.
+devices. The checker, app and simulator are tested. Configuration at run time, import, export and updates from the app are
+new in firmware 1.6.0 and **have not been tried on hardware yet**: keep a serial cable at hand. Expect the contract to
+change before 1.0.
 
 ## Working on the app and the simulator
 

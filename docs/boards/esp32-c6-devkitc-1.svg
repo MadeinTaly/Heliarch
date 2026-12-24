@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512" font-family="system-ui,-apple-system,'Segoe UI',sans-serif" font-size="15" role="img" aria-label="Pins of Espressif ESP32-C6-DevKitC-1">
+<rect width="640" height="512" rx="18" fill="#0A1230"/><text x="28" y="38" fill="#F3ECDD" font-size="20" font-weight="600">Espressif ESP32-C6-DevKitC-1</text><text x="28" y="61" fill="#B4C0F6">esp32c6, 6 PWM channels</text>
+<rect x="228" y="80" width="184" height="380" rx="10" fill="#16214d" stroke="#34437f"/>
+<g><circle cx="228" cy="104" r="7" fill="#6F86F0" stroke="none" stroke-width="2"/><text x="244" y="109" text-anchor="start" fill="#F3ECDD">GPIO0</text></g>
+<g><circle cx="228" cy="134" r="7" fill="#6F86F0" stroke="none" stroke-width="2"/><text x="244" y="139" text-anchor="start" fill="#F3ECDD">GPIO1</text></g>
+<g><circle cx="228" cy="164" r="7" fill="#6F86F0" stroke="none" stroke-width="2"/><text x="244" y="169" text-anchor="start" fill="#F3ECDD">GPIO2</text></g>
+<g><circle cx="228" cy="194" r="7" fill="#6F86F0" stroke="none" stroke-width="2"/><text x="244" y="199" text-anchor="start" fill="#F3ECDD">GPIO3</text></g>
+<g><circle cx="228" cy="224" r="7" fill="#2a3560" stroke="none" stroke-width="2"/><text x="244" y="229" text-anchor="start" fill="#7884b5">GPIO4</text></g>
+<g><circle cx="228" cy="254" r="7" fill="#2a3560" stroke="none" stroke-width="2"/><text x="244" y="259" text-anchor="start" fill="#7884b5">GPIO5</text></g>
+<g><circle cx="228" cy="284" r="7" fill="#6F86F0" stroke="none" stroke-width="2"/><text x="244" y="289" text-anchor="start" fill="#F3ECDD">GPIO6</text></g>
+<g><circle cx="228" cy="314" r="7" fill="#6F86F0" stroke="none" stroke-width="2"/><text x="244" y="319" text-anchor="start" fill="#F3ECDD">GPIO7</text></g>
+<g><circle cx="228" cy="344" r="7" fill="#2a3560" stroke="none" stroke-width="2"/><text x="244" y="349" text-anchor="start" fill="#7884b5">GPIO8</text></g>
+<g><circle cx="228" cy="374" r="7" fill="#2a3560" stroke="none" stroke-width="2"/><text x="244" y="379" text-anchor="start" fill="#7884b5">GPIO9</text></g>
+<g><circle cx="228" cy="404" r="7" fill="#6F86F0" stroke="none" stroke-width="2"/><text x="244" y="409" text-anchor="start" fill="#F3ECDD">GPIO10</text></g>
+<g><circle cx="228" cy="434" r="7" fill="#6F86F0" stroke="none" stroke-width="2"/><text x="244" y="439" text-anchor="start" fill="#F3ECDD">GPIO11</text></g>
+<g><circle cx="412" cy="104" r="7" fill="#2a3560" stroke="none" stroke-width="2"/><text x="396" y="109" text-anchor="end" fill="#7884b5">GPIO12</text></g>
+<g><circle cx="412" cy="134" r="7" fill="#2a3560" stroke="none" stroke-width="2"/><text x="396" y="139" text-anchor="end" fill="#7884b5">GPIO13</text></g>
+<g><circle cx="412" cy="164" r="7" fill="#2a3560" stroke="none" stroke-width="2"/><text x="396" y="169" text-anchor="end" fill="#7884b5">GPIO15</text></g>
+<g><circle cx="412" cy="194" r="7" fill="#6F86F0" stroke="none" stroke-width="2"/><text x="396" y="199" text-anchor="end" fill="#F3ECDD">GPIO16</text></g>
+<g><circle cx="412" cy="224" r="7" fill="#6F86F0" stroke="none" stroke-width="2"/><text x="396" y="229" text-anchor="end" fill="#F3ECDD">GPIO17</text></g>
+<g><circle cx="412" cy="254" r="7" fill="#6F86F0" stroke="none" stroke-width="2"/><text x="396" y="259" text-anchor="end" fill="#F3ECDD">GPIO18</text></g>
+<g><circle cx="412" cy="284" r="7" fill="#6F86F0" stroke="none" stroke-width="2"/><text x="396" y="289" text-anchor="end" fill="#F3ECDD">GPIO19</text></g>
+<g><circle cx="412" cy="314" r="7" fill="#6F86F0" stroke="none" stroke-width="2"/><text x="396" y="319" text-anchor="end" fill="#F3ECDD">GPIO20</text></g>
+<g><circle cx="412" cy="344" r="7" fill="#6F86F0" stroke="none" stroke-width="2"/><text x="396" y="349" text-anchor="end" fill="#F3ECDD">GPIO21</text></g>
+<g><circle cx="412" cy="374" r="7" fill="#6F86F0" stroke="none" stroke-width="2"/><text x="396" y="379" text-anchor="end" fill="#F3ECDD">GPIO22</text></g>
+<g><circle cx="412" cy="404" r="7" fill="#6F86F0" stroke="none" stroke-width="2"/><text x="396" y="409" text-anchor="end" fill="#F3ECDD">GPIO23</text></g>
+<circle cx="34" cy="490" r="6" fill="#6F86F0"/><text x="47" y="495" fill="#a9b3d6" font-size="13">free to use</text><circle cx="209" cy="490" r="6" fill="#F2A541"/><text x="222" y="495" fill="#a9b3d6" font-size="13">used by the sample</text><circle cx="384" cy="490" r="6" fill="#2a3560"/><text x="397" y="495" fill="#a9b3d6" font-size="13">boot, USB or flash</text>
+</svg>

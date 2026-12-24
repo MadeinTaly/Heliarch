@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 332" font-family="system-ui,-apple-system,'Segoe UI',sans-serif" font-size="15" role="img" aria-label="Pins of LOLIN C3 mini">
+<rect width="640" height="332" rx="18" fill="#0A1230"/><text x="28" y="38" fill="#F3ECDD" font-size="20" font-weight="600">LOLIN C3 mini</text><text x="28" y="61" fill="#B4C0F6">esp32c3, 6 PWM channels</text>
+<rect x="228" y="80" width="184" height="200" rx="10" fill="#16214d" stroke="#34437f"/>
+<g><circle cx="228" cy="104" r="7" fill="#6F86F0" stroke="none" stroke-width="2"/><text x="244" y="109" text-anchor="start" fill="#F3ECDD">GPIO0</text></g>
+<g><circle cx="228" cy="134" r="7" fill="#6F86F0" stroke="none" stroke-width="2"/><text x="244" y="139" text-anchor="start" fill="#F3ECDD">GPIO1</text></g>
+<g><circle cx="228" cy="164" r="7" fill="#2a3560" stroke="none" stroke-width="2"/><text x="244" y="169" text-anchor="start" fill="#7884b5">GPIO2</text></g>
+<g><circle cx="228" cy="194" r="7" fill="#6F86F0" stroke="none" stroke-width="2"/><text x="244" y="199" text-anchor="start" fill="#F3ECDD">GPIO3</text></g>
+<g><circle cx="228" cy="224" r="7" fill="#6F86F0" stroke="none" stroke-width="2"/><text x="244" y="229" text-anchor="start" fill="#F3ECDD">GPIO4</text></g>
+<g><circle cx="228" cy="254" r="7" fill="#6F86F0" stroke="none" stroke-width="2"/><text x="244" y="259" text-anchor="start" fill="#F3ECDD">GPIO5</text></g>
+<g><circle cx="412" cy="104" r="7" fill="#6F86F0" stroke="none" stroke-width="2"/><text x="396" y="109" text-anchor="end" fill="#F3ECDD">GPIO6</text></g>
+<g><circle cx="412" cy="134" r="7" fill="#2a3560" stroke="none" stroke-width="2"/><text x="396" y="139" text-anchor="end" fill="#7884b5">GPIO8</text></g>
+<g><circle cx="412" cy="164" r="7" fill="#6F86F0" stroke="none" stroke-width="2"/><text x="396" y="169" text-anchor="end" fill="#F3ECDD">GPIO10</text></g>
+<g><circle cx="412" cy="194" r="7" fill="#6F86F0" stroke="none" stroke-width="2"/><text x="396" y="199" text-anchor="end" fill="#F3ECDD">GPIO20</text></g>
+<g><circle cx="412" cy="224" r="7" fill="#6F86F0" stroke="none" stroke-width="2"/><text x="396" y="229" text-anchor="end" fill="#F3ECDD">GPIO21</text></g>
+<circle cx="34" cy="310" r="6" fill="#6F86F0"/><text x="47" y="315" fill="#a9b3d6" font-size="13">free to use</text><circle cx="209" cy="310" r="6" fill="#F2A541"/><text x="222" y="315" fill="#a9b3d6" font-size="13">used by the sample</text><circle cx="384" cy="310" r="6" fill="#2a3560"/><text x="397" y="315" fill="#a9b3d6" font-size="13">boot, USB or flash</text>
+</svg>
