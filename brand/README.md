@@ -12,7 +12,7 @@ An H that is also a gateway, with the sun rising through it. One drawing, two fi
 | Amber | `#F2A541` | actions |
 | Ember | `#E8432F` | the current time, and nothing else |
 
-Titles in [Forum](https://fonts.google.com/specimen/Forum), everything else in
-[Alegreya Sans](https://fonts.google.com/specimen/Alegreya+Sans). Font notices are in [NOTICE](../NOTICE).
+One typeface, [Archivo](https://fonts.google.com/specimen/Archivo): slightly expanded (114 %) and medium for titles, normal
+width for text, tabular figures for every value that changes. Its notice is in [NOTICE](../NOTICE).
 
 Colours that represent real light are computed from the LEDs, never taken from this palette.

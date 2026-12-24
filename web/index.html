@@ -11,18 +11,16 @@
 </head>
 <body>
 <header>
-  <a class="brand" href="./"><img src="logo.svg" alt="" width="44" height="44">Heliarch</a>
-  <div class="links">
+  <a class="brand" href="./"><img src="logo.svg" alt="" width="40" height="40">Heliarch</a>
+  <h1 data-t>Controllers for aquariums, terrariums and greenhouses</h1>
+  <nav class="links">
+    <a href="#demos" data-t>Demos</a>
     <a href="#guide" data-t>Guide</a>
     <a href="https://github.com/MadeinTaly/Heliarch" data-t>GitHub</a>
     <select id="lang" aria-label="Language"><option value="it">IT</option><option value="en">EN</option></select>
-  </div>
+  </nav>
 </header>
 <main>
-  <div class="title">
-    <h1 data-t>Controllers for aquariums, terrariums and greenhouses</h1>
-    <p data-t>An open specification for ESP32 and ESP8266 controllers that manage lighting, temperature, humidity and dosing. This simulator runs the control app against a virtual device.</p>
-  </div>
   <section class="stage" data-kind="phone" data-view="app" aria-label="Heliarch">
     <div class="swap">
       <button id="show-app" type="button" aria-pressed="true" data-t>App</button>
@@ -31,9 +29,13 @@
     <div class="sky">
       <canvas id="scene" aria-hidden="true"></canvas>
       <p id="no3d" hidden data-t>This browser cannot draw the 3D view. The app and the day still work.</p>
+      <div class="story" id="story" hidden>
+        <p id="story-title"></p>
+        <p id="story-note" role="status"></p>
+      </div>
     </div>
     <div class="app">
-      <fieldset>
+      <fieldset class="segments">
         <legend data-t>Open the app on</legend>
         <label><input type="radio" name="kind" value="phone" checked><span data-t>Phone</span></label>
         <label><input type="radio" name="kind" value="tablet"><span data-t>Tablet</span></label>
@@ -43,22 +45,38 @@
     </div>
   </section>
 
-  <section class="day">
-    <canvas id="strip" aria-hidden="true"></canvas>
-    <input id="time" type="range" min="0" max="1439" step="1" value="720" aria-label="Time of day">
-    <div class="hours" aria-hidden="true"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>
+  <section class="day" aria-label="Time">
     <div class="controls">
       <button id="play" type="button" data-t>Play the day</button>
+      <output id="clock" for="time"></output>
       <button id="live" type="button" hidden data-t>Back to now</button>
-      <label><span data-t>Habitat</span><select id="example"></select></label>
-      <label id="unplugBox" hidden><span data-t>Sensors</span><select id="unplug"></select></label>
-      <label id="yearBox" hidden><span data-t>Season</span><input id="year" type="range" min="0" max="364" value="171"><output id="yearOut"></output></label>
+      <div class="picks">
+        <label><span data-t>Habitat</span><select id="example"></select></label>
+        <label id="unplugBox" hidden><span data-t>Sensors</span><select id="unplug"></select></label>
+        <label id="yearBox" hidden><span data-t>Season</span><input id="year" type="range" min="0" max="364" value="171"><output id="yearOut" for="year"></output></label>
+      </div>
     </div>
+    <div class="line">
+      <canvas id="strip" aria-hidden="true"></canvas>
+      <input id="time" type="range" min="0" max="1439" step="1" value="720" aria-label="Time of day">
+      <div id="marks" aria-hidden="true"></div>
+    </div>
+    <div class="hours" aria-hidden="true"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>
+  </section>
+
+  <section class="demos" id="demos">
+    <div class="intro">
+      <h2 data-t>A day in nature, in one minute</h2>
+      <p data-t>Ten light schedules with weather, prepared from published sources on reefs, reptiles and amphibians. Each strip shows the light of its 24 hours.</p>
+    </div>
+    <div id="demo-list"></div>
+    <div id="demo-more" hidden></div>
   </section>
 
   <section class="guide" id="guide">
     <div class="lead">
       <h2 data-t>Overview</h2>
+      <p data-t>An open specification for ESP32 and ESP8266 controllers that manage lighting, temperature, humidity and dosing. This simulator runs the control app against a virtual device.</p>
       <p data-t>Heliarch defines how an environmental controller is described, built and operated. A single YAML profile declares outputs, sensors, automatic controls, protections and the daily schedule. Firmware, control app and wiring table are all derived from that profile.</p>
       <p data-t>All data on this page is simulated. No physical device is connected.</p>
     </div>

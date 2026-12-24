@@ -1,5 +1,8 @@
 // English is the key; what has no translation stays as written.
 const IT = {
+  Demos: 'Demo', 'A day in nature, in one minute': 'Una giornata in natura, in un minuto', 'Ten light schedules with weather, prepared from published sources on reefs, reptiles and amphibians. Each strip shows the light of its 24 hours.': 'Dieci programmi di luce e meteo, preparati da fonti pubblicate su reef, rettili e anfibi. Ogni striscia mostra la luce delle sue 24 ore.',
+  'Before using it': 'Prima di usarlo', Sources: 'Fonti', 'Leopard gecko terrarium': 'Terrario per geco leopardino', 'Rainforest vivarium': 'Terrario pluviale', Fogger: 'Nebbia ultrasonica', 'Air saturated or humidity unknown': 'Aria satura o umidità ignota',
+  'Live preview': 'Anteprima dal vivo', 'The habitat shows the light of the device and the effect in progress.': 'L\'habitat mostra la luce del dispositivo e l\'effetto in corso.',
   Home: 'Home', Colour: 'Colore', Outputs: 'Uscite', Day: 'Giornata', Lamp: 'Lampada', Device: 'Dispositivo', Options: 'Opzioni', Sections: 'Sezioni',
   'Day in progress': 'Giornata in corso', 'By hand': 'Manuale', 'All off': 'Tutto spento', 'Lights off': 'Luci spente', Effect: 'Effetto', 'Lights on or off': 'Accendi o spegni le luci',
   Sunrise: 'Alba', Daylight: 'Pieno giorno', Sunset: 'Tramonto', Moonlight: 'Fase lunare', Night: 'Notte', Power: 'Consumo', 'since {0}': 'Dalle {0}', 'until {0}': 'Fino alle {0}',

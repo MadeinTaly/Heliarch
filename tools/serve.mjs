@@ -13,7 +13,7 @@ createServer(async (req, res) => {
   const { pathname } = new URL(req.url, 'http://localhost'), json = (status, body) => res.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(body));
   try {
     if (!pathname.startsWith('/api/')) {
-      const file = files[pathname] ?? (/^\/fonts\/[\w-]+\.woff2$/.test(pathname) ? [pathname.slice(1), 'font/woff2'] : null);
+      const file = files[pathname] ?? (/^\/fonts\/[\w-]+\.woff2$/.test(pathname) ? [pathname.slice(1), 'font/woff2'] : /^\/scene\/[\w/-]+\.(js|glb|webp)$/.test(pathname) ? [`..${pathname}`, { js: 'text/javascript', glb: 'model/gltf-binary', webp: 'image/webp' }[pathname.split('.').pop()]] : null);
       if (!file) return json(404, { error: 'not found' });
       return res.writeHead(200, { 'Content-Type': file[1] }).end(await readFile(new URL(`../dist/app/${file[0]}`, import.meta.url)));
     }

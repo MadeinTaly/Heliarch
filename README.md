@@ -14,7 +14,7 @@ A first firmware, configured only by the profile, is in [firmware/](firmware/REA
 interface of the lamp it runs on is in [lamp-ui/](lamp-ui/README.md).
 
 **[Open the simulator](https://madeintaly.github.io/Heliarch/)**: edit a profile with real-time validation, run its
-24-hour schedule in 3D, operate the control app on a virtual device and verify how the protections respond to a sensor
+24-hour schedule on a 3D reef, terrarium or planted tank, play ten days in nature prepared from published sources, operate the control app on a virtual device and verify how the protections respond to a sensor
 failure. It runs in the browser, in English and Italian.
 
 ![Simulator with a reef tank, its lamp and the control app](docs/preview.png)
@@ -78,6 +78,8 @@ from the same list.
 | [reef-8ch](profiles/reef-8ch.yaml) | eight light channels on an expander, dosing, top-off, leak detection |
 | [freshwater](profiles/freshwater.yaml) | planted-tank light, CO₂ valve, heater |
 | [terrarium](profiles/terrarium.yaml) | daylight, UVB, basking lamp, misting |
+| [leopard-gecko](profiles/leopard-gecko.yaml) | dim daylight, two hours of UVB, a cooler basking spot |
+| [rainforest](profiles/rainforest.yaml) | daylight, UVB, scheduled misting and fog, ventilation |
 | [greenhouse](profiles/greenhouse.yaml) | grow light, ventilation, irrigation, heating |
 | [d1-mini](profiles/d1-mini.yaml) | light and heater on an ESP8266, pins named as on the board |
 | [unlit-vivarium](profiles/unlit-vivarium.yaml) | heat mat with a cooler night and misting, no lamp |
@@ -96,6 +98,8 @@ devices. The checker, app and simulator are tested; no device has been built fro
 
 In the simulator, the three-channel reef light runs the production interface of the original lamp, loaded unchanged and
 connected to the simulated device by [web/lamp.mjs](web/lamp.mjs). The other habitats use the generic app.
+
+The 3D habitat lives in [scene/](scene/models/README.md). The app and the lamp interface load the same one to preview light and effects.
 
 `npm run site` builds the simulator into `dist`, to be served by any static server. It runs the same checker as the command line.
 

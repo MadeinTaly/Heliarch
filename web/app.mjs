@@ -1,10 +1,13 @@
 /* global PROFILES */
-import { parse } from 'yaml';
+import { parse, parseDocument } from 'yaml';
 import { check, describe, BOARDS } from '../tools/core.mjs';
 import { createDevice } from '../tools/device.mjs';
+import { minutes } from '../tools/sim.mjs';
+import { habitatOf } from '../scene/habitat-of.mjs';
+import DEMOS from './demos.json';
 import { colourOf, css, mix } from './light.mjs';
 import { isLamp } from './lamp.mjs';
-import { createScene } from './scene.mjs';
+import { habitatState } from './state.mjs';
 import { lang, setLang, t, translate } from './i18n.mjs';
 
 translate(document);
@@ -12,24 +15,20 @@ const $ = (id) => document.getElementById(id);
 const el = (tag, text = '', cls = '') => Object.assign(document.createElement(tag), { textContent: text, className: cls });
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(Math.floor(m) % 60).padStart(2, '0')}`;
-let profile, raw, device, app = null, at, minute = 0, playing = null, live = true, stage = null;
+let profile, raw, device, app = null, at, minute = 0, playing = null, live = true, stage = null, demo = null, playedEffect = 'none';
 // The device's clock: the browser's own, or the moment chosen on the strip.
 const clock = () => { const d = new Date(); if (!live) d.setHours(0, minute, 0, 0); return d; };
 
 const lamps = () => (profile.outputs ?? []).filter((o) => o.role === 'light' || o.role === 'uv');
 const controlOf = (o) => profile.controls?.find((c) => c.output === o.id);
 function sceneState() {
-  const has = lamps().length > 0, v = device.values(), m = mix(lamps(), v);
+  const outputs = profile.outputs ?? [], v = { ...device.values(), effect: device.request('GET', '/api/state').fields.effect };
   // Without a lamp the room itself has a day.
   const room = minute > 360 && minute < 1140 ? Math.sin(((minute - 360) / 780) * Math.PI) : 0;
-  const heater = (profile.outputs ?? []).find((o) => o.role === 'heater');
-  return {
-    lamp: has, ...(has ? m : { rgb: [room, room * 0.95, room * 0.85], level: room, glow: 0 }),
-    levels: Object.fromEntries(lamps().map((o) => [o.id, v[o.id] === true ? 1 : (Number(v[o.id]) || 0) / 100])),
-    warm: profile.kind === 'terrarium' && heater && v[heater.id] ? 1 : 0,
-    // A pulse of seconds would be invisible at this speed: show it for ten minutes.
-    mist: (profile.outputs ?? []).some((o) => o.role === 'mister' && (v[o.id] === true || [3, 6, 9].some((d) => at((minute - d + 1440) % 1440)[o.id] === true)))
-  };
+  // A pulse of seconds would be invisible at this speed: show it for ten minutes.
+  const recent = (o) => [3, 6, 9].some((d) => at((minute - d + 1440) % 1440)[o.id] === true), misters = outputs.filter((o) => o.role === 'mister');
+  for (const o of misters) if (recent(o)) v[o.id] = true;
+  return habitatState(outputs, v, { room, flashes: profile.effects?.includes('lightning') });
 }
 
 function fit(canvas) {
@@ -40,25 +39,25 @@ function fit(canvas) {
   return [ctx, w, h];
 }
 function paintStrip() {
-  const [ctx, w, h] = fit($('strip')), sky = 62, day = Array.from({ length: 481 }, (_, i) => at((i * 3) % 1440));
-  ctx.fillStyle = '#060B20'; ctx.fillRect(0, 0, w, h);
+  const [ctx, w, h] = fit($('strip')), sky = Math.round(h * 0.52), day = Array.from({ length: 481 }, (_, i) => at((i * 3) % 1440));
+  ctx.fillStyle = '#0d1636'; ctx.fillRect(0, 0, w, h);
   day.forEach((v, i) => { ctx.fillStyle = css(mix(lamps(), v).rgb.map((c, k) => c + [0.004, 0.007, 0.02][k])); ctx.fillRect((i / 480) * w, 0, w / 480 + 1, sky); });
-  ctx.fillStyle = '#1A2966';
+  ctx.fillStyle = '#26346b';
   for (const x of [6, 12, 18]) ctx.fillRect((x / 24) * w, sky, 1, h);
   for (const o of profile.outputs ?? []) {
     if (controlOf(o)) continue;
-    ctx.strokeStyle = tone(o); ctx.lineWidth = 2; ctx.beginPath();
+    ctx.strokeStyle = tone(o); ctx.lineWidth = 1.75; ctx.lineJoin = 'round'; ctx.beginPath();
     day.forEach((v, i) => { const n = v[o.id] === true ? 100 : Number(v[o.id]) || 0; ctx.lineTo((i / 480) * w, h - 5 - (n / 100) * (h - sky - 14)); });
     ctx.stroke();
   }
 }
-const tone = (o) => (o.role === 'light' || o.role === 'uv' ? css(colourOf(o).map((v) => 0.25 + v * 0.75)) : '#F3ECDD');
+const tone = (o) => (o.role === 'light' || o.role === 'uv' ? css(colourOf(o).map((v) => 0.25 + v * 0.75)) : '#c9c4ba');
 
 function showNow() {
-  const now = clock();
   $('time').value = minute; $('time').setAttribute('aria-valuetext', hhmm(minute));
   $('live').hidden = live;
-  stage?.show(live ? now.toLocaleTimeString('en-GB') : hhmm(minute), live ? now.toLocaleDateString(lang === 'it' ? 'it' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }) : t('Preview'));
+  $('clock').textContent = hhmm(minute);
+  narrate();
   stage?.set(sceneState());
 }
 
@@ -94,14 +93,17 @@ function read() {
     $('yearBox').hidden = !p.year?.length;
     $('unplug').replaceChildren(new Option(t('All connected'), ''), ...(p.sensors ?? []).map((x) => new Option(t('{0} unplugged', t(x.label)), x.id)));
     $('unplugBox').hidden = !p.sensors?.length;
-    showWiring(); app = null; if ($('frame').src) $('frame').src = page(); stage?.setLamps(lamps()); stage?.setHabitat(profile.kind); refresh();
+    showWiring(); app = null; if ($('frame').src) $('frame').src = page(); dressScene(); refresh();
   }
   verdict(errors);
 }
 const page = () => (isLamp(profile) ? 'lamp/' : 'app/');
+function no3d(e) { console.error(e); stage = null; $('scene').hidden = true; $('no3d').hidden = false; }
+function dressScene() { stage?.setLamps(lamps()); stage?.setHabitat(demo?.scene ?? habitatOf(profile)).catch(no3d); }
 function refresh() {
   const day = Number($('year').value);
   $('yearOut').textContent = new Date(Date.UTC(2001, 0, 1 + day)).toLocaleDateString(lang, { day: 'numeric', month: 'long', timeZone: 'UTC' });
+  $('year').setAttribute('aria-valuetext', $('yearOut').textContent);
   at = device.plan();
   paintStrip(); showNow();
 }
@@ -117,6 +119,45 @@ function play(from, to, ms) {
 }
 function stop() { playing = null; $('play').textContent = t('Play the day'); }
 
+// A demo is a profile with its own day, plus weather at given hours. The minute decides everything, so it can be scrubbed.
+const during = (e, m) => e.effect && (m - minutes(e.at) + 1440) % 1440 < e.min;
+function narrate() {
+  if (!demo) return;
+  const effect = demo.events.findLast((e) => during(e, minute))?.effect ?? 'none', note = [...demo.events].reverse().find((e) => minutes(e.at) <= minute) ?? demo.events.at(-1), text = `${note.at}  ${note.note[lang] ?? note.note.en}`;
+  if (effect !== playedEffect) { playedEffect = effect; device.request('POST', '/api/fields', { values: { effect }, hold_min: 1440 }); }
+  if ($('story-note').textContent !== text) $('story-note').textContent = text;
+}
+function startDemo(d) {
+  const doc = parseDocument(PROFILES[d.profile]);
+  doc.setIn(['schedule', 'points'], doc.createNode(d.points, { flow: false })); for (const p of doc.getIn(['schedule', 'points']).items) p.flow = true;
+  // The demo draws its own moon and season.
+  if (d.moonPhase !== undefined) doc.delete('moon'); doc.delete('year');
+  stop(); live = false; endDemo(); demo = d; $('example').value = d.profile; $('yaml').value = String(doc); history.replaceState(null, '', location.pathname); read();
+  $('story').hidden = false; $('story-title').textContent = d.title[lang] ?? d.title.en;
+  for (const b of document.querySelectorAll('.demo')) b.setAttribute('aria-pressed', b.dataset.id === d.id);
+  const more = $('demo-more'), sources = el('ul'); more.hidden = false;
+  sources.append(...d.sources.map((x) => { const li = el('li'), a = Object.assign(el('a', x.title), { href: x.url, rel: 'noopener' }); li.append(a); return li; }));
+  const text = el('div'), notes = el('div'); text.append(el('h3', d.title[lang] ?? d.title.en), el('p', d.about[lang] ?? d.about.en)); if (d.caution) notes.append(el('h4', t('Before using it')), el('p', d.caution[lang] ?? d.caution.en)); notes.append(el('h4', t('Sources')), sources); more.replaceChildren(text, notes);
+  $('marks').replaceChildren(...d.events.map((e) => { const i = el('i'); i.style.left = `${minutes(e.at) / 14.4}%`; if (e.effect) i.style.width = `${e.min / 14.4}%`; return i; }));
+  goTo(300); if (small.matches) view('tank');
+  document.querySelector('.stage').scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
+  if (!still) play(300, 300 + 1440, 60000);
+}
+function endDemo() {
+  if (!demo) return;
+  demo = null; playedEffect = 'none'; $('story').hidden = $('demo-more').hidden = true; $('marks').replaceChildren();
+  for (const b of document.querySelectorAll('.demo')) b.setAttribute('aria-pressed', false);
+}
+function listDemos() {
+  for (const d of DEMOS) {
+    const b = Object.assign(el('button', '', 'demo'), { type: 'button' }), bar = el('canvas'), p = parse(PROFILES[d.profile]); b.dataset.id = d.id; b.setAttribute('aria-pressed', false);
+    const lights = createDevice({ ...p, year: undefined, ...(d.moonPhase !== undefined && { moon: undefined }), schedule: { points: d.points } }), plan = lights.plan(), own = lights.profile.outputs.filter((o) => o.role === 'light' || o.role === 'uv');
+    bar.width = 288; bar.height = 1; const c = bar.getContext('2d');
+    for (let x = 0; x < 288; x++) { const m = x * 5, dim = d.events.some((e) => during(e, m) && e.effect !== 'ripple') ? 0.55 : 1; c.fillStyle = css(mix(own, plan(m)).rgb.map((v, k) => v * dim + [0.006, 0.01, 0.03][k])); c.fillRect(x, 0, 1, 1); }
+    b.append(bar, el('span', d.title[lang] ?? d.title.en)); b.onclick = () => startDemo(d); $('demo-list').append(b);
+  }
+}
+
 const today = () => { const d = new Date(); return Math.min(Math.round((Date.UTC(2001, d.getMonth(), d.getDate()) - Date.UTC(2001, 0, 1)) / 864e5), 364); };
 let visible = true;
 new IntersectionObserver(([e]) => { visible = e.isIntersecting; }).observe($('scene'));
@@ -126,7 +167,7 @@ function frame(now) {
     goTo(playing.from + (playing.to - playing.from) * Math.max(k, 0));
     if (k === 1) stop();
   }
-  if (visible && !(small.matches && document.querySelector('.stage').dataset.view === 'app')) stage?.render(still ? 0 : now / 1000);
+  if (visible && !(small.matches && document.querySelector('.stage').dataset.view === 'app')) stage?.render(now / 1000);
   requestAnimationFrame(frame);
 }
 
@@ -157,11 +198,11 @@ function dress() {
   if (small.matches) for (const e of [$('frame'), box]) e.removeAttribute('style');
   else {
     const pad = getComputedStyle(box.parentElement), room = box.parentElement.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight);
-    const k = Math.min(1, room / (w + 28), Math.max(innerHeight - 270, 430) / (h + 28));
+    const k = Math.min(1, room / (w + 28), Math.max(document.querySelector('.stage').clientHeight - 104, 380) / (h + 28));
     Object.assign($('frame').style, { width: `${w}px`, height: `${h}px`, transform: `scale(${k})` });
     Object.assign(box.style, { width: `${w * k + 20}px`, height: `${h * k + (kind === 'computer' ? 28 : 20)}px` });
   }
-  stage?.resize();
+  stage?.resize(small.matches ? 0 : box.parentElement.offsetWidth);
 }
 for (const r of document.querySelectorAll('[name=kind]')) r.onchange = dress;
 // On a phone the app and the tank take turns.
@@ -176,20 +217,20 @@ const speak = async (l) => { setLang(l); history.replaceState(null, '', `${locat
 $('lang').value = lang; $('lang').onchange = () => speak($('lang').value);
 
 $('example').append(...Object.entries(PROFILES).sort(([a], [b]) => (b === 'marine') - (a === 'marine')).map(([id, y]) => new Option(t(parse(y).name), id)));
-$('example').onchange = () => { $('yaml').value = PROFILES[$('example').value]; history.replaceState(null, '', location.pathname); read(); };
+$('example').onchange = () => { endDemo(); $('yaml').value = PROFILES[$('example').value]; history.replaceState(null, '', location.pathname); read(); };
 let typing;
-$('yaml').oninput = () => { clearTimeout(typing); typing = setTimeout(read, 250); };
+$('yaml').oninput = () => { clearTimeout(typing); typing = setTimeout(() => { endDemo(); read(); }, 250); };
 $('time').oninput = () => { stop(); live = false; goTo(Number($('time').value)); };
 $('year').oninput = refresh;
 $('unplug').onchange = () => { device.unplug($('unplug').value); showNow(); app?.poll(); };
-$('play').onclick = () => (playing ? stop() : play(minute, minute + 1440, 24000));
-$('live').onclick = () => { stop(); live = true; $('year').value = today(); refresh(); tick(); };
+$('play').onclick = () => (playing ? stop() : play(minute, minute + 1440, demo ? 60000 : 24000));
+$('live').onclick = () => { if (demo) { endDemo(); $('yaml').value = PROFILES[$('example').value]; read(); } stop(); live = true; $('year').value = today(); refresh(); tick(); };
 $('share').onclick = async () => { const url = `${location.origin}${location.pathname}#p=${await pack($('yaml').value)}`; history.replaceState(null, '', url); copy(url, t('Link copied. It contains the whole profile.')); };
 $('save').onclick = () => { const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([$('yaml').value])), download: `${raw.id}.yaml` }); a.click(); URL.revokeObjectURL(a.href); };
 $('prompt').onclick = () => copy(`Use the heliarch skill to build the controller for this profile: firmware, web page and tests. Ask me about anything marked CONFIRM and about the wiring before writing code.\n\n\`\`\`yaml\n${$('yaml').value.trim()}\n\`\`\`\n`, t('Prompt copied. Paste it in Claude Code, with the skill installed.'));
 addEventListener('resize', () => { if (at) paintStrip(); dress(); });
-await document.fonts.load('84px Forum').catch(() => {});
-try { stage = createScene($('scene')); } catch (e) { console.error(e); stage = null; $('scene').hidden = true; $('no3d').hidden = false; }
+for (const id of ['lang', 'time']) $(id).setAttribute('aria-label', t($(id).getAttribute('aria-label')));
+document.querySelector('.day').setAttribute('aria-label', t('Time'));
 
 $('year').value = today();
 $('example').value = 'marine';
@@ -199,7 +240,9 @@ $('frame').src = page();
 if (location.hash.startsWith('#p=')) {
   try { $('yaml').value = await unpack(location.hash.slice(3)); read(); } catch { $('said').textContent = t('This link is damaged, so the page shows an example instead.'); }
 }
-dress(); tick();
+listDemos(); dress(); tick();
+// The page works before the 3D view arrives, and without it.
+import('./scene/habitat.js').then(({ createHabitat }) => { stage = createHabitat($('scene'), { base: 'scene/', still }); dressScene(); dress(); stage.set(sceneState()); }).catch(no3d);
 // Effects move by themselves.
 setInterval(() => { if (visible) stage?.set(sceneState()); }, 120);
 requestAnimationFrame(frame);

@@ -1,14 +1,16 @@
 import { build } from 'esbuild';
+import { buildScene } from '../scene/build.mjs';
 import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 
 const root = new URL('..', import.meta.url).pathname, out = `${root}dist`;
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out);
 const profiles = Object.fromEntries(readdirSync(`${root}profiles`).map((f) => [f.replace('.yaml', ''), readFileSync(`${root}profiles/${f}`, 'utf8')]));
-await build({ entryPoints: [`${root}web/app.mjs`], bundle: true, minify: !process.env.DEBUG, format: 'esm', outfile: `${out}/app.js`, define: { PROFILES: JSON.stringify(profiles) } });
+await build({ entryPoints: [`${root}web/app.mjs`], bundle: true, minify: !process.env.DEBUG, format: 'esm', outfile: `${out}/app.js`, external: ['./scene/habitat.js'], define: { PROFILES: JSON.stringify(profiles) } });
 for (const f of ['index.html', 'style.css', 'fonts']) cpSync(`${root}web/${f}`, `${out}/${f}`, { recursive: true });
 mkdirSync(`${out}/app`);
 await build({ entryPoints: [`${root}app/app.mjs`], bundle: true, minify: !process.env.DEBUG, format: 'esm', outfile: `${out}/app/app.js` });
+await buildScene(`${out}/scene`);
 await build({ entryPoints: [`${root}web/lamp.mjs`], bundle: true, minify: !process.env.DEBUG, format: 'iife', outfile: `${out}/lamp/lamp.js` });
 cpSync(`${root}web/lamp/index.html`, `${out}/lamp/index.html`);
 for (const f of ['index.html', 'app.css']) cpSync(`${root}app/${f}`, `${out}/app/${f}`);

@@ -1,6 +1,8 @@
 // The Heliarch app. It knows the contract, not the device: everything on screen comes from GET /api/device.
 import { minutes, simulate } from '../tools/sim.mjs';
+import { habitatOf } from '../scene/habitat-of.mjs';
 import { colourOf, css, mix } from '../web/light.mjs';
+import { habitatState } from '../web/state.mjs';
 import { lang, number, setLang, t } from '../web/i18n.mjs';
 
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -32,7 +34,7 @@ function moon(date) {
   return svg(`<circle cx="12" cy="12" r="11" fill="#dfe9ff" fill-opacity=".12"/><path fill="#dfe9ff" d="M12 1A11 11 0 0 ${waxing ? 1 : 0} 12 23A${Math.abs(x).toFixed(2)} 11 0 0 ${(x > 0) === waxing ? 0 : 1} 12 1"/>`);
 }
 
-export async function start(root, request, speak = (l) => { setLang(l); location.reload(); }) {
+export async function start(root, request, speak = (l) => { setLang(l); location.reload(); }, scenes = 'scene/') {
   const device = await request('GET', '/api/device'), fields = device.fields, by = Object.fromEntries(fields.map((f) => [f.id, f]));
   const outputs = fields.filter((f) => f.access === 'rw' && OUTPUT.has(f.role)), lamps = outputs.filter((f) => f.role === 'light' || f.role === 'uv'), others = outputs.filter((f) => !lamps.includes(f));
   const dimmers = lamps.filter((f) => f.role === 'light' && f.type === 'number'), effects = by.effect?.options.filter((o) => o !== 'none') ?? [];
@@ -47,7 +49,8 @@ export async function start(root, request, speak = (l) => { setLang(l); location
   const main = el('main'), said = el('p', { className: 'note' }), fault = el('p', { className: 'fault', hidden: true });
   said.setAttribute('role', 'status'); fault.setAttribute('role', 'alert');
   const tabs = [['home', t('Home')], ...(outputs.length ? [['colour', t(lamps.length ? 'Colour' : 'Outputs')], ['day', t('Day')]] : []), ['device', t(lamps.length ? 'Lamp' : 'Device')], ['options', t('Options')]]
-    .map(([id, label]) => el('button', { type: 'button', id: `tab-${id}`, onclick: () => { open(id); scrollTo(0, 0); } }, icon(id), el('span', { textContent: label })));
+    .map(([id, label]) => el('button', { type: 'button', id: `tab-${id}`, onclick: () => { open(id, true); scrollTo(0, 0); } }, icon(id), el('span', { textContent: label })));
+  main.append(fault);
   root.replaceChildren(main, el('nav', { ariaLabel: t('Sections') }, el('div', {}, ...tabs)));
 
   async function post(path, body) {
@@ -69,15 +72,16 @@ export async function start(root, request, speak = (l) => { setLang(l); location
   const photo = () => write(Object.fromEntries(dimmers.map((f) => [f.id, f.cct_k ? 90 : f.peak_nm < 500 ? 25 : 40])), 3);
 
   function control(f) {
-    const text = el('b'), row = el('div', { className: 'row' }, el('span', { textContent: t(f.label) }));
+    const text = el('b'), hand = el('small', { className: 'hand', textContent: t('By hand'), hidden: true }), row = el('div', { className: 'row' }, el('span', { textContent: t(f.label) }));
     let input;
     if (f.type === 'enum') { input = el('select', {}, ...f.options.map((o) => el('option', { value: o, textContent: word(o), disabled: o === 'custom' }))); input.onchange = () => write({ [f.id]: input.value }); row.append(input); }
-    else if (f.type === 'boolean') { input = el('input', { type: 'checkbox', onchange: () => write({ [f.id]: input.checked }) }); input.setAttribute('role', 'switch'); row.append(input); }
+    else if (f.type === 'boolean') { input = el('input', { type: 'checkbox', onchange: () => write({ [f.id]: input.checked }) }); input.setAttribute('role', 'switch'); row.append(text, input); }
     else if (f.role === 'threshold') { input = el('input', { type: 'number', min: f.min, max: f.max, step: f.step, onchange: () => write({ [f.id]: Number(input.value) }) }); row.firstChild.append(` (${f.unit})`); row.append(input); }
     else { input = el('input', { type: 'range', min: f.min, max: f.max, step: 1, oninput: () => { text.textContent = show(f, Number(input.value)); drag(f.id, Number(input.value)); } }); row.append(text, input); if (lamps.includes(f)) input.style.setProperty('--c', tint(f)); }
+    row.firstChild.append(hand);
     input.setAttribute('aria-label', t(f.label));
     updates.push((s) => {
-      row.classList.toggle('held', f.id in s.manual);
+      hand.hidden = !(f.id in s.manual);
       if (held === f.id || (input.type === 'number' && document.activeElement === input)) return;
       const v = s.fields[f.id];
       if (input.type === 'checkbox') input.checked = v === true; else input.value = v;
@@ -107,8 +111,25 @@ export async function start(root, request, speak = (l) => { setLang(l); location
     updates.push((s) => { const { rgb } = mix(lamps, s.fields); glow.style.setProperty('--light', lamps.length ? css(rgb.map((v, i) => v * 0.85 + [0.004, 0.01, 0.05][i])) : 'rgb(60 74 140)'); });
     return [glow, el('div', { className: 'shade' })];
   }
+  // The habitat in 3D, under the light and the effect of this moment. It loads only when this page is open.
+  function habitat() {
+    const canvas = el('canvas'), box = el('div', { className: 'habitat', role: 'img', ariaLabel: t('Live preview') }, canvas), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    import(`${scenes}habitat.js`).then(({ createHabitat }) => {
+      if (!box.isConnected) return;
+      const view = createHabitat(canvas, { base: scenes, still, compact: true }), size = new ResizeObserver(() => view.resize()); let last = 0;
+      view.setLamps(lamps); view.setHabitat(habitatOf({ kind: device.kind, id: device.id, outputs })).catch(() => { box.hidden = true; }); size.observe(canvas);
+      const draw = (now) => {
+        if (!box.isConnected || box.hidden) { size.disconnect(); view.dispose(); return; }
+        requestAnimationFrame(draw);
+        if (document.hidden || now - last < 32) return;
+        last = now; view.set(habitatState(outputs, state?.fields ?? {}, { flashes: effects.includes('lightning') })); view.render(now / 1000);
+      };
+      requestAnimationFrame(draw);
+    }).catch(() => { box.hidden = true; });
+    return box;
+  }
   function strip() {
-    const canvas = el('canvas'), mark = el('i'), clock = el('span'), bar = el('button', { type: 'button', className: 'strip', ariaLabel: t('The day'), onclick: () => open('day') }, canvas, mark, clock);
+    const canvas = el('canvas'), mark = el('i'), clock = el('span'), bar = el('button', { type: 'button', className: 'strip', ariaLabel: t('The day'), onclick: () => open('day', true) }, canvas, mark, clock);
     requestAnimationFrame(() => drawDay(canvas));
     updates.push((s) => {
       const d = new Date(s.time * 1000), at = ((d.getHours() * 60 + d.getMinutes()) / 1440) * 100;
@@ -155,19 +176,21 @@ export async function start(root, request, speak = (l) => { setLang(l); location
     },
     colour: () => [
       el('h1', { className: 'page', textContent: t(lamps.length ? 'Colour' : 'Outputs') }),
-      ...(lamps.length ? [el('section', { className: 'tank low' }, ...water(), el('div', {}, ...lamps.map(control)))] : []),
+      ...(lamps.length ? [habitat(), el('section', { className: 'tank low' }, el('div', {}, ...lamps.map(control)))] : []),
       el('p', { className: 'note', textContent: t('Manual values remain active until you return to the day.') }), back(),
       ...(effects.length ? [el('section', {}, el('h2', { textContent: t('Effects') }), el('p', { className: 'note', style: 'margin-bottom:.7rem', textContent: t('Effects apply to lighting only and end automatically.') }), el('div', { className: 'tiles' }, ...effects.map((e) => tile(e, word(e), '', () => effect(e, 30)))))] : []),
       ...part(t('Other outputs'), others, control)
     ],
     day() {
-      const list = el('div'), save = el('button', { type: 'button', id: 'save', className: 'wide', textContent: t('Save the day'), onclick: async () => { if (await post('/api/schedule', { points: day })) { await loadDay(); open('day'); said.textContent = t('Saved.'); } } });
-      const undo = el('button', { type: 'button', className: 'wide soft', textContent: t('Undo changes'), onclick: () => { day = JSON.parse(saved); rethink(); open('day'); } }), bar = strip();
-      const touched = () => { save.disabled = undo.disabled = JSON.stringify(day) === saved; rethink(); drawDay(bar[0].firstChild); };
+      const list = el('div'), save = el('button', { type: 'button', id: 'save', className: 'wide', textContent: t('Save the day'), onclick: async () => { if (await post('/api/schedule', { points: day })) { await loadDay(); open('day', true); said.textContent = t('Saved.'); } } });
+      const undo = el('button', { type: 'button', className: 'wide soft', textContent: t('Undo changes'), onclick: () => { day = JSON.parse(saved); rethink(); open('day', true); } }), bar = strip(), actions = el('div', { className: 'save' }, save, undo);
+      const touched = () => { actions.hidden = JSON.stringify(day) === saved; rethink(); drawDay(bar[0].firstChild); };
       for (const p of [...day].sort((a, b) => a.at.localeCompare(b.at))) {
         const dot = el('i'), at = el('b'), about = el('span');
         const label = () => {
-          at.textContent = p.at; dot.style.background = css(mix(lamps, p.values).rgb);
+          at.textContent = p.at; const lit = lamps.some((f) => p.values[f.id]);
+          dot.className = lit ? '' : 'off';
+          dot.style.background = lit ? css(mix(lamps, p.values).rgb) : '';
           const names = Object.entries(p.values).filter(([, v]) => v).map(([id]) => name(id));
           about.textContent = p.for_s ? t('{0} for {1} s', names.join(', '), p.for_s) : names.length > 2 ? t('{0} outputs on', names.length) : names.join(', ') || t('Off');
         };
@@ -177,7 +200,7 @@ export async function start(root, request, speak = (l) => { setLang(l); location
           const f = by[id], b = el('b', { textContent: show(f, v) }), relay = f.type === 'boolean', input = el('input', relay ? { type: 'checkbox', checked: v, disabled: Boolean(p.for_s) } : { type: 'range', min: 0, max: 100, step: 1, value: v });
           if (lamps.includes(f)) input.style.setProperty('--c', tint(f));
           input.oninput = () => { p.values[id] = relay ? input.checked : Number(input.value); b.textContent = show(f, p.values[id]); change(); };
-          kids.push(line(name(id), input, relay ? null : b));
+          kids.push(line(name(id), input, b));
         }
         if (!p.for_s && Object.keys(p.values).some((id) => by[id].type === 'number')) {
           const b = el('b', { textContent: `${p.ramp_min ?? 0} min` }), input = el('input', { type: 'range', min: 0, max: 240, step: 5, value: p.ramp_min ?? 0, oninput: () => { p.ramp_min = Number(input.value); b.textContent = `${p.ramp_min} min`; change(); } });
@@ -185,8 +208,8 @@ export async function start(root, request, speak = (l) => { setLang(l); location
         }
         list.append(el('details', {}, el('summary', {}, dot, at, about), el('div', {}, ...kids))); label();
       }
-      save.disabled = undo.disabled = JSON.stringify(day) === saved;
-      return [el('h1', { className: 'page', textContent: t('The day') }), ...(lamps.length ? [el('div', { style: 'display:grid;gap:1.4rem;padding-top:1rem' }, ...bar)] : []), el('p', { className: 'note', textContent: t(day.length ? 'Each point sets the output levels for that time. Changes apply after saving.' : 'This device has no schedule.') }), list, ...(day.length ? [el('div', { className: 'save' }, save, undo)] : [])];
+      actions.hidden = JSON.stringify(day) === saved;
+      return [el('h1', { className: 'page', textContent: t('The day') }), ...(lamps.length ? [el('div', { style: 'display:grid;gap:1.4rem;padding-top:1rem' }, ...bar)] : []), el('p', { className: 'note', textContent: t(day.length ? 'Each point sets the output levels for that time. Changes apply after saving.' : 'This device has no schedule.') }), list, ...(day.length ? [actions] : [])];
     },
     device: () => [
       el('h1', { className: 'page', textContent: t(device.name) }),
@@ -203,16 +226,21 @@ export async function start(root, request, speak = (l) => { setLang(l); location
       ];
     }
   };
-  function open(id) {
+  function open(id, user) {
     page = id; updates = []; said.textContent = '';
     tabs.forEach((b) => (b.id === `tab-${id}` ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
-    main.replaceChildren(fault, ...pages[id](), said);
+    // The alert stays in the document: inserting it again would announce it again.
+    while (fault.nextSibling) fault.nextSibling.remove();
+    main.append(...pages[id](), said);
     refresh();
+    const title = user && main.querySelector('h1');
+    if (title) { title.tabIndex = -1; title.focus({ preventScroll: true }); }
   }
   function refresh() {
     if (!state) return;
     fault.hidden = !state.faults.length;
-    fault.textContent = state.faults.map((x) => t('{0}. The device has put its outputs in a safe state.', name(`${x.id}_fault`))).join(' ');
+    const alarm = state.faults.map((x) => t('{0}. The device has put its outputs in a safe state.', name(`${x.id}_fault`))).join(' ');
+    if (fault.textContent !== alarm) fault.textContent = alarm;
     for (const u of updates) u(state);
   }
   // Names the parts of the day from the light it produces.
@@ -257,4 +285,4 @@ async function http(method, path, body) {
 }
 // The playground hosts this same page and answers in place of a device.
 const host = window !== window.parent && window.frameElement ? window.parent.heliarch : null;
-start(document.getElementById('app'), host ? host.request : http, host?.speak).then((app) => host?.ready(app));
+start(document.getElementById('app'), host ? host.request : http, host?.speak, new URL(host ? '../scene/' : 'scene/', location.href).href).then((app) => host?.ready(app));
