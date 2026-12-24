@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { parse } from 'yaml';
-import { check, describe, resolve } from './core.mjs';
+import { check, describe, GAP, resolve } from './core.mjs';
 import { simulate } from './sim.mjs';
 import { fromYaml, ORDER, readTank, toYaml, toSlots as lampSlots } from '../web/config.mjs';
 import { createDevice } from './device.mjs';
@@ -78,6 +78,17 @@ test('the export knows every section of the schema', () => assert.deepEqual([...
 test('a tank comes alone or inside a profile', () => {
   for (const f of readdirSync(new URL('../skills/heliarch-tank/examples', import.meta.url))) assert.deepEqual(readTank(readFileSync(new URL(`../skills/heliarch-tank/examples/${f}`, import.meta.url), 'utf8')).errors, []);
   for (const [text, why] of [['id: x', /missing/], ['tank: {decor: [{what: sofa, at: [0, 0]}]}', /what/], ['tank: {decor: [{what: log, at: [2, 0]}]}', /at/], ['tank: {fish: [{kind: clown, colors: ["#ffffff"]}]}', /fish/], ['tank: [', /./]]) assert.match(readTank(text).errors.join(), why);
+});
+test('no example, demo or preset has points too close to read', () => {
+  const all = [...files.map((f) => [f, load(f).points]), ...JSON.parse(readFileSync(new URL('../web/demos.json', import.meta.url), 'utf8')).map((d) => [d.id, d.points])], minute = (at) => Number(at.slice(0, 2)) * 60 + Number(at.slice(3));
+  for (const [name, points] of all) { const at = [...new Set(points.map((x) => minute(x.at)))].sort((a, b) => a - b); at.forEach((x, i) => at.length > 1 && assert.ok((at[(i + 1) % at.length] - x + 1440) % 1440 >= GAP, `${name} at ${x}`)); }
+});
+test('the curve of the lights goes in with the YAML and comes back in the export', async () => {
+  const p = parse(text('domraem-pwm5.yaml')); for (const c of p.channels) c.gamma = 2.45;
+  assert.deepEqual([check(p), fromYaml(toYaml(p)).body.config.gamma, compile(parse(text('domraem-pwm5.yaml'))).config.gamma], [[], 2.45, undefined]);
+  p.channels[0].gamma = 1; assert.match(compile(p).err.join(), /same gamma/);
+  const { ask } = board('lamp-tc664.yaml'), go = await firmware(async (m, path, b) => (path === '/api/config' ? { ...await ask(m, path, b), gamma: 2 } : ask(m, path, b)));
+  const { profile } = await go('GET', '/api/profile'); assert.deepEqual([profile.outputs.map((o) => o.gamma), check(profile)], [[2, 2, 2, undefined], []]);
 });
 test('a device older than nicknames does not offer them', async () => {
   const { ask } = board('domraem-pwm5.yaml'), old = await (await firmware(ask))('GET', '/api/device'); assert.equal(old.nickname, undefined);

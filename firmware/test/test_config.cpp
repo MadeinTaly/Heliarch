@@ -121,6 +121,7 @@ int main() {
   }
   refused("flash", [](Config &c) { c.light[0].flash = 1.1f; });
   for (int hz : {0, 99, 40001}) refused("pwm_hz", [&](Config &c) { c.pwmHz = hz; });
+  for (float g : {0.4f, 3.1f, NAN}) refused("gamma", [&](Config &c) { c.gamma = g; });
   for (int d : {0, 101}) refused("max_duty", [&](Config &c) { c.maxDuty = d; });
   refused("thermal", [](Config &c) { c.crit = 86; });
   refused("thermal", [](Config &c) { c.ok = 60; });

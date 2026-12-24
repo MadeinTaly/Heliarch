@@ -18,6 +18,8 @@ export async function firmware(ask) {
   // The drawing may have been changed after the profile was imported.
   const tankNow = async () => (look.nickname === undefined ? null : (await ask('GET', '/api/tank').catch(() => ({}))).tank) ?? info.profile.tank;
   device.tank = await tankNow();
+  // One curve for all the lights, kept by the device apart from the profile: the export writes it back where it belongs.
+  const curved = (gamma) => Object.fromEntries(['channels', 'outputs'].filter((k) => info.profile[k]).map((k) => [k, info.profile[k].map(({ gamma: _, ...o }) => (gamma !== 1 && (k === 'channels' || o.role === 'light') ? { ...o, gamma } : o))]));
   let cycle = 'none', asked = 0;
 
   const toList = (points) => steps(points, lights).map(([start, delta, from, to]) => {
@@ -41,7 +43,7 @@ export async function firmware(ask) {
     for (const o of lights) v[o.id] = s.out[key(o)];
     if (fan) v[fan.id] = s.fan.pct < 0 ? null : s.fan.pct;
     if (probe) v[probe.id] = s.temp; if (hot) v[`${hot.id}_fault`] = trip;
-    v.est_power = Math.round(p.outputs.reduce((a, o) => a + ((o.max_w ?? 0) * (Number(v[o.id]) || 0)) / 100, 0) * 10) / 10; v.cycle = cycle; v.mode = off ? 'off' : manual ? 'manual' : 'auto';
+    v.est_power = Math.round(p.outputs.reduce((a, o) => a + (o.max_w ?? 0) * ((Number(v[o.id]) || 0) / 100) ** (o.role === 'light' ? look.gamma ?? 1 : 1), 0) * 10) / 10; v.cycle = cycle; v.mode = off ? 'off' : manual ? 'manual' : 'auto';
     return { id: device.id, fw: s.fw, time, time_ok: s.time_ok, mode: v.mode, fields: Object.fromEntries(device.fields.map((f) => [f.id, v[f.id] ?? null])), manual: manual ? Object.fromEntries(lights.map((o) => [o.id, s.manual_left_s ? time + s.manual_left_s : 0])) : {}, faults: trip ? [{ id: hot.id, since: time, latched: Boolean(s.thermal.lock) }] : [] };
   }
   async function write({ values, hold_min = 0 }) {
@@ -63,7 +65,7 @@ export async function firmware(ask) {
     'GET /api/schedule': async () => ({ points: await day() }),
     'POST /api/schedule': ({ points }) => ask('POST', '/api/schedule', { ColorTransitionList: toList(points), day: points }),
     'GET /api/profile': async () => {
-      const c = await ask('GET', '/api/config'), { presets, nickname, theme, ...rest } = { ...info.profile, ...(c.nickname !== undefined && { nickname: c.nickname, theme: c.theme }) };
+      const c = await ask('GET', '/api/config'), { presets, nickname, theme, ...rest } = { ...info.profile, ...curved(c.gamma ?? 1), ...(c.nickname !== undefined && { nickname: c.nickname, theme: c.theme }) };
       return { ...await ask('GET', '/api/profile'), profile: { ...rest, ...(nickname && { nickname }), ...(theme && { theme }), ...(info.profile.tank || device.tank ? { tank: await tankNow() } : {}), schedule: { points: await day() }, ...(presets && { presets }), firmware: { ...info.profile.firmware, ui_url: c.ui_url, ...(c.mqtt && { mqtt: c.mqtt }), timezone: { rule: c.tz, name: c.tz_name } } } };
     }
   };

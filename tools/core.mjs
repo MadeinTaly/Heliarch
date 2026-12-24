@@ -11,6 +11,9 @@ export const checkTank = (tank) => (drawn(tank) ? [] : reasons(drawn));
 // pwm: LEDC channels, or a sensible number of software ones on esp8266, where 17 stands for A0.
 export const { chips: CHIPS, boards: BOARDS } = data;
 
+// Minutes between two points of a day. Closer ones cannot be read or touched on a timeline: a fast change is a ramp, a short one a pulse.
+export const GAP = 30;
+
 // The short way to describe a light: a pin and a colour for each channel. Everything else has a sensible value, and the day
 // can be left out, to be drawn in the app.
 export const COLOURS = { red: 625, orange: 605, amber: 590, green: 525, cyan: 500, blue: 465, 'royal blue': 450, violet: 420, 'warm white': '3000K', white: '6500K', 'cold white': '10000K' };
@@ -151,7 +154,8 @@ export function check(profile) {
     if (!o.cutoff) err.push(`${o.id}: name in cutoff the independent device that stops this heater`);
   }
   const checkPoints = (points, who, lightsOnly) => {
-    const times = new Set();
+    const times = new Set(), clock = [...new Set(points.map((x) => x.at))].sort(), minute = (at) => Number(at.slice(0, 2)) * 60 + Number(at.slice(3));
+    clock.forEach((at, i) => { const next = clock[(i + 1) % clock.length], gap = (minute(next) - minute(at) + 1440) % 1440; if (clock.length > 1 && gap < GAP) err.push(`${who}: ${at} and ${next} are less than ${GAP} minutes apart; use one point with ramp_min, or for_s for a pulse`); });
     for (const pt of points) {
       const at = `${who} ${pt.at}`;
       if (pt.effect && pt.effect.name !== 'moon' && !effects?.includes(pt.effect.name)) err.push(`${at}: effect "${pt.effect.name}" is not among the effects`);

@@ -35,7 +35,7 @@ struct Config {
   char nickname[65] = "", theme[16] = "";  // how people tell two devices apart, both optional
   char uiUrl[121] = "", uiReady[32] = "", mqtt[121] = "", ntp[121] = "time.cloudflare.com", timeUrl[121] = "", tz[64] = "UTC0", tzName[48] = "UTC";
   char names[N_NAMES][64] = {};
-  int led = -1, pwmHz = 1000, maxDuty = 100;
+  int led = -1, pwmHz = 1000, maxDuty = 100; float gamma = 1;
   int relay = -1; bool relayLow = false;  // supply of the lights; relayLow: on when the pin is low
   bool hasTemp = false, hasFan = false;
   int sda = -1, scl = -1, tempAddr = -1, fanAddr = -1;
@@ -204,6 +204,7 @@ inline const char *configError(const Config &c, const char *chip) {
   if (!tzRuleOk(c.tz) || !tzNameOk(c.tzName)) return "tz: POSIX rule with IANA tz_name";
   if (!within(c.pwmHz, 100, 40000)) return "pwm_hz 100..40000";
   if (!within(c.maxDuty, 1, 100)) return "max_duty 1..100";
+  if (!within(c.gamma, 0.5f, 3)) return "gamma 0.5..3";
 
   uint64_t used = 0;
   auto taken = [&](int pin) { const bool t = used >> pin & 1; used |= 1ULL << pin; return t; };

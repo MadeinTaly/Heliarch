@@ -452,6 +452,11 @@
             "minLength": 1,
             "maxLength": 24
           },
+          "gamma": {
+            "type": "number",
+            "minimum": 0.5,
+            "maximum": 3
+          },
           "freq_hz": {
             "type": "integer",
             "minimum": 100,
@@ -552,7 +557,7 @@
           },
           "gamma": {
             "type": "number",
-            "minimum": 1,
+            "minimum": 0.5,
             "maximum": 3
           },
           "min_duty": {

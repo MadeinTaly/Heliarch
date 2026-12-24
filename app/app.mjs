@@ -1,4 +1,5 @@
 // The Heliarch app. It knows the contract, not the device: everything on screen comes from GET /api/device.
+import { GAP } from '../tools/core.mjs';
 import { minutes, simulate } from '../tools/sim.mjs';
 import { HABITATS, habitatOf } from '../scene/habitat-of.mjs';
 import { colourOf, css, mix } from '../web/light.mjs';
@@ -227,16 +228,19 @@ export async function start(root, request, speak = (l) => { setLang(l); location
       };
       const dress = (list) => list.map((s) => ({ ...s, label: told(s).slice(0, 40) }));
       const paint = () => {
+        // As long as the shortest slot needs to keep its words, within reason.
+        const at = [...new Set(day.map((x) => minutes(x.at)))].sort((a, b) => a - b), least = Math.min(...at.map((x, i) => (at[(i + 1) % at.length] - x + 1440) % 1440 || 1440));
+        editor.style.setProperty('--dr-track-length', `max(70vh, 34rem, ${Math.min(Math.ceil((1440 / least) * 24), 1200)}px)`);
         const track = editor.shadowRoot?.querySelector('.dr-track'); if (!track) return;
         const down = track.dataset.orient === 'vertical' ? '180deg' : '90deg'; let from = 0;
         for (const s of track.querySelectorAll('.dr-slot')) {
           const length = parseFloat(s.style.flexGrow) || 0, stops = Array.from({ length: 17 }, (_, i) => css(mix(lamps, plan(Math.min(1439.9, from + (length * i) / 16))).rgb.map((c, k) => c + [0.0015, 0.003, 0.012][k])));
-          s.toggleAttribute('data-thin', (down === '180deg' ? s.offsetHeight : s.offsetWidth) < 26); // no room for words: they would fall on those of the next one
+          s.toggleAttribute('data-thin', down === '180deg' ? s.offsetHeight < 22 : s.offsetWidth < 44); // no room for words: they would fall on those of the next one
           s.style.setProperty('--flow', `linear-gradient(${down}, ${stops.join()})`); from += length;
         }
       };
       editor.config = {
-        locale: lang, theme: 'organic', colorScheme: 'dark', timeFormat: '24h', origin: 'midnight', minSlots: 1, maxSlots: 32, minGap: 5, snap: 5, credits: 'minimal', rename: false, spectrum: false, styles: SLOTS,
+        locale: lang, theme: 'organic', colorScheme: 'dark', timeFormat: '24h', origin: 'midnight', minSlots: 1, maxSlots: 32, minGap: GAP, snap: 5, credits: 'minimal', rename: false, spectrum: false, styles: SLOTS,
         clock: () => (state ? new Date(state.time * 1000) : new Date()), messages: { nowLabel: t('Now') }, models: [{ id: 'set', label: t('Levels'), fields: fieldsOf, defaults: Object.fromEntries(fieldsOf.map((f) => [f.key, f.default])), preview: () => 'transparent' }]
       };
       editor.value = dress(slots);

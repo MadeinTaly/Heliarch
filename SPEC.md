@@ -58,7 +58,7 @@ Each name has one reader. When two seem to say the same thing, this table decide
 
 An export always writes the keys in the same order: who it is, how it looks, what is wired, what it does, how it connects.
 
-Optional output properties: `freq_hz`, the PWM frequency (100 to 40000, 1000 if missing; how to choose it: [hardware.md](references/hardware.md#chips)); `gamma`; `min_duty`, the duty in % at which the load starts, onto which values
+Optional output properties: `freq_hz`, the PWM frequency (100 to 40000, 1000 if missing; how to choose it: [hardware.md](references/hardware.md#chips)); `gamma`, the exponent between a value and its power (1 is straight, 2.2 to 2.5 looks even to the eye, the same for all lights); `min_duty`, the duty in % at which the load starts, onto which values
 above 0 are mapped; `max_on_s`, the longest continuous time on, whatever turned it on. `max_w` is the power at 100 %. A `heater` MUST name in
 `cutoff` the independent device that stops it, and needs a protection with `on_stale`. `note` is free text for driver,
 voltage and fuse. Several `ds18b20` may share a pin when each has its `rom`.
@@ -116,7 +116,8 @@ A protection changes only what is driven. When it clears, the previous mode, sch
 - **Offline first.** Schedule, controls and protections run on the device. Losing Wi-Fi, broker or central system changes nothing.
 - **Time.** NTP with a POSIX timezone rule. Without a valid time, scheduled outputs stay at `safe`; controls and protections keep running.
 - **Schedule.** Points repeat every 24 h of local time. A point sets values at `at`, reached by a linear ramp that starts `ramp_min` earlier,
-  or at the previous point of the same output if that is later. An output a point does not name is not affected by it. Two points may share a time if they name different outputs.
+  or at the previous point of the same output if that is later. An output a point does not name is not affected by it. Two points may share a time if they name different outputs;
+  otherwise they are at least 30 minutes apart, and the checker refuses closer ones: a fast change is a ramp, a short one a pulse with `for_s`.
   `name` is a label for people. `effect` plays from that point to the next; `moon` scales the light by tonight's phase.
   When clocks change, a time that does not exist is skipped and a time that repeats counts once. Relays switch at `at`; with `for_s` they
   switch back off after that many seconds. A pulse missed while the device was off or had no time is skipped, never

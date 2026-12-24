@@ -35,7 +35,7 @@
 #define AP_PASS ""
 #endif
 
-#define FW "1.7.0"  // MAJOR.MINOR.PATCH
+#define FW "1.7.1"  // MAJOR.MINOR.PATCH
 const char *const CHIP = CONFIG_IDF_TARGET, *const DEFAULT_PASS = "heliarch";  // the password until one is given
 #ifdef SOC_LEDC_SUPPORT_XTAL_CLOCK
 const uint32_t PWM_CLOCK = 40000000;  // the core prefers the crystal where LEDC can use it: C3, S2, S3
@@ -1256,7 +1256,7 @@ template <typename T> T fb(const char *name, T v, T lo, T hi, T def) {
 }
 void sanitizeLoaded() {
   master = fb("master", master, 0.0f, 100.0f, 100.0f);
-  gammaV = fb("gamma", gammaV, 0.5f, 3.0f, 1.0f);
+  gammaV = fb("gamma", gammaV, 0.5f, 3.0f, cfg.gamma);
   for (float &c : cal) c = fb("cal", c, 0.0f, 100.0f, 100.0f);
   effectsCap = fb("effects_cap", effectsCap, 0, 100, 100);
   pwmHz = fb("pwm_hz", pwmHz, 100, pwmHzMax(cfg.pwmHz), cfg.pwmHz);
@@ -1434,8 +1434,8 @@ void apiProfilePost() {
   const bool whole = text("config", config) && text("profile", profile) && text("days", days);
   d.clear();  // room for the copy read back after writing
   if (!whole || !saveFiles(config, profile)) { logf("configuration: save failed"); return sendJson(500, "{\"error\":\"memory full or faulty: nothing changed\"}"); }
-  Preferences p; p.begin(c->id, false);  // the imported day, frequency, nickname, theme and tank replace those changed at run time
-  for (const char *k : {"pwmhz", "nick", "theme", "nsteps3", "sched3", "nfx2", "fxw", "schedsrc", "days"}) if (p.isKey(k)) p.remove(k);
+  Preferences p; p.begin(c->id, false);  // the imported day, frequency, curve, nickname, theme and tank replace those changed at run time
+  for (const char *k : {"pwmhz", "gamma", "nick", "theme", "nsteps3", "sched3", "nfx2", "fxw", "schedsrc", "days"}) if (p.isKey(k)) p.remove(k);
   LittleFS.remove(TANK_FILE);
   if (days.length() && !p.putString("days", days)) logf("days: NVS save failed");
   p.end();
@@ -1525,7 +1525,7 @@ void setup() {
   if (cfg.n) prefs.begin(cfg.id, false);  // without a configuration it stays closed: reads give the defaults, writes do nothing
   loadLast();
   master = prefs.getFloat("master", 100);
-  gammaV = prefs.getFloat("gamma", 1.0f);
+  gammaV = prefs.getFloat("gamma", cfg.gamma);
   if (prefs.getBytesLength("cal") == colorSize()) prefs.getBytes("cal", cal, colorSize());
   if (prefs.isKey("fxon")) effectsEnabled = prefs.getBool("fxon", true);
   mqttUri = prefs.getString("mqtt", cfg.mqtt);

@@ -15,6 +15,7 @@ const broken = (name, change, message, file = 'freshwater.yaml') => test(name, (
   assert.match(check(p).join('\n'), message);
 });
 broken('pin used twice', (p) => { p.outputs[1].pin = p.outputs[0].pin; }, /already used/);
+broken('points too close', (p) => { const [a] = p.schedule.points; p.schedule.points.push({ ...a, at: `${a.at.slice(0, 3)}${String((Number(a.at.slice(3)) + 25) % 60).padStart(2, '0')}` }); }, /less than 30 minutes apart/);
 broken('strapping pin', (p) => { p.outputs[0].pin = 9; }, /not safe to use/);
 broken('heater without a protection', (p) => { p.protections = []; }, /needs a protection/);
 broken('heater that ignores a dead sensor', (p) => { delete p.protections[0].on_stale; }, /on_stale/);

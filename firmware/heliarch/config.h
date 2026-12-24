@@ -30,6 +30,7 @@ inline const char *readConfig(JsonVariantConst j, const char *chip, Config &c) {
   for (int i = 0; i < N_NAMES; i++) if (!readText(j["names"][NAME_KEYS[i]], c.names[i])) return "names: all required, up to 63 bytes";
   if (!readInt(j["led"], c.led) || !readInt(j["pwm_hz"], c.pwmHz) || !readWhole(j["max_duty"], c.maxDuty)) return "led, pwm_hz, max_duty: numbers required";
 
+  if (!j["gamma"].isNull() && !readNum(j["gamma"], c.gamma)) return "gamma: a number";
   if (!j["relay"].isNull() && (!readInt(j["relay"]["pin"], c.relay) || !j["relay"]["low"].is<bool>())) return "relay: pin and low required";
   c.relayLow = j["relay"]["low"] | false;
 
