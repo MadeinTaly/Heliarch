@@ -15,7 +15,6 @@
         <option value="discus">Discus</option>
       </select>
     </div>
-    <p class="pg-note">Li tiene la lampada, da subito: li vede chiunque la apra.</p>
   </section>
 
   <section class="pg-sec" aria-labelledby="st-light">
@@ -25,14 +24,13 @@
       <input type="range" id="power-scale" min="0" max="100" value="100" oninput="document.getElementById('power-scale-val').textContent=this.value+'%'">
       <output id="power-scale-val" for="power-scale">100%</output>
     </div>
-    <p class="pg-note">Abbassa insieme i tre canali, in ogni momento della giornata.</p>
     <div id="fan-target-card" class="st-group" hidden>
       <div class="pg-field">
         <label for="fan-target">Lampada sotto</label>
         <input type="range" id="fan-target" min="30" max="45" value="40" oninput="document.getElementById('fan-target-val').textContent=this.value+' °C'">
         <output id="fan-target-val" for="fan-target">40 °C</output>
       </div>
-      <p class="pg-note">La ventola gira al minimo che basta per restare sotto questa temperatura. Più bassa: LED più longevi, ventola più rumorosa.</p>
+      <p class="pg-note">Più bassa: LED più longevi, ventola più rumorosa.</p>
     </div>
   </section>
 
@@ -42,7 +40,6 @@
       <label for="tz-select">Fuso orario</label>
       <select id="tz-select" class="input"></select>
     </div>
-    <p class="pg-note">Decide a che ora partono le fasce della giornata, ora legale compresa.</p>
     <p class="pg-note" id="tz-old-fw" hidden>Per cambiarlo serve il firmware 1.1.0 o successivo.</p>
   </section>
 
@@ -57,7 +54,6 @@
         <option value="none">Nessuna, solo la luce</option>
       </select>
     </div>
-    <p class="pg-note">La vasca di esempio che si vede in Colore. Vale per questo telefono, da subito.</p>
   </section>
 
   <section class="pg-sec" aria-labelledby="st-net">
@@ -70,7 +66,7 @@
       <label for="ui-url">Interfaccia</label>
       <input type="url" id="ui-url" class="input st-wide" placeholder="https://.../">
     </div>
-    <p class="pg-note">Da dove la lampada scarica questa interfaccia. Se lo sbagli, si corregge dalla pagina di emergenza della lampada (/wifi).</p>
+    <p class="pg-note">Se lo sbagli, si corregge da /wifi sulla lampada.</p>
     <div class="cl-send">
       <button type="button" class="pg-chip" id="btn-test">Prova la connessione</button>
       <span id="test-result" class="pg-result" role="status"></span>

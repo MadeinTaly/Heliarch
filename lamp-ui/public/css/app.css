@@ -77,8 +77,8 @@ html:has(.sm-apply-bar) { scroll-padding-bottom: calc(var(--mobile-nav-height) +
 .app-skip-link { position: fixed; top: -5rem; left: 1rem; z-index: 100; padding: .75rem 1rem; background: var(--app-surface); border-radius: 1rem; }
 .app-skip-link:focus { top: 1rem; }
 /* Marchio e soprannome: in home e nella barra laterale, nelle altre pagine sopra il titolo. */
-.tank-tag { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; max-width: 46rem; margin: 0 auto .7rem; font-size: 1.35rem; font-stretch: 114%; font-weight: 520; letter-spacing: -.02em; line-height: 1.05; }
-.tank-tag > img { width: 2.5rem; height: 2.5rem; }
+.tank-tag { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; max-width: 46rem; margin: 0 auto .4rem; font-size: 1.35rem; font-stretch: 114%; font-weight: 520; letter-spacing: -.02em; line-height: 1.05; }
+.tank-tag > img { width: 2.1rem; height: 2.1rem; }
 .tank-tag[hidden], .tank-nick[hidden], .tank-nick img[hidden] { display: none; }
 .app-shell .tank-nick { display: inline-flex; align-items: center; gap: .4rem; padding: .3rem .7rem; border-radius: 999px; background: var(--panel-on); color: #fff; font-size: .95rem; font-weight: 620; font-stretch: 105%; letter-spacing: .03em; line-height: 1.2; }
 .app-shell .tank-nick[hidden] { display: none; }
@@ -88,7 +88,7 @@ html:has(.sm-apply-bar) { scroll-padding-bottom: calc(var(--mobile-nav-height) +
 .app-sidebar { display: none; }
 .app-main { min-height: 100vh; padding-bottom: calc(var(--mobile-nav-height) + 1rem); }
 .app-main:focus { outline: none; }
-.app-content { padding: calc(1.1rem + env(safe-area-inset-top)) 1rem 1.5rem; }
+.app-content { padding: calc(1rem + env(safe-area-inset-top)) .75rem 1.5rem; }
 /* Navigazione: stesso buio della vasca in home; la voce attiva ha la striscia di luce della plafoniera. */
 .app-sidebar { color: var(--panel-ink); background: var(--deep); border-right: 1px solid rgb(255 255 255 / 6%); }
 .app-brand { display: flex; flex-wrap: wrap; align-items: center; gap: .7rem; padding: 1.5rem 1.4rem 1.75rem; font-size: 1.4rem; color: #fff; }

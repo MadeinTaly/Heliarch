@@ -1,6 +1,6 @@
 /* Pezzi comuni alle pagine interne; vasca e contenitore (.hm, .hm-tank) sono in home.css. */
 .pg [hidden] { display: none !important; }
-.pg > h1 { font-size: 2.1rem; }
+.pg > h1 { font-size: 1.6rem; }
 .pg svg, .cl-dialog svg { width: 1.15rem; height: 1.15rem; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .pg-sec { display: grid; gap: .9rem; margin-top: 1.25rem; }
 .pg-sec h2 { font-size: 1.1rem; font-weight: 620; }
@@ -26,7 +26,7 @@
 /* Colore: la vasca resta in vista mentre si toccano barre ed effetti. Colonna flex, non griglia: in una griglia lo sticky non si muove. */
 .cl { display: flex; flex-direction: column; }
 .cl-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; }
-.cl-head h1 { font-size: 2.1rem; }
+.cl-head h1 { font-size: 1.6rem; }
 .cl-head .pg-note { margin-top: .3rem; }
 .cl-side { display: grid; gap: 1.1rem; }
 .cl-side > * { min-width: 0; }

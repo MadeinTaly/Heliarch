@@ -61,8 +61,8 @@ export function manage({ el, t, request, runs = true, drawn = false, redrawn = (
   }
   request('GET', '/api/profile').then((x) => { info = x; show(); }, () => { version.textContent = t('This firmware cannot be updated from here yet.'); });
   return [
-    ...(drawn ? [el('section', { id: 'drawing' }, el('h2', { textContent: t('Your tank') }), el('p', { className: 'note', textContent: t('The tank you see in Colour can be yours: a YAML file says what is in it. Lights and day stay as they are.') }), row(button(t('Load the drawing'), 'wide soft', () => sketch.click()), button(t('Remove it'), 'wide soft', () => draw(null))), sketch)] : []),
-    el('section', { id: 'config' }, el('h2', { textContent: t('Configuration') }), el('p', { className: 'note', textContent: t('One YAML file holds outputs, protections and the day. Export it as a copy or to edit it, import it to start over.') }), row(button(t('Export YAML'), 'wide soft', save), button(t('Import YAML'), 'wide soft', () => file.click())), file),
+    ...(drawn ? [el('section', { id: 'drawing' }, el('h2', { textContent: t('Your tank') }), row(button(t('Load the drawing'), 'wide soft', () => sketch.click()), button(t('Remove it'), 'wide soft', () => draw(null))), sketch)] : []),
+    el('section', { id: 'config' }, el('h2', { textContent: t('Configuration') }), row(button(t('Export YAML'), 'wide soft', save), button(t('Import YAML'), 'wide soft', () => file.click())), file),
     el('section', { id: 'update' }, el('h2', { textContent: t('Updates') }), version, updates, bar), box, say
   ];
 }

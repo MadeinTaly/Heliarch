@@ -24,7 +24,7 @@ const ICONS = {
 const svg = (inner) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = inner; return s; };
 const icon = (name) => svg(ICONS[name]);
 // Slots wear the light they give, with a veil that keeps the text readable.
-const SLOTS = ':host{--dr-tint-opacity:1;--dr-font:Archivo,system-ui,sans-serif;--dr-surface:var(--day);--dr-surface-soft:var(--day-soft);--dr-ink:var(--ink);--dr-muted:var(--muted);--dr-accent:var(--accent);--dr-border:var(--day-line);--dr-now:#e8432f}.dr-root{border-color:transparent!important}.dr-root .dr-button:not(.dr-button-primary,.dr-button-danger){border-color:transparent!important;background:var(--dr-surface-soft)!important}.dr-track-wrap{padding:0!important}.dr-track{clip-path:inset(0 round 4px);isolation:isolate}.dr-slot{border-radius:0!important;border-width:0!important;box-shadow:none!important;color:#fff}.dr-slot-tint{background:var(--flow,var(--bg))!important}.dr-track::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(90deg,rgb(4 9 30/.7),rgb(4 9 30/.6) 60%,rgb(4 9 30/.12) 92%)}.dr-track[data-orient=horizontal]::before{background:linear-gradient(rgb(4 9 30/.6),rgb(4 9 30/.45) 55%,transparent)}.dr-slot-content{z-index:3;text-shadow:0 1px 3px rgb(0 10 40/.6)}.dr-track[data-orient=vertical] .dr-slot-content{align-items:flex-start!important;padding:.35rem .8rem!important}.dr-slot-time{color:inherit!important;font-weight:600!important}.dr-slot-model{position:absolute!important;inset:0;width:100%;height:100%;opacity:0}.dr-handle{z-index:4!important}.dr-handle-grip{background:#fff!important}.dr-now-line,.dr-now-badge{background:#e8432f!important}.dr-model-grid{display:none!important}.dr-dialog::backdrop{background:rgb(4 9 30/.72)!important}.dr-toggle-row{display:flex!important;align-items:center;justify-content:space-between;flex-direction:row-reverse;width:100%}.dr-toggle-row input,input[type=checkbox]{width:1.6rem!important;height:1.6rem!important;margin:0;flex:none;accent-color:var(--accent)}.dr-field:has(input[type=number]) .dr-field-value{display:none!important}input[type=number]{appearance:textfield}.dr-now-badge{color:#0a1230!important;font-weight:700}';
+const SLOTS = ':host{--dr-tint-opacity:1;--dr-font:Archivo,system-ui,sans-serif;--dr-surface:var(--day);--dr-surface-soft:var(--day-soft);--dr-ink:var(--ink);--dr-muted:var(--muted);--dr-accent:var(--accent);--dr-border:var(--day-line);--dr-now:#e8432f}.dr-root{border-color:transparent!important}.dr-root .dr-button:not(.dr-button-primary,.dr-button-danger){border-color:transparent!important;background:var(--dr-surface-soft)!important}.dr-track-wrap{padding:0!important}.dr-track{clip-path:inset(0 round 4px);isolation:isolate}.dr-slot{border-radius:0!important;border-width:0!important;box-shadow:none!important;color:#fff}.dr-slot-tint{background:var(--flow,var(--bg))!important}.dr-track::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(90deg,rgb(var(--veil)/.7),rgb(var(--veil)/.6) 60%,rgb(var(--veil)/.12) 92%)}.dr-track[data-orient=horizontal]::before{background:linear-gradient(rgb(var(--veil)/.6),rgb(var(--veil)/.45) 55%,transparent)}.dr-slot[data-thin] .dr-slot-content{visibility:hidden}.dr-root{padding:.75rem!important}.dr-slot-content{z-index:3;text-shadow:0 1px 3px rgb(0 10 40/.6)}.dr-track[data-orient=vertical] .dr-slot-content{align-items:flex-start!important;padding:.35rem .8rem!important}.dr-slot-time{color:inherit!important;font-weight:600!important}.dr-slot-model{position:absolute!important;inset:0;width:100%;height:100%;opacity:0}.dr-handle{z-index:4!important}.dr-handle-grip{background:#fff!important}.dr-now-line,.dr-now-badge{background:#e8432f!important}.dr-model-grid{display:none!important}.dr-dialog::backdrop{background:rgb(var(--veil)/.72)!important}.dr-toggle-row{display:flex!important;align-items:center;justify-content:space-between;flex-direction:row-reverse;width:100%}.dr-toggle-row input,input[type=checkbox]{width:1.6rem!important;height:1.6rem!important;margin:0;flex:none;accent-color:var(--accent)}.dr-field:has(input[type=number]) .dr-field-value{display:none!important}input[type=number]{appearance:textfield}.dr-now-badge{color:#0a1230!important;font-weight:700}';
 const OUTPUT = new Set(['light', 'uv', 'fan', 'heater', 'cooler', 'pump', 'valve', 'mister', 'other']);
 const word = (s) => t((s[0].toUpperCase() + s.slice(1)).replaceAll('_', ' '));
 const percent = (v) => number(v, v > 0 && v < 10 ? 1 : 0);
@@ -202,8 +202,8 @@ export async function start(root, request, speak = (l) => { setLang(l); location
     colour: () => [
       el('h1', { className: 'page', textContent: t(lamps.length ? 'Colour' : 'Outputs') }),
       ...(lamps.length ? [...(tankOf() === 'none' ? [] : [habitat()]), el('section', { className: 'tank low' }, el('div', {}, ...lamps.map(control)))] : []),
-      el('p', { className: 'note', textContent: t('Manual values remain active until you return to the day.') }), back(),
-      ...(effects.length ? [el('section', {}, el('h2', { textContent: t('Effects') }), el('p', { className: 'note', style: 'margin-bottom:.7rem', textContent: t('Effects apply to lighting only and end automatically.') }), el('div', { className: 'tiles' }, ...effects.map((e) => tile(e, word(e), '', () => effect(e, 30)))))] : []),
+      back(),
+      ...(effects.length ? [el('section', {}, el('h2', { textContent: t('Effects') }), el('div', { className: 'tiles' }, ...effects.map((e) => tile(e, word(e), '', () => effect(e, 30)))))] : []),
       ...part(t('Other outputs'), others, control)
     ],
     // The day is always edited with <day-rhythm>, whatever the device.
@@ -231,6 +231,7 @@ export async function start(root, request, speak = (l) => { setLang(l); location
         const down = track.dataset.orient === 'vertical' ? '180deg' : '90deg'; let from = 0;
         for (const s of track.querySelectorAll('.dr-slot')) {
           const length = parseFloat(s.style.flexGrow) || 0, stops = Array.from({ length: 17 }, (_, i) => css(mix(lamps, plan(Math.min(1439.9, from + (length * i) / 16))).rgb.map((c, k) => c + [0.0015, 0.003, 0.012][k])));
+          s.toggleAttribute('data-thin', (down === '180deg' ? s.offsetHeight : s.offsetWidth) < 26); // no room for words: they would fall on those of the next one
           s.style.setProperty('--flow', `linear-gradient(${down}, ${stops.join()})`); from += length;
         }
       };
@@ -247,7 +248,7 @@ export async function start(root, request, speak = (l) => { setLang(l); location
       });
       editor.addEventListener('slotclose', () => { editor.setValue(dress(slots)); paint(); });
       requestAnimationFrame(() => { if (!editor.shadowRoot) return; new MutationObserver(paint).observe(editor.shadowRoot, { childList: true, subtree: true }); paint(); });
-      return [title, el('p', { className: 'note', textContent: t('Tap a slot to change it, drag its edge to move the time. Changes apply after saving.') }), editor, actions];
+      return [title, editor, actions];
     },
     device: () => [
       el('h1', { className: 'page', textContent: t(device.name) }),
