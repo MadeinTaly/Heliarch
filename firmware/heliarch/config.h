@@ -1,0 +1,81 @@
+// Reads the configuration written by tools/heliarch.mjs. Types and lengths are checked here, values in configError().
+#pragma once
+#include <ArduinoJson.h>
+#include <memory>
+#include <new>
+#include "core.h"
+
+inline bool readText(JsonVariantConst j, char *dst, size_t size) {
+  const char *s = j.as<const char *>();
+  if (!s || strlen(s) >= size) return false;
+  strcpy(dst, s); return true;
+}
+template <size_t N> bool readText(JsonVariantConst j, char (&dst)[N]) { return readText(j, dst, N); }
+inline bool readInt(JsonVariantConst j, int &dst) { if (!j.is<int>()) return false; dst = j; return true; }
+inline bool readNum(JsonVariantConst j, float &dst) { if (!j.is<float>()) return false; dst = j; return true; }
+// Profiles may hold fractions where a whole percent is enough.
+inline bool readWhole(JsonVariantConst j, int &dst) { float f; if (!readNum(j, f) || !within(f, -1e6f, 1e6f)) return false; dst = (int)f; return true; }
+
+// nullptr = c is complete and safe to use; otherwise what is wrong, and c must not be used.
+inline const char *readConfig(JsonVariantConst j, const char *chip, Config &c) {
+  int v = 0;
+  if (!readInt(j["v"], v) || v != 1) return "v: only version 1 is known";
+  if (!readText(j["id"], c.id)) return "id: up to 15 characters";
+  if (!readText(j["host"], c.host) || !readText(j["ap"], c.ap)) return "host and ap: up to 31 characters";
+  if (!readText(j["name"], c.name) || !readText(j["title"], c.title) || !readText(j["maker"], c.maker)) return "name, title, maker: up to 63 bytes";
+  if (!readText(j["chip"], c.chip)) return "chip: required";
+  if (!readText(j["ui_url"], c.uiUrl) || !readText(j["ui_ready"], c.uiReady) || !readText(j["mqtt"], c.mqtt) || !readText(j["ntp"], c.ntp) || !readText(j["time_url"], c.timeUrl)) return "ui_url, ui_ready, mqtt, ntp, time_url: required, up to 120 characters (ui_ready 31)";
+  if (!readText(j["tz"], c.tz) || !readText(j["tz_name"], c.tzName)) return "tz and tz_name: required";
+  for (int i = 0; i < N_NAMES; i++) if (!readText(j["names"][NAME_KEYS[i]], c.names[i])) return "names: all required, up to 63 bytes";
+  if (!readInt(j["led"], c.led) || !readInt(j["pwm_hz"], c.pwmHz) || !readWhole(j["max_duty"], c.maxDuty)) return "led, pwm_hz, max_duty: numbers required";
+
+  JsonArrayConst lights = j["lights"], watch = j["watch"], buttons = j["buttons"], tr = j["treatments"], day = j["day"], fx = j["fx"];
+  if (lights.size() < 1 || lights.size() > MAXCH) return "lights: 1 to 8";
+  for (JsonVariantConst o : lights) {
+    Light &l = c.light[c.n++];
+    if (!readInt(o["pin"], l.pin) || !readText(o["key"], l.key) || !readText(o["id"], l.id) || !readText(o["label"], l.label)) return "lights: pin, key, id (31 characters) and label (63 bytes) required";
+    if (!readNum(o["shade"], l.shade) || !readNum(o["ripple"], l.ripple) || !readNum(o["flash"], l.flash)) return "lights: shade, ripple, flash required";
+  }
+
+  JsonVariantConst bus = j["i2c"], hot = j["thermal"], cool = j["cooling"];
+  c.hasTemp = !bus.isNull(); c.hasFan = !bus["fan"].isNull();
+  if (c.hasTemp == hot.isNull() || c.hasFan == cool.isNull()) return "i2c needs thermal, i2c.fan needs cooling, and the other way round";
+  if (c.hasTemp && !(readInt(bus["sda"], c.sda) && readInt(bus["scl"], c.scl) && readInt(bus["temp"], c.tempAddr))) return "i2c: sda, scl, temp required";
+  if (c.hasTemp && !(readNum(hot["crit"], c.crit) && readNum(hot["ok"], c.ok) && readInt(hot["trips"], c.trips))) return "thermal: crit, ok, trips required";
+  if (c.hasFan && !(readInt(bus["fan"], c.fanAddr) && readNum(cool["target"], c.target) && readNum(cool["max"], c.targetMax) && readNum(cool["from"], c.fanT0) && readNum(cool["full"], c.fanT1) && readWhole(cool["min_on"], c.fanMinOn))) return "cooling: target, max, from, full, min_on required";
+
+  if (watch.size() > MAX_WATCH) return "watch: at most 16";
+  for (JsonVariantConst o : watch) { Watch &w = c.watch[c.nWatch++]; if (!readInt(o["pin"], w.pin) || !o["analog"].is<bool>()) return "watch: pin and analog required"; w.analog = o["analog"]; }
+  if (buttons.size() > MAX_BUTTONS) return "buttons: at most 4";
+  for (JsonVariantConst o : buttons) if (!readInt(o, c.buttons[c.nButtons++])) return "buttons: pin numbers";
+  if (!readInt(j["acclimation"]["weeks"], c.accWeeks) || !readWhole(j["acclimation"]["start"], c.accStart)) return "acclimation: weeks and start required";
+  if (tr.size() < 1 || tr.size() > MAX_TR) return "treatments: 1 to 4";
+  for (JsonVariantConst o : tr) {
+    TrProto &t = c.tr[c.nTr++];
+    if (!readText(o["id"], t.id) || !readInt(o["blackout"], t.blackout) || !readInt(o["recovery"], t.recovery) || !readWhole(o["start"], t.recStartPct) || !readInt(o["cut_h"], t.cutH)) return "treatments: id, blackout, recovery, start, cut_h required";
+  }
+
+  // Negative times become huge and configError() refuses them.
+  if (day.size() < 1 || day.size() > MAX_STEPS) return "day: 1 to 64 steps";
+  for (JsonVariantConst o : day) {
+    Step &s = c.day[c.nDay++]; int at = 0, len = 0;
+    if (!readInt(o[0], at) || !readInt(o[1], len) || o[2].size() != (size_t)c.n || o[3].size() != (size_t)c.n) return "day: [start, seconds, [from], [to]] with one value for each light";
+    s.start = at; s.delta = len;
+    for (int k = 0; k < c.n; k++) if (!readNum(o[2][k], s.from[k]) || !readNum(o[3][k], s.to[k])) return "day: numbers required";
+  }
+  if (fx.size() > MAX_FX) return "fx: at most 32";
+  for (JsonVariantConst o : fx) {
+    int at = 0, len = 0, in = 0, sp = 0; const int id = fxId(o[2] | "");
+    if (!readInt(o[0], at) || !readInt(o[1], len) || id < 0 || !readWhole(o[3], in) || !readWhole(o[4], sp) || !within(in, 0, 100) || !within(sp, 0, 100)) return "fx: [start, seconds, name, intensity, speed], the last two 0..100";
+    c.fx[c.nFx++] = FxWin{(uint32_t)at, (uint32_t)len, (uint8_t)id, (uint8_t)in, (uint8_t)sp};
+  }
+  return configError(c, chip);
+}
+
+// On the heap: a Config is larger than the stack can take. `err` gets the reason when there is none.
+inline std::unique_ptr<Config> parseConfig(JsonVariantConst j, const char *chip, const char *&err) {
+  std::unique_ptr<Config> c(new (std::nothrow) Config);
+  err = c ? readConfig(j, chip, *c) : "not enough memory";
+  if (err) c.reset();
+  return c;
+}

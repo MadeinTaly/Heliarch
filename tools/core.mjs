@@ -9,18 +9,41 @@ const valid = new Ajv({ allErrors: true, allowUnionTypes: true }).compile(schema
 // pwm: LEDC channels, or a sensible number of software ones on esp8266, where 17 stands for A0.
 export const { chips: CHIPS, boards: BOARDS } = data;
 
+// The short way to describe a light: a pin and a colour for each channel. Everything else has a sensible value, and the day
+// can be left out, to be drawn in the app.
+export const COLOURS = { red: 625, orange: 605, amber: 590, green: 525, cyan: 500, blue: 465, 'royal blue': 450, violet: 420, 'warm white': '3000K', white: '6500K', 'cold white': '10000K' };
+export function expand(p) {
+  if (!Array.isArray(p?.channels)) return p;
+  const { channels, outputs = [], ...rest } = p, taken = new Set(outputs.map((o) => o.id));
+  const lights = channels.map(({ pin, color, name, ...more }) => {
+    const text = String(color), light = COLOURS[text] ?? text, kelvin = /^\d+K$/.test(light), label = name ?? text[0].toUpperCase() + text.slice(1);
+    const base = (name ?? (/^\d/.test(text) ? `${kelvin ? 'white' : 'light'}_${text}` : text)).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^[^a-z]+|_+$/g, '') || 'light';
+    let id = base; for (let i = 2; taken.has(id); i++) id = `${base}_${i}`;
+    taken.add(id);
+    return { id, label, type: 'pwm', role: 'light', pin, safe: 0, [kelvin ? 'cct_k' : 'peak_nm']: parseInt(light, 10), ...more };
+  });
+  const all = (v) => Object.fromEntries(lights.map((o) => [o.id, v]));
+  return {
+    schedule: { points: [{ at: '10:00', name: 'Sunrise', values: all(10), ramp_min: 30 }, { at: '12:00', name: 'Daylight', values: all(50), ramp_min: 120 }, { at: '18:00', name: 'Afternoon', values: all(50) }, { at: '20:00', name: 'Sunset', values: all(10), ramp_min: 120 }, { at: '21:00', name: 'Night', values: all(0), ramp_min: 45 }] },
+    effects: ['clouds', 'rain', 'lightning', 'storm', 'ripple', 'fog'],
+    cycles: [{ id: 'acclimation', label: 'Acclimation', steps: [{ days: 28, from: 50, to: 100 }] }, { id: 'blackout', label: 'Algae blackout', steps: [{ days: 3, from: 0, to: 0 }, { days: 7, from: 30, to: 100 }] }],
+    ...rest, outputs: [...lights, ...outputs]
+  };
+}
+
 // Fills in the chip and turns the labels printed on the board into GPIO numbers.
-export function resolve(p) {
+export function resolve(source) {
+  const p = expand(source);
   const board = BOARDS[p.board?.model];
   if (!board) return p;
   const gpio = (x) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, ['pin', 'sda', 'scl', 'oe', 'led'].includes(k) ? board.labels?.[v] ?? v : v]));
   const q = { ...p, board: gpio({ chip: board.chip, ...p.board }) };
-  for (const k of ['expanders', 'outputs', 'sensors', 'watch']) if (p[k]) q[k] = p[k].map(gpio);
+  for (const k of ['expanders', 'outputs', 'sensors', 'watch', 'buttons']) if (p[k]) q[k] = p[k].map(gpio);
   return q;
 }
 
 export function check(profile) {
-  if (!valid(profile)) return valid.errors.map((e) => `${e.instancePath || '/'} ${e.message}`);
+  for (const x of profile?.channels ? [profile, expand(profile)] : [profile]) if (!valid(x)) return valid.errors.map((e) => `${e.instancePath || '/'} ${e.message}`);
   const p = resolve(profile), board = BOARDS[p.board.model];
   const err = [], { outputs = [], expanders = [], sensors = [], controls = [], protections = [], schedule, presets = [], effects, moon, year = [] } = p;
   const out = new Map(outputs.map((o) => [o.id, o])), sens = new Map(sensors.map((s) => [s.id, s]));
@@ -84,6 +107,12 @@ export function check(profile) {
   }
   // Watched pins are never driven, so strapping pins are fine here.
   for (const w of p.watch ?? []) if (used.has(w.pin)) err.push(`watch: GPIO${w.pin} is already used`);
+  for (const b of p.buttons ?? []) {
+    if (typeof b.pin === 'string') err.push(`buttons: no pin labelled ${b.pin}`);
+    else if (board && !board.pins.includes(b.pin)) err.push(`buttons: GPIO${b.pin} is not available on ${p.board.model}`);
+    if (used.has(b.pin)) err.push(`buttons: GPIO${b.pin} is already used`);
+    used.set(b.pin, 'buttons');
+  }
   if (p.board.led !== undefined && used.has(p.board.led)) err.push(`board.led: GPIO${p.board.led} is already used`);
   if (p.cooling && !(sens.has(p.cooling.sensor) && out.has(p.cooling.output))) err.push('cooling: unknown sensor or output');
   const roms = sensors.map((s) => s.rom).filter(Boolean);
@@ -113,9 +142,10 @@ export function check(profile) {
     const times = new Set();
     for (const pt of points) {
       const at = `${who} ${pt.at}`;
-      if (times.has(pt.at)) err.push(`${who}: two points at ${pt.at}`);
-      times.add(pt.at);
+      if (pt.effect && pt.effect.name !== 'moon' && !effects?.includes(pt.effect.name)) err.push(`${at}: effect "${pt.effect.name}" is not among the effects`);
       for (const [id, v] of Object.entries(pt.values)) {
+        if (times.has(`${pt.at} ${id}`)) err.push(`${who}: two points at ${pt.at} for "${id}"`);
+        times.add(`${pt.at} ${id}`);
         checkValue(id, v, at);
         if (driven.has(id)) err.push(`${at}: "${id}" is driven by a control`);
         if (lightsOnly && !isLight(id)) err.push(`${at}: "${id}" is not a light`);
@@ -145,8 +175,8 @@ export function check(profile) {
   return err;
 }
 
-export function describe(p) {
-  const pct = { unit: '%', min: 0, max: 100 }, { outputs = [], sensors = [], controls = [], protections = [], presets = [], effects, cycles = [] } = p;
+export function describe(source) {
+  const p = expand(source), pct = { unit: '%', min: 0, max: 100 }, { outputs = [], sensors = [], controls = [], protections = [], presets = [], effects, cycles = [] } = p;
   const unitOf = (id) => sensors.find((s) => s.id === id)?.unit;
   const select = (id, label, options) => ({ id, label, type: 'enum', access: 'rw', role: id, options });
   const fields = [
@@ -164,5 +194,5 @@ export function describe(p) {
     { id: 'rssi', label: 'Wi-Fi signal', type: 'number', access: 'r', role: 'signal', unit: 'dBm' },
     { id: 'uptime', label: 'Uptime', type: 'number', access: 'r', role: 'duration', unit: 's' }
   ];
-  return { heliarch: p.heliarch, id: p.id, name: p.name, kind: p.kind, fw: '0.0.0', fields };
+  return { heliarch: p.heliarch, id: p.id, name: p.name, kind: p.kind, ...(p.habitat && { habitat: p.habitat }), fw: '0.0.0', fields };
 }

@@ -1,6 +1,9 @@
 # Firmware
 
-One firmware, configured by the profile. Nothing in `heliarch.ino` or `core.h` belongs to a single device.
+One image for every device with the same chip. Nothing in the code belongs to a single device: pins, lights, sensor, names
+and day are a JSON configuration that the device keeps in its own memory.
+
+## First flash with a profile
 
 ```
 cp profiles/lamp-tc664.yaml my-device.yaml   # then edit it
@@ -9,9 +12,35 @@ npm run -s header -- my-device.yaml > firmware/heliarch/profile.h
 arduino-cli compile --fqbn esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=min_spiffs --output-dir build firmware/heliarch
 ```
 
-It needs the `esp32:esp32` 3.3.7 core and ArduinoJson 7.2.1.
+It needs the `esp32:esp32` 3.3.7 core and ArduinoJson 7.2.1. For a classic ESP32 use
+`esp32:esp32:esp32:FlashMode=dio,PartitionScheme=min_spiffs`.
 
-`firmware/test/run.sh` runs the tests of `core.h` on the computer, thermal failsafe included.
+The first boot copies the configuration of `profile.h` into memory. From then on **the memory wins**: flashing again with
+another `profile.h` changes nothing, unless the whole flash is erased first. An image that arrives as an update copies it only once it is confirmed, after a minute of
+Wi-Fi, so one that is rolled back leaves nothing behind.
+
+## Changing it later
+
+Import a new YAML from the app. The device checks all of it, refuses what its chip cannot do, saves it and restarts. The
+imported day replaces the current one. What was set on the device stays and wins over the profile: calibration, brightness,
+PWM frequency, cooling, time zone, broker, interface address. Without the app: `POST /api/profile` with user `admin` and the
+password.
+
+## Public image
+
+Built without `profile.h`, the image is the same for everyone. On a new device it drives no output: after 30 s it opens the
+access point `Heliarch`, where you choose the Wi-Fi network, then its page offers to import a profile. On a device that is
+already configured it is a plain update. If an update finds no configuration, the device goes back to the image it had.
+
+**The password of the access point and of the updates is `heliarch` until a profile sets another one.** Set it.
+
+`POST /api/revert` starts the previous image again, when the other slot still holds one. After an install over WLED that is
+WLED, but its settings may be lost: the newer file system can become unreadable to it. Save a backup from WLED first.
+
+## Memory
+
+LittleFS holds the configuration, in `/config.json` and `/profile.json` on the partition called `spiffs`. It is formatted only
+if it cannot be mounted, and other files on it are left alone. Schedule, calibration, manual colour, Wi-Fi and password are in NVS.
 
 ## Wi-Fi
 
@@ -21,13 +50,20 @@ firmware:
   wifi: {ssid: My network, password: my-password}
 ```
 
-The device uses the network saved in its memory; the one in the profile applies when none is saved. Without either, it
+The device uses the network saved in its memory; the one in the profile is saved at the first boot. Without either, it
 opens its own access point after 30 s. **Never publish a profile that contains passwords**: leave them out and define
-`WIFI_SSID`, `WIFI_PASS` and `AP_PASS` in `firmware/heliarch/secrets.h`, which is excluded from version control.
+`WIFI_SSID`, `WIFI_PASS` and `AP_PASS` in `firmware/heliarch/secrets.h`, which is excluded from version control, like
+`profile.h`. An image compiled with either file contains them: never publish it.
+
+With `buttons` in the profile, a short press turns the lights off or back to the day. Held for 10 s it forgets the network and
+the password and opens the access point again; configuration and day stay.
 
 ## What it supports today
 
-ESP32 family; any number of PWM lights the chip allows; optionally one TCN75A sensor with a TC664 fan, thermal
-protection and cooling model; schedule, effects, moon, one acclimation cycle and blackout treatments; Home Assistant over
-MQTT. The generator refuses a profile that asks for more: relays, controls, presets, seasons and expanders come next. The
-HTTP and MQTT interfaces are still those of the original lamp, not yet the ones in [SPEC.md](../SPEC.md).
+ESP32, S2, S3, C3 and C6; 1 to 8 PWM lights, no more than the channels of the chip (6 on C3 and C6); optionally one TCN75A
+sensor with a TC664 fan, thermal protection and cooling model; up to 4 buttons; schedule, effects, moon, one acclimation cycle
+and blackout treatments; Home Assistant over MQTT. The generator refuses a profile that asks for more: relays, controls,
+seasons and expanders come next. The HTTP and MQTT interfaces are still those of the original lamp, not yet the ones
+in [SPEC.md](../SPEC.md).
+
+`firmware/test/run.sh` runs the tests of `core.h` on the computer: thermal failsafe, saved formats and configuration checks included.

@@ -1,9 +1,10 @@
-#include "core.h"
+#include "lamp.h"
 #include <cassert>
 #include <cmath>
 #include <cstdio>
 #include <initializer_list>
 int main() {
+  cfg = lamp();
   Color day{80, 100, 70}, night{0, 3, 0};
   // deterministic: same seed and time, same colour
   for (int id = 0; id < FX_COUNT; id++) {

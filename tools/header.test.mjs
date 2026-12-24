@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { header, steps } from './header.mjs';
+import { compile, header, steps } from './header.mjs';
 import { check } from './core.mjs';
 
 const lights = [{ id: 'a' }, { id: 'b' }];
@@ -24,10 +24,11 @@ test('points become ramps and holds that cover the whole day', () => {
 test('a light without sensor or fan is enough', () => {
   const p = profile();
   assert.deepEqual(check(p), []);
-  const { err, text } = header(p);
+  const { err, config } = compile(p);
   assert.deepEqual(err, []);
-  assert.match(text, /NCH = 2;/);
-  assert.match(text, /HAS_TEMP = false, HAS_FAN = false/);
+  assert.deepEqual(config.lights.map((o) => [o.pin, o.key, o.id]), [[0, 'warm', 'Warm'], [1, 'cold', 'Cold']]);
+  assert.ok(!config.i2c && !config.thermal && !config.cooling);
+  assert.equal(config.day.reduce((n, x) => n + x[1], 0), 86400);
 });
 
 test('Wi-Fi comes from the profile, quotes included', () => {
@@ -36,12 +37,14 @@ test('Wi-Fi comes from the profile, quotes included', () => {
   assert.deepEqual(check(p), []);
   const { text } = header(p);
   assert.ok(text.includes('#define WIFI_SSID "My \\"net\\""\n') && text.includes('#define WIFI_PASS "a\\\\b\\"c d12"\n') && text.includes('#define AP_PASS "portal-pass"\n'));
+  const stored = text.slice(text.indexOf('#define P_CONFIG'));
+  assert.ok(!stored.includes('portal-pass') && !stored.includes('My ') && !stored.includes('d12'));
   p.firmware.wifi.password = 'short';
   assert.match(check(p).join(), /password/);
 });
 
 for (const [name, change, message] of [
   ['a relay', (p) => { p.outputs.push({ id: 'pump', label: 'Pump', type: 'relay', role: 'pump', pin: 3, safe: false }); }, /only other output/],
-  ['a preset', (p) => { p.presets = [{ id: 'x', label: 'X', points: p.schedule.points }]; }, /presets not supported/],
+  ['a preset that forgets a light', (p) => { p.presets = [{ id: 'x', label: 'X', points: [{ at: '09:00', values: { warm: 1 } }] }]; }, /every light/],
   ['a point that forgets a light', (p) => { delete p.schedule.points[0].values.cold; }, /every light/]
 ]) test(`the firmware refuses ${name}`, () => { const p = profile(); change(p); assert.match(header(p).err.join('\n'), message); });

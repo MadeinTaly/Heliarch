@@ -1,4 +1,4 @@
-#include "core.h"
+#include "lamp.h"
 #include <cassert>
 #include <cmath>
 #include <cstdio>
@@ -9,6 +9,7 @@ static Step st(uint32_t h, uint32_t m, uint32_t delta, float f, float t) {
 }
 
 int main() {
+  cfg = lamp();
   assert(near(scheduleAt(nullptr, 0, 1000).v[1], 0));
 
   // linear ramp
@@ -81,11 +82,11 @@ int main() {
   const uint64_t D50 = 50ULL * 86400 * 1000;
   assert(baseSource(false, D50, 5) == BASE_SCHEDULE && baseSource(false, (1ULL << 32) + 10, 5) == BASE_SCHEDULE);
   assert(virtualSec(3600, D50 + 1000) == 3601);
-  Color sp = scheduleAt(DEFAULT_STEPS, DEFAULT_N, 13 * 3600), sn = scheduleAt(DEFAULT_STEPS, DEFAULT_N, 2 * 3600), sa = scheduleAt(DEFAULT_STEPS, DEFAULT_N, 9 * 3600);
+  Color sp = scheduleAt(cfg.day, cfg.nDay, 13 * 3600), sn = scheduleAt(cfg.day, cfg.nDay, 2 * 3600), sa = scheduleAt(cfg.day, cfg.nDay, 9 * 3600);
   assert(near(sp.v[0], 100) && near(sp.v[2], 80) && near(sn.v[1], 0.3f) && near(sn.v[0], 0) && near(sa.v[1], 0.3f));
   assert(baseSource(false, TIME_FALLBACK_MS * 10, 0) == BASE_LAST && baseSource(true, 0, 0) == BASE_LAST);
 
-  // fan: 0 = off, otherwise at least FAN_SPIN_MIN; forced wins except over the failsafe
+  // fan: 0 = off, otherwise at least cfg.fanMinOn; forced wins except over the failsafe
   assert(fanPctFor(FAN_AUTO, 0, 0, -1, false) == 0 && fanPctFor(FAN_AUTO, 30, 0, -1, false) == 0);
   assert(fanPctFor(FAN_AUTO, 0, 10, -1, false) == 35 && fanPctFor(FAN_AUTO, 0, 55, -1, false) == 55 && fanPctFor(FAN_AUTO, 0, 150, -1, false) == 100);
   assert(fanPctFor(FAN_MARGIN, 20, 50, -1, false) == 70 && fanPctFor(FAN_MARGIN, 60, 70, -1, false) == 100);
@@ -133,7 +134,7 @@ int main() {
   { int c = 0; long long last = 0; const long long H = 3600;
     long long t1[] = {0 * H + 1000, 20 * H + 1000, 40 * H + 1000};
     for (long long t : t1) { c = tripCountNext(c, last, true, t, true); last = t; }
-    assert(c == THERM_LOCK_TRIPS);
+    assert(c == cfg.trips);
     c = 0; last = 0;
     long long t2[] = {1000, 25 * H + 1000, 30 * H + 1000};
     int exp[] = {1, 1, 2};
@@ -145,7 +146,7 @@ int main() {
 
   // history from the broker: before the new samples, no duplicates, oldest dropped
   { const uint32_t T = 1800000000u;
-    auto row = [&](uint32_t i) { return HistRow{T + i * 600, 0, 0, 0, 0, 0, -1, false}; };
+    auto row = [&](uint32_t i) { return HistRow{T + i * 600, {}, 0, 0, -1, false}; };
     HistRow ring[4] = {row(5), row(6)}, old[5] = {row(1), row(2), row(3), row(4), row(5)};
     uint32_t seq = 2; old[3].fx = 99;
     assert(histMerge(ring, 4, seq, old, 5) == 2 && seq == 4);

@@ -1,8 +1,8 @@
-// Turns a profile into firmware/heliarch/profile.h, or says what the firmware cannot do yet.
+// Turns a profile into the configuration the firmware reads at boot, or says what the firmware cannot do yet.
+// The device gets it once with the first flash (profile.h), and later from the app, when a profile is imported.
 import { resolve } from './core.mjs';
 
 const DAY = 86400, NAMES = { light: 'Light', temperature: 'Temperature', fan_rpm: 'Fan speed', fan: 'Fan', cooling: 'Cooling health', rssi: 'Wi-Fi signal', mode: 'Mode', effect: 'Effect', output: 'Light output', log: 'Last event', overheat: 'Overheating', lock: 'Thermal lock', fan_mode: 'Fan mode', fan_margin: 'Fan margin', auto: 'Back to schedule' };
-const MACRO = { light: 'LIGHT', temperature: 'TEMP', fan_rpm: 'FAN_RPM', fan: 'FAN', cooling: 'COOLING', rssi: 'RSSI', mode: 'MODE', effect: 'EFFECT', output: 'OUTPUT', log: 'LOG', overheat: 'TRIP', lock: 'LOCK', fan_mode: 'FAN_MODE', fan_margin: 'FAN_MARGIN', auto: 'AUTO' };
 const EFFECTS = ['clouds', 'rain', 'lightning', 'storm', 'ripple', 'fog'];
 
 // How each kind of light reacts to weather: clouds take more amber than blue, and a flash is mostly cold light.
@@ -21,10 +21,13 @@ export function steps(points, lights) {
   return out;
 }
 
-export function header(profile) {
+// The reef lamp with three channels has an interface of its own; every other device gets the app, built from its profile.
+const UI = { lamp: ['https://madeintaly.github.io/Heliarch-ui/', 'XAQUA_OK'], app: ['https://madeintaly.github.io/Heliarch/device/', 'HELIARCH_OK'] };
+
+export function compile(profile) {
   const p = resolve(profile), err = [], { outputs = [], sensors = [], protections = [], cycles = [], watch = [], cooling } = p, f = p.firmware ?? {};
   const no = (bad, what) => bad && err.push(`firmware: ${what}`);
-  for (const k of ['expanders', 'controls', 'year', 'presets', 'moon']) no(p[k]?.length || (k === 'moon' && p.moon), `${k} not supported yet`);
+  for (const k of ['expanders', 'controls', 'year', 'moon']) no(p[k]?.length || (k === 'moon' && p.moon), `${k} not supported yet`);
   no(p.board.chip === 'esp8266', 'esp8266 not supported yet');
   const lights = outputs.filter((o) => o.role === 'light'), rest = outputs.filter((o) => o.role !== 'light'), fan = rest.find((o) => o.driver === 'tc664');
   no(!lights.length, 'needs at least one light');
@@ -43,70 +46,47 @@ export function header(profile) {
   no(p.effects && EFFECTS.some((e) => !p.effects.includes(e)), 'effects come all together');
   const keys = lights.map((o) => o.key ?? o.id);
   no(new Set(keys.map((k) => k.toLowerCase())).size !== keys.length, 'light keys must differ, ignoring case');
+  no(lights.length > 8, 'at most 8 lights');
   const pts = p.schedule?.points ?? [];
   no(pts.length > 32, 'at most 32 schedule points');
-  no(!pts.length || pts.some((x) => x.for_s || Object.keys(x.values).length !== lights.length || lights.some((o) => typeof x.values[o.id] !== 'number')), 'every schedule point must name every light and nothing else');
+  no(!pts.length || [pts, ...(p.presets ?? []).map((x) => x.points)].flat().some((x) => x.for_s || Object.keys(x.values).length !== lights.length || lights.some((o) => typeof x.values[o.id] !== 'number')), 'every schedule point must name every light and nothing else');
   // A cycle of one step is the acclimation; blackout then recovery is a treatment.
   const acc = cycles.filter((c) => c.steps.length === 1), tr = cycles.filter((c) => c.steps.length === 2);
   no(acc.length !== 1 || acc[0].steps[0].days % 7 || acc[0].steps[0].days > 182 || acc[0].steps[0].from < 5 || acc[0].steps[0].to !== 100, 'needs one acclimation cycle: a single step of 1 to 26 whole weeks, from at least 5 to 100');
   no(tr.length + acc.length !== cycles.length || !tr.length || tr.some(({ steps: [a, b] }) => a.from || a.to || a.shorter_min || b.to !== 100 || (b.shorter_min ?? 0) % 60), 'needs at least one treatment cycle: a step at 0, then one up to 100 with shorter_min in whole hours');
   if (err.length) return { err };
 
-  const q = (x) => JSON.stringify(String(x)), fl = (x) => `${Number.isInteger(x) ? `${x}.0` : x}f`, arr = (a, fn = fl) => `{${a.map(fn).join(', ')}}`;
-  const id = f.topic ?? p.id.replaceAll('-', '_').slice(0, 15), day = steps(pts, lights), { rule, name } = f.timezone ?? { rule: 'UTC0', name: 'UTC' };
-  const text = `// Generated from the profile by tools/heliarch.mjs: do not edit.
+  const sec = (at) => at.split(':').reduce((m, x) => m * 60 + +x, 0) * 60, sorted = [...pts].sort((a, b) => sec(a.at) - sec(b.at));
+  const ui = UI[keys.join() === 'A,B,W' && fan ? 'lamp' : 'app'];
+  const config = {
+    v: 1, id: f.topic ?? p.id.replaceAll('-', '_').slice(0, 15), name: p.name, title: f.title ?? p.name, chip: p.board.chip, maker: f.maker ?? 'Heliarch', host: f.hostname ?? p.id, ap: f.access_point ?? p.id,
+    ui_url: f.ui_url ?? ui[0], ui_ready: f.ui_ready ?? ui[1], mqtt: f.mqtt ?? '', ntp: f.ntp ?? 'time.cloudflare.com', time_url: f.time_url ?? '', tz: f.timezone?.rule ?? 'UTC0', tz_name: f.timezone?.name ?? 'UTC',
+    led: p.board.led ?? -1, pwm_hz: lights[0].freq_hz ?? 1000, max_duty: lights[0].max_duty ?? 100,
+    lights: lights.map((o, i) => ({ pin: o.pin, key: keys[i], id: o.id[0].toUpperCase() + o.id.slice(1), label: o.label, shade: tint(o).shade, ripple: tint(o).ripple, flash: (o.flash ?? tint(o).flash) / 100 })),
+    ...(temp && { i2c: { sda: temp.sda, scl: temp.scl, temp: Number(temp.address ?? 0x48), ...(fan && { fan: Number(fan.address) }) }, thermal: { crit: hot.above, ok: hot.clear, trips: hot.latch_after ?? 1000000 } }),
+    ...(cooling && { cooling: { target: cooling.target, max: cooling.max_target, from: cooling.from, full: cooling.full, min_on: fan.min_on ?? 35 } }),
+    watch: watch.map((w) => ({ pin: w.pin, analog: w.read === 'analog' })),
+    buttons: (p.buttons ?? []).map((b) => b.pin),
+    acclimation: { weeks: acc[0].steps[0].days / 7, start: acc[0].steps[0].from },
+    treatments: tr.map(({ id, steps: [a, b] }) => ({ id, blackout: a.days, recovery: b.days, start: b.from, cut_h: (b.shorter_min ?? 0) / 60 })),
+    names: { ...NAMES, ...f.names },
+    day: steps(pts, lights),
+    fx: sorted.flatMap((x, i) => (x.effect ? [[sec(x.at), (sec(sorted[(i + 1) % sorted.length].at) - sec(x.at) + DAY) % DAY || DAY, x.effect.name, x.effect.intensity ?? 50, x.effect.speed ?? 50]] : []))
+  };
+  // Never stored with the profile, and never read back.
+  const secrets = { ...(f.wifi?.ssid && { ssid: f.wifi.ssid, pass: f.wifi.password }), ...(f.password && { password: f.password }) };
+  return { err, config, secrets };
+}
+
+export function header(profile) {
+  const { err, config, secrets } = compile(profile);
+  if (err.length) return { err };
+  const { firmware: { password, wifi, ...firmware } = {}, ...rest } = profile, kept = { ...rest, ...(Object.keys(firmware).length && { firmware }) };
+  const raw = (x) => `R"json(${JSON.stringify(x)})json"`, macro = (k, v) => `#ifndef ${k}\n#define ${k} ${JSON.stringify(v)}\n#endif`;
+  return { err, text: `// Generated from the profile by tools/heliarch.mjs: do not edit. The first boot copies it into the device's memory, which wins from then on.
 #pragma once
-#include <stdint.h>
-#define P_TOPIC ${q(id)}
-#define P_NAME ${q(p.name)}
-#define P_TITLE ${q(f.title ?? p.name)}
-#define P_CHIP ${q(p.board.chip.toUpperCase().replace(/^(ESP32)(.+)/, '$1-$2'))}
-#define P_MAKER ${q(f.maker ?? 'Heliarch')}
-#define P_HOST ${q(f.hostname ?? p.id)}
-#define P_AP ${q(f.access_point ?? p.id)}
-#define P_UI_URL ${q(f.ui_url ?? '')}
-#define P_UI_READY ${q(f.ui_ready ?? 'HELIARCH_OK')}
-#define P_MQTT ${q(f.mqtt ?? '')}
-#define P_NTP ${q(f.ntp ?? 'time.cloudflare.com')}
-#define P_TIME_URL ${q(f.time_url ?? '')}
-#define P_TZ_RULE ${q(rule)}
-#define P_TZ_NAME ${q(name)}
-${[['WIFI_SSID', f.wifi?.ssid ?? ''], ['WIFI_PASS', f.wifi?.password ?? ''], ...(f.password ? [['AP_PASS', f.password]] : [])].map(([k, v]) => `#ifndef ${k}\n#define ${k} ${q(v)}\n#endif`).join('\n')}
-#define P_KEYS_JS ${q(JSON.stringify(lights.map((o, i) => [keys[i], o.label])))}
-${Object.entries(NAMES).map(([k, v]) => `#define L_${MACRO[k]} ${q(f.names?.[k] ?? v)}`).join('\n')}
-
-static const int NCH = ${lights.length};
-static const int CH[NCH] = ${arr(lights.map((o) => o.pin), String)};
-static const char *const CH_KEY[NCH] = ${arr(keys, q)};
-static const char *const CH_LONG[NCH] = ${arr(lights.map((o) => o.id[0].toUpperCase() + o.id.slice(1)), q)};
-static const char *const CH_LABEL[NCH] = ${arr(lights.map((o) => o.label), q)};
-static const float CH_SHADE[NCH] = ${arr(lights.map((o) => tint(o).shade))};
-static const float CH_RIPPLE[NCH] = ${arr(lights.map((o) => tint(o).ripple))};
-static const float CH_FLASH[NCH] = ${arr(lights.map((o) => (o.flash ?? tint(o).flash) / 100))};
-static const int PWM_HZ = ${lights[0].freq_hz ?? 1000}, MAX_DUTY_PCT = ${lights[0].max_duty ?? 100}, BOARD_LED = ${p.board.led ?? -1};
-
-static const bool HAS_TEMP = ${!!temp}, HAS_FAN = ${!!fan};
-static const int I2C_SDA = ${temp?.sda ?? -1}, I2C_SCL = ${temp?.scl ?? -1}, TEMP_ADDR = ${temp ? temp.address ?? '0x48' : -1}, TC664 = ${fan?.address ?? -1};
-static const float TH_CRIT = ${fl(hot?.above ?? 60)}, TH_OK = ${fl(hot?.clear ?? 45)};
-static const int THERM_LOCK_TRIPS = ${hot?.latch_after ?? 1000000};
-static const float TARGET_DEF = ${fl(cooling?.target ?? 40)}, TARGET_MAX = ${fl(cooling?.max_target ?? 45)}, FAN_T0 = ${fl(cooling?.from ?? 35)}, FAN_T1 = ${fl(cooling?.full ?? 45)};
-static const int FAN_SPIN_MIN = ${fan?.min_on ?? 35};
-
-struct Watch { int pin; bool analog; };
-static const int NWATCH = ${watch.length};
-static const Watch WATCH[NWATCH + 1] = {${watch.map((w) => `{${w.pin}, ${w.read === 'analog'}}, `).join('')}{-1, false}};
-
-static const int ACC_WEEKS = ${acc[0].steps[0].days / 7}, ACC_START = ${acc[0].steps[0].from};
-struct TrProto { int blackout, recovery, recStartPct, cutH; };
-static const int NTR = ${tr.length};
-static const TrProto TR_PROTO[NTR] = {${tr.map(({ steps: [a, b] }) => `{${a.days}, ${b.days}, ${b.from}, ${(b.shorter_min ?? 0) / 60}}`).join(', ')}};
-static const char *const TRN[NTR] = ${arr(tr.map((c) => c.id), q)};
-
-struct Step { uint32_t start, delta; float from[NCH], to[NCH]; };
-static const int DEFAULT_N = ${day.length};
-static const Step DEFAULT_STEPS[DEFAULT_N] = {
-${day.map(([s, d, a, b]) => `  {${s}, ${d}, ${arr(a)}, ${arr(b)}},`).join('\n')}
-};
-`;
-  return { err, text };
+${[macro('WIFI_SSID', secrets.ssid ?? ''), macro('WIFI_PASS', secrets.pass ?? ''), ...(secrets.password ? [macro('AP_PASS', secrets.password)] : [])].join('\n')}
+#define P_CONFIG ${raw(config)}
+#define P_PROFILE ${raw(kept)}
+` };
 }

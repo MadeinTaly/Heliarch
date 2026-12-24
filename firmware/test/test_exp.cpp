@@ -1,4 +1,4 @@
-#include "core.h"
+#include "lamp.h"
 #include <cassert>
 #include <cmath>
 #include <cstdio>
@@ -9,6 +9,7 @@ enum { TR_CYANO, TR_DINO };
 static bool near(float a, float b) { return std::fabs(a - b) < 0.01f; }
 
 int main() {
+  cfg = lamp();
   // civil dates round trip
   long d = civilDays(2026, 12, 13); int y, m, dd; civilFromDays(d, y, m, dd);
   assert(y == 2026 && m == 12 && dd == 13 && civilDays(1970, 1, 1) == 0 && civilDays(2024, 3, 1) - civilDays(2024, 2, 28) == 2);
@@ -28,13 +29,13 @@ int main() {
   assert(cycleDay(resumeStart(101, 105, 115), 115) == 5 && resumeStart(0, 0, 200) == 200 && resumeStart(101, 0, 115) == 101);
 
   // light window: moonlight is not day
-  uint32_t d0, len; litWindow(DEFAULT_STEPS, DEFAULT_N, d0, len);
+  uint32_t d0, len; litWindow(cfg.day, cfg.nDay, d0, len);
   assert(d0 >= 34200 && d0 < 34500 && d0 + len > 71000 && d0 + len <= 73800);
   // without a cut the warp is the identity; with 2 h sunrise is one hour later and sunset one earlier
   assert(warpSec(40000, d0, len, 0) == 40000);
   uint32_t cut = 7200;
-  assert(bright(scheduleAt(DEFAULT_STEPS, DEFAULT_N, warpSec(d0 + 1800, d0, len, cut))) < 10);
-  assert(bright(scheduleAt(DEFAULT_STEPS, DEFAULT_N, warpSec(d0 + len - 1800, d0, len, cut))) < 10);
+  assert(bright(scheduleAt(cfg.day, cfg.nDay, warpSec(d0 + 1800, d0, len, cut))) < 10);
+  assert(bright(scheduleAt(cfg.day, cfg.nDay, warpSec(d0 + len - 1800, d0, len, cut))) < 10);
   assert(warpSec(d0 + 3600, d0, len, cut) == d0 && warpSec(d0 + len - 3600 - 1, d0, len, cut) >= d0 + len - 2);
   assert(warpSec(3 * 3600, d0, len, cut) == 3 * 3600);
   assert((long)warpSec(d0 + len / 2, d0, len, cut) - (long)(d0 + len / 2) < 2);

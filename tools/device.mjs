@@ -95,10 +95,19 @@ export function createDevice(source, { now = () => new Date(), day = () => null 
     }
   }
 
+  // The profile as it runs now: with the day and the thresholds changed since it was loaded.
+  function current() {
+    const { firmware: { wifi, password, ...firmware } = {}, ...rest } = source, at = (c, k) => thresholds[`${c.id}_${k}`];
+    return {
+      ...rest, ...(source.schedule && { schedule: { points } }), ...(Object.keys(firmware).length && { firmware }),
+      ...(controls.length && { controls: source.controls.map((c) => ({ ...c, low: at(c, 'low'), high: at(c, 'high'), ...(c.night && { night: { ...c.night, ...(c.night.low !== undefined && { low: at(c, 'night_low'), high: at(c, 'night_high') }) } }) })) })
+    };
+  }
   const routes = {
     'GET /api/device': () => device,
     'GET /api/state': state,
     'GET /api/schedule': () => ({ points }),
+    'GET /api/profile': () => ({ configured: true, simulated: true, fw: device.fw, chip: profile.board.chip, revert: false, profile: current() }),
     'POST /api/fields': (b) => { write(b); return { ok: true }; },
     'POST /api/auto': (b) => {
       if (b.outputs) for (const id of b.outputs) delete manual[id]; else { manual = {}; set.mode = 'auto'; }

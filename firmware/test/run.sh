@@ -3,9 +3,9 @@
 set -e
 cd "$(dirname "$0")/../.."
 out=$(mktemp -d); trap 'rm -rf "$out"' EXIT
-node tools/heliarch.mjs header profiles/lamp-tc664.yaml > "$out/profile.h"
+node firmware/test/fixture.mjs profiles/lamp-tc664.yaml > "$out/lamp.h"
 cp firmware/heliarch/core.h "$out"
-for t in core exp fx; do
+for t in core exp fx config; do
   ${CXX:-g++} -std=c++17 -O1 -UNDEBUG -I "$out" "firmware/test/test_$t.cpp" -o "$out/$t"
   "$out/$t"
 done

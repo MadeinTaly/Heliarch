@@ -1,21 +1,58 @@
-// Pure logic, no Arduino: it compiles and is tested on a computer. profile.h is generated from the YAML profile.
+// Pure logic, no Arduino: it compiles and is tested on a computer. What belongs to one device is in cfg, read at boot.
 #pragma once
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 #include <math.h>
-#include "profile.h"
+#include <initializer_list>
 
-struct Color { float v[NCH]; };
-inline Color scaled(Color c, float k) { for (float &x : c.v) x *= k; return c; }
-
-// Step comes from profile.h: start and delta in local seconds, colours 0..100. It is also the format saved in memory.
 static const uint32_t DAY = 86400;
+static const int MAXCH = 8, MAX_STEPS = 64, MAX_FX = 32, MAX_WATCH = 16, MAX_BUTTONS = 4, MAX_TR = 4;
+
+// Channels the device does not have stay at 0.
+struct Color { float v[MAXCH] = {}; };
+inline Color scaled(Color c, float k) { for (float &x : c.v) x *= k; return c; }
+struct Step { uint32_t start, delta; float from[MAXCH] = {}, to[MAXCH] = {}; };  // start and delta in local seconds, colours 0..100
+struct FxWin { uint32_t start, len; uint8_t id, intensity, speed; };             // effect window of the schedule
+
+enum FxId { FX_CLOUDS, FX_RAIN, FX_LIGHTNING, FX_STORM, FX_RIPPLE, FX_FOG, FX_COUNT,
+            FX_MOON = FX_COUNT };  // not an animated effect: a factor on the base of the "moon" slot
+static const char *const FXN[] = {"clouds", "rain", "lightning", "storm", "ripple", "fog", "moon"};
+inline int fxId(const char *n) { for (int i = 0; i <= FX_MOON; i++) if (!strcmp(n, FXN[i])) return i; return -1; }
+
+// ---------- configuration ----------
+struct Light { int pin; char key[32], id[32], label[64]; float shade, ripple, flash; };  // shade, ripple, flash: how much weather moves it
+struct Watch { int pin; bool analog; };
+struct TrProto { char id[32]; int blackout, recovery, recStartPct, cutH; };
+enum NameId { N_LIGHT, N_TEMP, N_FAN_RPM, N_FAN, N_COOLING, N_RSSI, N_MODE, N_EFFECT, N_OUTPUT, N_LOG, N_TRIP, N_LOCK, N_FAN_MODE, N_FAN_MARGIN, N_AUTO, N_NAMES };
+static const char *const NAME_KEYS[N_NAMES] = {"light", "temperature", "fan_rpm", "fan", "cooling", "rssi", "mode", "effect", "output", "log", "overheat", "lock", "fan_mode", "fan_margin", "auto"};
+// The initial values are those of a device that is not configured: no pin, no sensor, no light.
+struct Config {
+  int n = 0;  // lights; 0 = not configured
+  Light light[MAXCH] = {};
+  char id[16] = "", name[64] = "", title[64] = "Heliarch", chip[16] = "", maker[64] = "", host[32] = "heliarch", ap[32] = "Heliarch";
+  char uiUrl[121] = "", uiReady[32] = "", mqtt[121] = "", ntp[121] = "time.cloudflare.com", timeUrl[121] = "", tz[64] = "UTC0", tzName[48] = "UTC";
+  char names[N_NAMES][64] = {};
+  int led = -1, pwmHz = 1000, maxDuty = 100;
+  bool hasTemp = false, hasFan = false;
+  int sda = -1, scl = -1, tempAddr = -1, fanAddr = -1;
+  float crit = 60, ok = 45, target = 40, targetMax = 45, fanT0 = 35, fanT1 = 45;
+  int trips = 1000000, fanMinOn = 35;
+  int nWatch = 0, nButtons = 0, buttons[MAX_BUTTONS] = {};
+  Watch watch[MAX_WATCH] = {};
+  int accWeeks = 4, accStart = 30, nTr = 0;
+  TrProto tr[MAX_TR] = {};
+  int nDay = 0, nFx = 0;
+  Step day[MAX_STEPS] = {};
+  FxWin fx[MAX_FX] = {};
+};
+inline Config cfg;  // never changes after boot: a new one is saved and applies at the restart
 
 // Linear ramp per channel.
 inline Color lerpStep(const Step &s, float t) {
   Color c;
-  for (int k = 0; k < NCH; k++) c.v[k] = s.from[k] + (s.to[k] - s.from[k]) * t;
+  for (int k = 0; k < cfg.n; k++) c.v[k] = s.from[k] + (s.to[k] - s.from[k]) * t;
   return c;
 }
 
@@ -62,7 +99,7 @@ inline Color scheduleAt(const Step *s, int n, uint32_t sec) {
 }
 
 // A point means "at `at`, ramp to `c` in `ramp` seconds, then hold until the next point".
-struct Point { uint32_t at, ramp; float c[NCH]; };
+struct Point { uint32_t at, ramp; float c[MAXCH] = {}; };
 
 // Turns points (any order) into steps: ramp from the previous point's colour, then hold. Returns the number of steps.
 inline int pointsToSteps(Point *p, int n, Step *out, int maxOut) {
@@ -73,8 +110,8 @@ inline int pointsToSteps(Point *p, int n, Step *out, int maxOut) {
     uint32_t dur = n == 1 ? DAY : (next.at + DAY - cur.at) % DAY;
     if (!dur) dur = DAY;
     uint32_t r = cur.ramp < dur ? cur.ramp : dur;
-    if (r) { Step s{cur.at % DAY, r, {}, {}}; for (int c = 0; c < NCH; c++) { s.from[c] = prev.c[c]; s.to[c] = cur.c[c]; } out[k++] = s; }
-    if (dur > r) { Step s{(cur.at + r) % DAY, dur - r, {}, {}}; for (int c = 0; c < NCH; c++) s.from[c] = s.to[c] = cur.c[c]; out[k++] = s; }
+    if (r) { Step s{cur.at % DAY, r, {}, {}}; for (int c = 0; c < cfg.n; c++) { s.from[c] = prev.c[c]; s.to[c] = cur.c[c]; } out[k++] = s; }
+    if (dur > r) { Step s{(cur.at + r) % DAY, dur - r, {}, {}}; for (int c = 0; c < cfg.n; c++) s.from[c] = s.to[c] = cur.c[c]; out[k++] = s; }
   }
   return k;
 }
@@ -97,6 +134,124 @@ inline bool tzRuleOk(const char *s) {
 }
 inline bool tzNameOk(const char *s) { return tzCharsOk(s, "/_+-", 47); }
 
+// ---------- validation of a configuration ----------
+// Same pins as boards.json. never: flash, USB or missing, touching them can stop the chip from booting. boot: strapping and
+// console, fine for a board LED, a button or a watched pin, not for a light. inputOnly has no pull-up either.
+struct ChipPins { const char *name; int max, pwm; uint64_t never, boot, inputOnly; };
+constexpr uint64_t pinSet(std::initializer_list<int> l) { uint64_t m = 0; for (int p : l) m |= 1ULL << p; return m; }
+static constexpr ChipPins CHIPS[] = {
+  {"esp32", 39, 16, pinSet({6, 7, 8, 9, 10, 11, 20, 24, 28, 29, 30, 31}), pinSet({0, 1, 2, 3, 5, 12, 15}), pinSet({34, 35, 36, 37, 38, 39})},
+  {"esp32s2", 46, 8, pinSet({19, 20, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32}), pinSet({0, 45, 46}), pinSet({46})},
+  {"esp32s3", 48, 8, pinSet({19, 20, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32}), pinSet({0, 3, 45, 46}), 0},
+  {"esp32c3", 21, 6, pinSet({11, 12, 13, 14, 15, 16, 17, 18, 19}), pinSet({2, 8, 9}), 0},
+  {"esp32c6", 30, 6, pinSet({12, 13, 24, 25, 26, 27, 28, 29, 30}), pinSet({4, 5, 8, 9, 15}), 0},
+};
+inline const ChipPins *chipPins(const char *name) { for (const ChipPins &c : CHIPS) if (!strcmp(c.name, name)) return &c; return nullptr; }
+inline bool pinReadable(const ChipPins &c, int pin) { return pin >= 0 && pin <= c.max && !(c.never >> pin & 1); }
+inline bool pinPullUp(const ChipPins &c, int pin) { return pinReadable(c, pin) && !(c.inputOnly >> pin & 1); }
+inline bool pinDrivable(const ChipPins &c, int pin) { return pinPullUp(c, pin) && !(c.boot >> pin & 1); }
+
+inline bool within(float x, float lo, float hi) { return x >= lo && x <= hi; }  // false for NaN too
+// These end up in HTML, JS and JSON unescaped: no quotes, backslashes, <>, spaces.
+inline bool plainText(const char *s) {
+  if (strlen(s) > 120) return false;
+  for (; *s; s++) if ((uint8_t)*s <= ' ' || strchr("\"'\\<>", *s)) return false;
+  return true;
+}
+inline bool startsWith(const char *s, const char *head) { return !strncmp(s, head, strlen(head)); }
+inline bool uiUrlOk(const char *s) { return plainText(s) && (startsWith(s, "http://") || startsWith(s, "https://")) && s[strlen(s) - 1] == '/'; }
+// Names and labels end up there as well, but may hold spaces, accents and apostrophes: they never sit inside single quotes.
+inline bool labelOk(const char *s) {
+  if (!*s) return false;
+  for (; *s; s++) if ((uint8_t)*s < ' ' || strchr("\"\\<>", *s)) return false;
+  return true;
+}
+// A letter, then letters, digits and `extra`.
+inline bool wordOk(const char *s, bool upper, const char *extra) {
+  auto letter = [&](char c) { return (c >= 'a' && c <= 'z') || (upper && c >= 'A' && c <= 'Z'); };
+  if (!letter(*s)) return false;
+  for (; *s; s++) if (!letter(*s) && !(*s >= '0' && *s <= '9') && !strchr(extra, *s)) return false;
+  return true;
+}
+
+// What is wrong with a configuration for this chip, or nullptr. Lengths are already within the fields.
+inline const char *configError(const Config &c, const char *chip) {
+  const ChipPins *p = chipPins(chip);
+  if (!p) return "chip: not supported";
+  if (strcmp(c.chip, chip)) return "chip: this configuration is for another chip";
+  if (!wordOk(c.id, false, "_-")) return "id: lower case letters, digits, _ and -";
+  if (!wordOk(c.host, false, "-")) return "host: lower case letters, digits and -";
+  if (!labelOk(c.name) || !labelOk(c.title) || !labelOk(c.maker) || !labelOk(c.ap)) return "name, title, maker, ap: required, without quotes, backslashes or <>";
+  for (const char *n : c.names) if (!labelOk(n)) return "names: all required, without quotes, backslashes or <>";
+  if (!uiUrlOk(c.uiUrl)) return "ui_url: http(s)://.../";
+  if (!wordOk(c.uiReady + strspn(c.uiReady, "_"), true, "_")) return "ui_ready: not a JavaScript name";
+  if (*c.mqtt && !(plainText(c.mqtt) && startsWith(c.mqtt, "mqtt://"))) return "mqtt: mqtt://host:port or empty";
+  if (!*c.ntp || !plainText(c.ntp)) return "ntp: host name required";
+  if (*c.timeUrl && !(plainText(c.timeUrl) && startsWith(c.timeUrl, "http://"))) return "time_url: http://... or empty";
+  if (!tzRuleOk(c.tz) || !tzNameOk(c.tzName)) return "tz: POSIX rule with IANA tz_name";
+  if (!within(c.pwmHz, 100, 4800)) return "pwm_hz 100..4800";
+  if (!within(c.maxDuty, 1, 100)) return "max_duty 1..100";
+
+  uint64_t used = 0;
+  auto taken = [&](int pin) { const bool t = used >> pin & 1; used |= 1ULL << pin; return t; };
+  if (c.n < 1 || c.n > MAXCH || c.n > p->pwm) return "lights: at least 1, at most 8 and no more than the PWM channels of the chip";
+  for (int i = 0; i < c.n; i++) {
+    const Light &l = c.light[i];
+    if (!pinDrivable(*p, l.pin)) return "lights: pin not usable on this chip";
+    if (taken(l.pin)) return "lights: pin already used";
+    if (!wordOk(l.key, true, "_") || !wordOk(l.id, true, "_")) return "lights: key and id take letters, digits and _";
+    for (const char *k : {"P", "at", "fx", "ramp_min"}) if (!strcmp(l.key, k)) return "lights: key reserved by the schedule";
+    for (int j = 0; j < i; j++) if (!strcasecmp(l.key, c.light[j].key) || !strcasecmp(l.id, c.light[j].id)) return "lights: key and id must differ, ignoring case";
+    if (!labelOk(l.label)) return "lights: label required, without quotes, backslashes or <>";
+    if (!within(l.shade, 0, 2) || !within(l.ripple, 0, 2) || !within(l.flash, 0, 1)) return "lights: shade and ripple 0..2, flash 0..1";
+  }
+  if (c.hasFan && !c.hasTemp) return "i2c: a fan needs the temperature sensor";
+  if (c.hasTemp) {
+    if (!pinDrivable(*p, c.sda) || !pinDrivable(*p, c.scl)) return "i2c: pin not usable on this chip";
+    if (taken(c.sda) || taken(c.scl)) return "i2c: pin already used";
+    if (!within(c.tempAddr, 0x08, 0x77) || (c.hasFan && (!within(c.fanAddr, 0x08, 0x77) || c.fanAddr == c.tempAddr))) return "i2c: addresses 8..119, different";
+    if (!within(c.crit, 1, 85) || !within(c.ok, 0, 85) || c.ok >= c.crit) return "thermal: expected ok < crit <= 85";
+    if (!within(c.trips, 1, 1000000)) return "thermal: trips at least 1";
+  }
+  if (c.hasFan) {
+    if (!within(c.target, 20, 80) || !within(c.targetMax, 20, 80) || !within(c.fanT0, 20, 68) || !within(c.fanT1, 22, 70)) return "cooling: target and max 20..80, from 20..68, full 22..70";
+    if (c.target > c.targetMax || c.targetMax >= c.crit || c.fanT1 < c.fanT0 + 2) return "cooling: expected target <= max < crit, and full at least 2 above from";
+    if (!within(c.fanMinOn, 1, 100)) return "cooling: min_on 1..100";
+  }
+  for (int i = 0; i < c.nWatch; i++) {
+    if (!pinReadable(*p, c.watch[i].pin)) return "watch: pin not usable on this chip";
+    if (taken(c.watch[i].pin)) return "watch: pin already used";
+  }
+  for (int i = 0; i < c.nButtons; i++) {
+    if (!pinPullUp(*p, c.buttons[i])) return "buttons: a pin with a pull-up is needed";
+    if (taken(c.buttons[i])) return "buttons: pin already used";
+  }
+  if (c.led != -1) {
+    if (!pinPullUp(*p, c.led)) return "led: pin not usable on this chip";
+    if (taken(c.led)) return "led: pin already used";
+  }
+
+  if (!within(c.accWeeks, 1, 26) || !within(c.accStart, 5, 100)) return "acclimation: weeks 1..26, start 5..100";
+  if (c.nTr < 1 || c.nTr > MAX_TR) return "treatments: 1 to 4";
+  for (int i = 0; i < c.nTr; i++) {
+    const TrProto &t = c.tr[i];
+    if (!wordOk(t.id, false, "_")) return "treatments: id takes lower case letters, digits and _";
+    for (int j = 0; j < i; j++) if (!strcmp(t.id, c.tr[j].id)) return "treatments: repeated id";
+    if (!within(t.blackout, 1, 365) || !within(t.recovery, 1, 365) || !within(t.recStartPct, 0, 100) || !within(t.cutH, 0, 12)) return "treatments: blackout and recovery 1..365 days, start 0..100, cut_h 0..12";
+  }
+  if (c.nDay < 1 || c.nDay > MAX_STEPS) return "day: 1 to 64 steps";
+  for (int i = 0; i < c.nDay; i++) {
+    const Step &s = c.day[i];
+    if (s.start >= DAY || s.delta > DAY) return "day: times within 24 hours";
+    for (int k = 0; k < c.n; k++) if (!within(s.from[k], 0, 100) || !within(s.to[k], 0, 100)) return "day: values 0..100";
+  }
+  for (int i = 0; i < c.nFx; i++) {
+    const FxWin &f = c.fx[i];
+    if (f.start >= DAY || !f.len || f.len > DAY || f.id > FX_MOON || f.intensity > 100 || f.speed > 100) return "fx: times within 24 hours, intensity and speed 0..100";
+  }
+  return nullptr;
+}
+
 // Civil days since 1970.
 inline long civilDays(int y, int m, int d) {
   y -= m <= 2;
@@ -118,9 +273,6 @@ inline long long httpDateToEpoch(const char *d) {
 
 // ---------- effects ----------
 // A layer over the base. Deterministic (seed + time): same input, same light, so it can be tested.
-enum FxId { FX_CLOUDS, FX_RAIN, FX_LIGHTNING, FX_STORM, FX_RIPPLE, FX_FOG, FX_COUNT,
-            FX_MOON = FX_COUNT };  // not an animated effect: a factor on the base of the "moon" slot
-
 // Moon phase: age in days since the reference new moon (2000-01-06 18:14 UTC).
 static const double SYNODIC = 29.530588853;
 inline double moonAge(long long epoch) {
@@ -178,7 +330,7 @@ inline float cloudShade(uint32_t seed, uint32_t ms, float cover, int sp) {
   return 1 - open;
 }
 inline Color shadeSky(Color b, float dim) {  // under clouds less light gets through, and it is cooler
-  for (int c = 0; c < NCH; c++) b.v[c] *= 1 - fminf(1, dim * CH_SHADE[c]);
+  for (int c = 0; c < cfg.n; c++) b.v[c] *= 1 - fminf(1, dim * cfg.light[c].shade);
   return b;
 }
 inline Color fxClouds(Color b, uint32_t seed, uint32_t ms, int in, int sp) {
@@ -205,7 +357,7 @@ inline Color fxRipple(Color b, uint32_t seed, uint32_t ms, int in, int sp) {
   float glint = (expf(2 * s / 3) - 0.1353f) / 7.2538f;  // 0..1, almost always low, narrow peaks
   float swell = 0.6f + 0.4f * vnoise(seed + 21, ms, (uint32_t)(9000 * K));
   float a = (0.08f + 0.3f * in / 100) * swell * (1 - glint);
-  for (int c = 0; c < NCH; c++) b.v[c] *= 1 - a * CH_RIPPLE[c];
+  for (int c = 0; c < cfg.n; c++) b.v[c] *= 1 - a * cfg.light[c].ripple;
   return b;
 }
 // Banks that pass in minutes: they dim and blend the colours. It lifts in the last 30% of the duration.
@@ -214,10 +366,11 @@ inline Color fxFog(Color b, uint32_t seed, uint32_t ms, int in, int sp, float ph
   float bank = vnoise(seed + 31, ms, (uint32_t)(75000 * K)) * 0.7f + vnoise(seed + 32, ms, (uint32_t)(23000 * K)) * 0.3f;
   float d = (0.25f + 0.75f * smooth((bank - 0.15f) / 0.7f)) * (0.35f + 0.65f * in / 100) * (1 - smooth((phase - 0.7f) / 0.3f));
   float m = 0;
-  for (float x : b.v) m += x;
-  m /= NCH;
+  if (!cfg.n) return b;
+  for (int c = 0; c < cfg.n; c++) m += b.v[c];
+  m /= cfg.n;
   const float k = 0.75f * d, dim = 1 - 0.5f * d;
-  for (float &x : b.v) x = lerpf(x, m, k) * dim;
+  for (int c = 0; c < cfg.n; c++) b.v[c] = lerpf(b.v[c], m, k) * dim;
   return b;
 }
 // Lightning: time is split into windows of win ms; each may hold one strike, in groups. At least 4 s between strikes.
@@ -287,15 +440,35 @@ inline FxOut applyFx(int id, Color base, uint32_t seed, uint32_t ms, int in, int
     }
     default: break;
   }
-  for (int i = 0; i < NCH; i++) { float v = lerpf(base.v[i], e.v[i], mix); o.c.v[i] = v < 0 ? 0 : v > 100 ? 100 : v; }
+  for (int i = 0; i < cfg.n; i++) { float v = lerpf(base.v[i], e.v[i], mix); o.c.v[i] = v < 0 ? 0 : v > 100 ? 100 : v; }
   if (o.flash) o.flashPeak *= mix;
   return o;
 }
 // The strike adds to the light already there, up to the cap: even a distant glow is visible by day.
 inline float flashDuty(float duty, float peak, float top) { return top > duty ? duty + (top - duty) * peak : duty; }
 
+// ---------- formats kept in memory and on the broker ----------
+// They hold the real channels only, with the layout of the structs of a build for `n` channels: a lamp updated from an
+// older version finds its schedule and its history. Colours are the first n floats of Color.
+inline size_t stepSize(int n) { return 8 + 8 * n; }
+inline size_t packSteps(const Step *s, int count, int n, uint8_t *out) {
+  for (int i = 0; i < count; i++) {
+    memcpy(out, &s[i].start, 4); memcpy(out + 4, &s[i].delta, 4);
+    memcpy(out + 8, s[i].from, 4 * n); memcpy(out + 8 + 4 * n, s[i].to, 4 * n);
+    out += stepSize(n);
+  }
+  return count * stepSize(n);
+}
+inline void unpackSteps(const uint8_t *in, int count, int n, Step *s) {
+  for (int i = 0; i < count; i++, in += stepSize(n)) {
+    s[i] = Step{};
+    memcpy(&s[i].start, in, 4); memcpy(&s[i].delta, in + 4, 4);
+    memcpy(s[i].from, in + 8, 4 * n); memcpy(s[i].to, in + 8 + 4 * n, 4 * n);
+  }
+}
+
 // ---------- fan ----------
-// need = max(temperature, calibrated model or light): 0 = the fan may stay off. Below FAN_SPIN_MIN it does not spin reliably:
+// need = max(temperature, calibrated model or light): 0 = the fan may stay off. Below cfg.fanMinOn it does not spin reliably:
 // either off or at least that.
 enum FanMode { FAN_AUTO = 0, FAN_MARGIN = 1 };
 // forced: -1 none, 0..100 imposed value (calibration only). failsafe (too hot / silent sensor) wins over everything.
@@ -303,7 +476,7 @@ inline int fanPctFor(int mode, int margin, int need, int forced, bool failsafe) 
   if (failsafe) return 100;
   int p = forced >= 0 ? forced : mode == FAN_MARGIN ? need + margin : need;
   if (p <= 0) return 0;
-  return p < FAN_SPIN_MIN ? FAN_SPIN_MIN : p > 100 ? 100 : p;
+  return p < cfg.fanMinOn ? cfg.fanMinOn : p > 100 ? 100 : p;
 }
 
 // TC664 duty register (0..15 = 30..100%): 35% = register 1 (34.7%); never more than 0.5% below.
@@ -370,7 +543,7 @@ inline void civilFromDays(long z, int &y, int &m, int &d) {
   d = (int)(doy - (153 * mp + 2) / 5 + 1); m = (int)(mp < 10 ? mp + 3 : mp - 9); y = (int)(yoe + era * 400 + (m <= 2));
 }
 
-inline int trTotal(int type) { return TR_PROTO[type].blackout + TR_PROTO[type].recovery; }
+inline int trTotal(int type) { return cfg.tr[type].blackout + cfg.tr[type].recovery; }
 
 // Start when a cycle is re-enabled: it resumes from the day it stopped (paused days do not count); never started = today.
 inline long resumeStart(long start, long pause, long today) { return !start ? today : pause ? start + (today - pause) : start; }
@@ -385,9 +558,9 @@ inline float accFactor(int weeks, int startPct, int day) {
   return sp + (1 - sp) * t;
 }
 enum TrPhase { TR_BLACKOUT, TR_RECOVERY, TR_DONE };
-inline int trPhase(int type, int day) { const TrProto &p = TR_PROTO[type]; return day <= p.blackout ? TR_BLACKOUT : day <= trTotal(type) ? TR_RECOVERY : TR_DONE; }
+inline int trPhase(int type, int day) { const TrProto &p = cfg.tr[type]; return day <= p.blackout ? TR_BLACKOUT : day <= trTotal(type) ? TR_RECOVERY : TR_DONE; }
 inline float trFactor(int type, int day) {
-  const TrProto &p = TR_PROTO[type];
+  const TrProto &p = cfg.tr[type];
   int ph = trPhase(type, day);
   if (ph == TR_BLACKOUT) return 0;
   if (ph == TR_DONE) return 1;
@@ -396,7 +569,7 @@ inline float trFactor(int type, int day) {
 }
 // Seconds of photoperiod removed today: full on the first day of recovery, zero on the last (recovery only).
 inline uint32_t trCutSec(int type, int day) {
-  const TrProto &p = TR_PROTO[type];
+  const TrProto &p = cfg.tr[type];
   if (trPhase(type, day) != TR_RECOVERY) return 0;
   float t = p.recovery > 1 ? (float)(day - p.blackout - 1) / (p.recovery - 1) : 0;
   return (uint32_t)(p.cutH * 3600 * (1 - t));
@@ -438,8 +611,19 @@ inline uint32_t warpSec(uint32_t sec, uint32_t d0, uint32_t len, uint32_t cut) {
 }
 
 // ---------- history ----------
-struct HistRow { uint32_t at; uint16_t v10[NCH]; int16_t t10, rpm; int8_t fx; bool manual; };
+struct HistRow { uint32_t at; uint16_t v10[MAXCH]; int16_t t10, rpm; int8_t fx; bool manual; };
 static const int16_t HIST_NONE = INT16_MIN;
+inline size_t histSize(int n) { return (4 + 2 * n + 6 + 3) & ~3; }  // rounded up as the compiler did
+inline void packHist(const HistRow &h, int n, uint8_t *b) {
+  memset(b, 0, histSize(n));
+  memcpy(b, &h.at, 4); memcpy(b + 4, h.v10, 2 * n); b += 4 + 2 * n;
+  memcpy(b, &h.t10, 2); memcpy(b + 2, &h.rpm, 2); b[4] = (uint8_t)h.fx; b[5] = h.manual;
+}
+inline void unpackHist(const uint8_t *b, int n, HistRow &h) {
+  h = HistRow{};
+  memcpy(&h.at, b, 4); memcpy(h.v10, b + 4, 2 * n); b += 4 + 2 * n;
+  memcpy(&h.t10, b, 2); memcpy(&h.rpm, b + 2, 2); h.fx = (int8_t)b[4]; h.manual = b[5];
+}
 // Puts old samples (in time order) before those collected since this boot; keeps the most recent.
 // Valid only until the ring has wrapped. Returns how many it added; senseless data = 0.
 inline int histMerge(HistRow *ring, int cap, uint32_t &seq, HistRow *old, int n) {
@@ -454,4 +638,19 @@ inline int histMerge(HistRow *ring, int cap, uint32_t &seq, HistRow *old, int n)
   memcpy(ring, old + n - k, k * sizeof(HistRow));
   seq += k;
   return k;
+}
+
+// ---------- buttons ----------
+// Pressed = low. One that is low since boot counts only after a release: a wire to ground must not restart the lamp for ever.
+enum Press { PRESS_NONE, PRESS_SHORT, PRESS_LONG };
+struct Button { bool raw = true, down = true, armed = false; uint32_t rawAt = 0, downAt = 0; };
+inline Press buttonStep(Button &b, bool low, uint32_t now) {
+  if (low != b.raw) { b.raw = low; b.rawAt = now; }
+  if (b.raw != b.down && now - b.rawAt >= 30) {
+    b.down = b.raw;
+    if (b.down) b.downAt = b.rawAt;
+    else { const bool quick = b.armed && b.rawAt - b.downAt < 1000; b.armed = true; return quick ? PRESS_SHORT : PRESS_NONE; }
+  }
+  if (b.down && b.armed && now - b.downAt >= 10000) { b.armed = false; return PRESS_LONG; }
+  return PRESS_NONE;
 }

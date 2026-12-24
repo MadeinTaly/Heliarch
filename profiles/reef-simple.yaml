@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=../profile.schema.json
+# The smallest reef light: an ESP32-C3 SuperMini, three dimmable drivers, no sensor and no fan. A good first device.
+heliarch: 1
+id: reef-simple
+name: Simple reef light
+kind: marine
+board: {model: esp32-c3-supermini}
+# A dimmable driver, or a MOSFET, for each channel. Check what yours does when the pin floats, before connecting it.
+channels:
+  - {pin: 0, color: royal blue, name: Blue}
+  - {pin: 1, color: cold white, name: White}
+  - {pin: 3, color: violet}
+schedule:
+  points:
+    - {at: "10:00", name: Sunrise, values: {blue: 20, white: 0, violet: 15}, ramp_min: 30}
+    - {at: "13:00", name: Daylight, values: {blue: 80, white: 45, violet: 70}, ramp_min: 180}
+    - {at: "17:00", name: Afternoon, values: {blue: 80, white: 45, violet: 70}}
+    - {at: "20:00", name: Sunset, values: {blue: 15, white: 0, violet: 10}, ramp_min: 150}
+    - {at: "21:00", name: Night, values: {blue: 0, white: 0, violet: 0}, ramp_min: 45}
+effects: [clouds, rain, lightning, storm, ripple, fog]
+cycles:
+  - {id: acclimation, label: Coral acclimation, steps: [{days: 28, from: 40, to: 100}]}
+  - {id: blackout, label: Algae blackout, steps: [{days: 3, from: 0, to: 0}, {days: 7, from: 40, to: 100}]}

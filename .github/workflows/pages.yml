@@ -2,6 +2,7 @@ name: pages
 on:
   push:
     branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
   pages: write
@@ -20,6 +21,9 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run site
+      - name: Firmware of the latest release
+        run: gh release download --pattern 'heliarch-*.bin' --pattern latest.json --dir dist/firmware || echo 'no release yet'
+        env: { GH_TOKEN: '${{ github.token }}' }
       - uses: actions/upload-pages-artifact@v3
         with: { path: dist }
       - id: deploy

@@ -1,0 +1,40 @@
+# A tag such as v1.6.0 builds the public images, without any profile or password inside, and publishes them.
+name: release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+  actions: write
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tag is the version of the firmware
+        run: grep -q "#define FW \"${GITHUB_REF_NAME#v}\"" firmware/heliarch/heliarch.ino
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci && npm test && firmware/test/run.sh
+      - uses: arduino/setup-arduino-cli@v2
+      - run: |
+          arduino-cli config init --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32@3.3.7
+          arduino-cli lib install ArduinoJson@7.2.1
+      - run: |
+          rm -f firmware/heliarch/profile.h firmware/heliarch/secrets.h
+          mkdir -p out
+          for t in esp32:FlashMode=dio, esp32s3: esp32c3:CDCOnBoot=cdc,; do
+            chip=${t%%:*}
+            arduino-cli compile --fqbn "esp32:esp32:$chip:${t#*:}PartitionScheme=min_spiffs" --output-dir "build/$chip" firmware/heliarch
+            cp "build/$chip/heliarch.ino.bin" "out/heliarch-${GITHUB_REF_NAME#v}-$chip.bin"
+          done
+          # WLED gives each image 1.5 MB on a 4 MB ESP32: above that it could not be installed over it.
+          test "$(stat -c %s out/*-esp32.bin)" -lt 1572864
+          node tools/release.mjs out "${GITHUB_REF_NAME#v}" "https://github.com/$GITHUB_REPOSITORY/releases/tag/$GITHUB_REF_NAME"
+      - run: gh release create "$GITHUB_REF_NAME" out/* --title "$GITHUB_REF_NAME" --generate-notes
+        env: { GH_TOKEN: '${{ github.token }}' }
+      # The site carries a copy: browsers may read files from Pages, not from a release.
+      - run: gh workflow run pages.yml
+        env: { GH_TOKEN: '${{ github.token }}' }
