@@ -68,7 +68,7 @@ window.XA = {
 async function main() {
   fs.rmSync(OUT, { recursive: true, force: true });
   fs.cpSync(path.join(ROOT, 'public'), OUT, { recursive: true });
-  for (const f of ['marine.svg', 'discus.svg']) fs.copyFileSync(path.join(ROOT, '../brand', f), path.join(OUT, 'icons', f));
+  for (const f of ['marine.svg', 'discus.svg', 'marine', 'discus']) fs.cpSync(path.join(ROOT, '../brand', f), path.join(OUT, 'icons', f), { recursive: true });
   fs.copyFileSync(path.join(__dirname, 'esp-shim.js'), path.join(OUT, 'esp-shim.js'));
   fs.writeFileSync(path.join(OUT, 'xa-compose.js'), bundle());
   execFileSync(process.execPath, [require.resolve('tailwindcss/lib/cli.js'), '-c', path.join(__dirname, 'tailwind.config.js'),

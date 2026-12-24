@@ -1,8 +1,9 @@
 // One table, profile/settings.mjs: the schema, the header of the firmware and the export must agree with it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { SETTINGS, settingsHeader, usual, values, withValues } from '../profile/settings.mjs';
+import { THEMES } from '../web/look.mjs';
 
 const file = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), schema = JSON.parse(file('profile.schema.json'));
 const inSchema = (at) => at.split('.').reduce((s, k) => s.properties[k], schema);
@@ -24,4 +25,7 @@ test('what is back to usual leaves the profile, the time zone stays', () => {
   // A light that says it on its own would contradict the value in use, and the export could not be imported again.
   const own = { outputs: [{ id: 'a', role: 'light', freq_hz: 1000 }, { id: 'b', role: 'light' }, { id: 'fan', role: 'cooling', freq_hz: 25000 }] };
   assert.deepEqual(withValues(own, { pwm_hz: 4000 }), { outputs: [{ id: 'a', role: 'light' }, { id: 'b', role: 'light' }, { id: 'fan', role: 'cooling', freq_hz: 25000 }], lamp: { freq_hz: 4000 } });
+});
+test('every theme with an emblem has its app icon', () => {
+  for (const [theme, { emblem }] of Object.entries(THEMES)) if (emblem) for (const f of [emblem, ...['icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'].map((x) => `${theme}/${x}`)]) assert.ok(existsSync(new URL(`../brand/${f}`, import.meta.url)), f);
 });

@@ -18,4 +18,6 @@ cpSync(`${root}web/lamp/index.html`, `${out}/lamp/index.html`);
 for (const f of ['index.html', 'app.css']) cpSync(`${root}app/${f}`, `${out}/app/${f}`);
 cpSync(`${root}web/fonts`, `${out}/app/fonts`, { recursive: true });
 for (const dir of [out, `${out}/app`]) for (const f of ['icon.svg', 'logo.svg', 'marine.svg', 'discus.svg']) cpSync(`${root}brand/${f}`, `${dir}/${f}`);
+for (const f of ['icon-192.png', 'icon-512.png', 'apple-touch-icon.png']) cpSync(`${root}lamp-ui/public/icons/${f}`, `${out}/app/${f}`);
+for (const theme of ['marine', 'discus']) cpSync(`${root}brand/${theme}`, `${out}/app/${theme}`, { recursive: true });
 cpSync(`${root}profiles`, `${out}/profiles`, { recursive: true });

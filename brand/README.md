@@ -3,6 +3,9 @@
 An H that is also a gateway, with the sun rising through it. One drawing, two files:
 `logo.svg`, transparent, inside dark pages; `icon.svg`, with its background, for app icons, favicons and light pages.
 
+`marine.svg` and `discus.svg` are the emblems of the themes. The folder of each theme holds its app icon, the brand with the emblem in
+front of the sun: `icon.svg` is the drawing, the PNG files are the same at the sizes phones ask for.
+
 | Name | Hex | Use |
 |---|---|---|
 | Night | `#0A1230` | background |

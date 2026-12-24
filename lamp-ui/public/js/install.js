@@ -1,20 +1,23 @@
 'use strict';
 // Manifest generato qui: la pagina vive sull'IP dell'ESP, l'UI su GitHub Pages, e start_url deve stare sull'origine dell'ESP.
 (function () {
-  const base = new URL('../icons/', document.currentScript.src).href;
-  const manifest = {
-    name: xaLook.title(), short_name: xaLook.title(), start_url: location.origin + '/', scope: location.origin + '/',
-    display: 'standalone', background_color: xaLook.bar(), theme_color: xaLook.bar(),
-    icons: [
-      { src: base + 'icon-192.png', sizes: '192x192', type: 'image/png' },
-      { src: base + 'icon-512.png', sizes: '512x512', type: 'image/png' },
-      { src: base + 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
-    ]
-  };
   const link = document.createElement('link');
+  let made = '';
+  function manifest() {
+    const png = (size, more) => ({ src: xaLook.icon('icon-' + size + '.png'), sizes: size + 'x' + size, type: 'image/png', ...more });
+    const text = JSON.stringify({
+      name: xaLook.title(), short_name: xaLook.title(), start_url: location.origin + '/', scope: location.origin + '/',
+      display: 'standalone', background_color: xaLook.bar(), theme_color: xaLook.bar(),
+      icons: [png(192), png(512), png(512, { purpose: 'maskable' })]
+    });
+    if (text === made) return;
+    made = text;
+    link.href = URL.createObjectURL(new Blob([text], { type: 'application/manifest+json' }));
+  }
   link.rel = 'manifest';
-  link.href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' }));
+  manifest();
   document.head.append(link);
+  window.addEventListener('xa:look', manifest);   // nome e tema arrivano dalla lampada, o cambiano nelle opzioni
 
   // Il prompt nativo arriva solo su HTTPS: sull'IP della lampada di solito no, e la home mostra i passi a mano.
   let deferred = null;

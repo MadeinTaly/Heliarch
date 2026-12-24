@@ -9,6 +9,8 @@
   const nick = () => (look.nickname || '').toLocaleUpperCase();
   const title = () => (nick() ? 'Heliarch ' + nick() : 'Heliarch');
 
+  const icon = (f) => icons + (theme() === 'heliarch' ? '' : theme() + '/') + f;   // il marchio col pesce del tema
+
   function show() {
     document.documentElement.dataset.theme = theme();
     document.querySelector('meta[name=theme-color]').content = BARS[theme()];
@@ -20,15 +22,18 @@
       face.hidden = theme() === 'heliarch';
       if (!face.hidden) face.src = icons + theme() + '.svg';
     });
+    [['icon', 'icon.svg'], ['apple-touch-icon', 'apple-touch-icon.png']].forEach(([rel, f]) => { document.querySelector('link[rel=' + rel + ']').href = icon(f); });
+    document.querySelectorAll('.app-icon').forEach((e) => { e.src = icon('icon-192.png'); });
     document.title = page ? title() + ' - ' + page : title();
   }
   window.xaLook = {
-    title, bar: () => BARS[theme()], tank: () => look.tank ?? null,
+    title, icon, bar: () => BARS[theme()], tank: () => look.tank ?? null,
     page(name) { page = name; show(); },
     async load() {
       look = await (await fetch('/api/look')).json();
       try { localStorage.setItem(KEY, JSON.stringify(look)); } catch (e) { /* finestra privata */ }
       show();
+      dispatchEvent(new Event('xa:look'));
       return look;
     }
   };

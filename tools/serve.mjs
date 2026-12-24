@@ -10,12 +10,12 @@ const read = parse(await readFile(process.argv[2] ?? 'profiles/reef-8ch.yaml', '
 const profile = read.tank && !read.board ? { ...parse(await readFile(new URL('../profiles/reef-simple.yaml', import.meta.url), 'utf8')), ...read } : read, errors = check(profile);
 if (errors.length) { console.error(errors.join('\n')); process.exit(1); }
 const device = createDevice(profile), port = Number(process.env.PORT ?? 8787);
-const files = { '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/app.css': ['app.css', 'text/css'], '/icon.svg': ['icon.svg', 'image/svg+xml'], ...Object.fromEntries(['logo', 'marine', 'discus'].map((x) => [`/${x}.svg`, [`${x}.svg`, 'image/svg+xml']])) };
+const TYPES = { svg: 'image/svg+xml', png: 'image/png' }, files = { '/': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/app.css': ['app.css', 'text/css'] };
 createServer(async (req, res) => {
   const { pathname } = new URL(req.url, 'http://localhost'), json = (status, body) => res.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(body));
   try {
     if (!pathname.startsWith('/api/')) {
-      const file = files[pathname] ?? (/^\/fonts\/[\w-]+\.woff2$/.test(pathname) ? [pathname.slice(1), 'font/woff2'] : /^\/scene\/[\w/-]+\.(js|glb|webp)$/.test(pathname) ? [`..${pathname}`, { js: 'text/javascript', glb: 'model/gltf-binary', webp: 'image/webp' }[pathname.split('.').pop()]] : null);
+      const file = files[pathname] ?? (/^\/(\w+\/)?[\w-]+\.(svg|png)$/.test(pathname) ? [pathname.slice(1), TYPES[pathname.split('.').pop()]] : /^\/fonts\/[\w-]+\.woff2$/.test(pathname) ? [pathname.slice(1), 'font/woff2'] : /^\/scene\/[\w/-]+\.(js|glb|webp)$/.test(pathname) ? [`..${pathname}`, { js: 'text/javascript', glb: 'model/gltf-binary', webp: 'image/webp' }[pathname.split('.').pop()]] : null);
       if (!file) return json(404, { error: 'not found' });
       return res.writeHead(200, { 'Content-Type': file[1] }).end(await readFile(new URL(`../dist/app/${file[0]}`, import.meta.url)));
     }
