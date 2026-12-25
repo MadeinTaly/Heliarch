@@ -24,6 +24,21 @@ And the real one: the author's reef under its Heliarch lamp, about an hour apart
 
 All components are optional: any number of light channels, or none, with or without fans, sensors, pumps and heaters.
 
+## Supported lamps
+
+| Lamp | How | State |
+|---|---|---|
+| **Xaqua Utopya**, with a new controller | ESP32-C3 with the Heliarch firmware, inside the lamp | in use every day over the author's reef |
+| **Your own LED lamp** | ESP32, C3 or S3 with the Heliarch firmware | yes, one PWM pin for each channel: see the [boards](#compatible-boards-and-controllers) |
+| **Xaqua Utopya**, with its original firmware | [Commander](https://github.com/MadeinTaly/Heliarch/blob/commander/commander/README.md) | experimental, tried on simulated lamps |
+| **WLED**, white strips with adjustable temperature | Commander | experimental, tried on simulated lamps |
+| **WLED**, RGB strips | Commander | experimental, tried on simulated lamps |
+| **Kessil AP700** | Commander | experimental, tried on simulated lamps |
+| **A lamp its maker abandoned** | a small driver for Commander: there is a [guide](https://github.com/MadeinTaly/Heliarch/blob/commander/skills/heliarch-driver/SKILL.md) | the next one can be yours |
+
+Commander is one page for all the lamps of a house, also those without Heliarch. It is a first experimental version, on the branch `commander`: not over
+animals yet.
+
 ## With Claude Code
 
 The repository is also a skill. Install it, then describe the device to build:
