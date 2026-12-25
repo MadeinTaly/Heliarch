@@ -16,7 +16,7 @@ These are simulated lamps.
 | ESP32 with Heliarch | an ESP32 with the [Heliarch firmware](../firmware/README.md) | **in the lamp** | an early version, reading only |
 | WLED, adjustable white | WLED on a white strip with adjustable temperature | in Commander | no |
 | WLED, colour strip | WLED on an RGB strip | in Commander | no |
-| Xaqua, original firmware | Xaqua Smart Connector | in Commander | no |
+| Xaqua, original firmware | Xaqua Utopya, Smart Connector | in Commander | no |
 | Kessil AP700 | Kessil AP700 | in Commander | **no, experimental** |
 
 **First experimental version: do not use it over animals yet.** It has never controlled a real lamp, only simulated ones. If you try it on a bench, tell how it
