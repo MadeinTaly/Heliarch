@@ -3,6 +3,14 @@
 The manager of the lamps of the house. One page lists them all; choosing one opens Heliarch for it, as if the firmware were
 installed on that lamp. It works for those that have it, and for those you cannot or do not want to open.
 
+![Commander on a computer: the lamps on the left, and on the right the app of the one that is open](../docs/commander.png)
+
+| The day of a lamp, drawn by hand | From the phone |
+|---|---|
+| <img src="../docs/commander-day.png" width="560" alt="The day of a lamp as coloured slots, from sunrise to night"> | <img src="../docs/commander-phone.png" width="380" alt="The list of the lamps, and one of them open, on a phone"> |
+
+These are simulated lamps.
+
 | Type | Lamp | Where the day runs | Tried on a real lamp |
 |---|---|---|---|
 | ESP32 with Heliarch | an ESP32 with the [Heliarch firmware](../firmware/README.md) | **in the lamp** | an early version, reading only |

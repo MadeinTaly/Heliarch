@@ -27,6 +27,8 @@ All components are optional: any number of light channels, or none, with or with
 [Commander](commander/README.md) manages several lamps from one page, also those that keep their own firmware. **Was your lamp abandoned by its maker?**
 [Bring it back](commander/README.md#your-lamp-was-abandoned-by-its-maker).
 
+[![Heliarch Commander with several lamps](docs/commander.png)](commander/README.md)
+
 ## With Claude Code
 
 The repository is also a skill. Install it, then describe the device to build:
