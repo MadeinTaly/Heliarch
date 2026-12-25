@@ -18,6 +18,10 @@ failure. It runs in the browser, in English and Italian.
 
 ![Simulator with a reef tank, its lamp and the control app](docs/preview.png)
 
+And the real one: the author's reef under its Heliarch lamp, about an hour apart on the same afternoon.
+
+![The same reef tank in the afternoon light and in the blue light of the evening](docs/real-tank.jpg)
+
 All components are optional: any number of light channels, or none, with or without fans, sensors, pumps and heaters.
 
 ## With Claude Code
