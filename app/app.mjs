@@ -8,6 +8,7 @@ import { lang, number, setLang, t } from '../web/i18n.mjs';
 import { adopt, fit, FULL, parts, pulseKey, toPoints, toSlots } from '../web/day.mjs';
 import { send } from '../web/update.mjs';
 import { manage } from './manage.mjs';
+import { studio } from './studio.mjs';
 import { apart, dress as wear, picker, THEMES, together } from '../web/look.mjs';
 import '../lamp-ui/public/js/vendor/dayrhythm.min.js';
 
@@ -142,6 +143,11 @@ export async function start(root, request, speak = (l) => { setLang(l); location
     }).catch(() => { box.hidden = true; });
     return box;
   }
+  function tankStudio() {
+    const keep = async (tank) => { if (!await post('/api/tank', { tank: together(tank, device.icon) })) return false; device.tank = tank; picked.set('own'); return true; };
+    const box = studio({ el, t, scenes, lamps, tank: typeof tankOf() === 'object' ? tankOf() : null, start: tankOf(), light: () => habitatState(outputs, state?.fields ?? {}, { flashes: effects.includes('lightning') }), save: device.nickname === undefined ? undefined : keep, choose: picked.set });
+    box.addEventListener('close', () => open('colour'));
+  }
   // Nickname, theme and icon live in the device: whoever opens it sees the same.
   function identity() {
     if (device.nickname === undefined) return [];
@@ -206,7 +212,7 @@ export async function start(root, request, speak = (l) => { setLang(l); location
     },
     colour: () => [
       el('h1', { className: 'page', textContent: t(lamps.length ? 'Colour' : 'Outputs') }),
-      ...(lamps.length ? [...(tankOf() === 'none' || !has('preview') ? [] : [habitat()]), el('section', { className: 'tank low' }, el('div', {}, ...lamps.map(control)))] : []),
+      ...(lamps.length ? [...(tankOf() === 'none' || !has('preview') ? [] : [habitat(), el('button', { type: 'button', id: 'studio', className: 'wide soft', textContent: t(device.nickname === undefined ? 'Full screen' : 'Full screen and tank editor'), onclick: tankStudio })]), el('section', { className: 'tank low' }, el('div', {}, ...lamps.map(control)))] : []),
       back(),
       ...(effects.length ? [el('section', {}, el('h2', { textContent: t('Effects') }), el('div', { className: 'tiles' }, ...effects.map((e) => tile(e, word(e), '', () => effect(e, 30)))))] : []),
       ...part(t('Other outputs'), others, control)

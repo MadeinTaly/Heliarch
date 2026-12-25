@@ -12,7 +12,7 @@ const stateOf = (l) => el('small', { className: `state${BAD.includes(l.state) ? 
 
 const root = document.getElementById('shell'), list = el('ul', { className: 'lamps' }), empty = el('p', { className: 'hint', hidden: true, textContent: t('No lamps yet. Add the first one.') });
 const news = el('p', { className: 'state bad', hidden: true }); news.setAttribute('role', 'alert');
-const barName = el('b'), barState = el('span'), frame = el('iframe'), away = el('div', { className: 'away', hidden: true });
+const barName = el('b'), barState = el('span'), frame = el('iframe', { allow: 'fullscreen; screen-wake-lock' }), away = el('div', { className: 'away', hidden: true });
 const back = el('button', { type: 'button', textContent: t('All lamps'), onclick: () => { location.hash = ''; } });
 root.append(
   el('main', { className: 'house' }, el('header', { className: 'top' }, el('img', { src: '/commander.svg', alt: '' }), el('h1', { textContent: 'Heliarch Commander' })), news, empty, list),
