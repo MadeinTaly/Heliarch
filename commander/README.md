@@ -19,7 +19,8 @@ These are simulated lamps.
 | Xaqua, original firmware | Xaqua Smart Connector | in Commander | no |
 | Kessil AP700 | Kessil AP700 | in Commander | **no, experimental** |
 
-Every type has been tried against simulated lamps. If you try one on a real lamp, tell how it went.
+**First experimental version: do not use it over animals yet.** It has never controlled a real lamp, only simulated ones. If you try it on a bench, tell how it
+went.
 
 The app is the same one the ESP32 devices use, not a copy: a change to it reaches both.
 
