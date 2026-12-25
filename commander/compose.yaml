@@ -1,0 +1,10 @@
+# From the root of the repository: docker compose -f commander/compose.yaml up -d --build
+services:
+  commander:
+    build: {context: .., dockerfile: commander/Dockerfile}
+    image: heliarch-commander
+    restart: unless-stopped
+    ports: ["8790:8790"]
+    environment: {TZ: "${TZ:-Europe/Rome}", HOSTS: "${HOSTS:-}"}
+    volumes: ["commander-data:/data"]   # lamps, days, and your own drivers in /data/drivers
+volumes: {commander-data: {}}

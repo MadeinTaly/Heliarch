@@ -22,6 +22,8 @@ Paths below are relative to this skill's folder. Work in the user's own project 
 | [boards.json](boards.json) | to choose the board and its free pins; `platformio` is the board id for the build |
 | [profiles](profiles) | start from the closest one |
 | [skills/heliarch-tank](skills/heliarch-tank/SKILL.md) | to draw the keeper's own tank in the app, from a photo or a description |
+| [skills/heliarch-commander](skills/heliarch-commander/SKILL.md) | to manage several lamps from one page, also without Heliarch in them |
+| [skills/heliarch-driver](skills/heliarch-driver/SKILL.md) | to command a commercial lamp its maker no longer supports |
 
 ## 1. Understand
 

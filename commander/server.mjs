@@ -10,11 +10,11 @@ import { proxy } from './proxy.mjs';
 
 const HOME = new BlockList();
 for (const [net, bits] of [['10.0.0.0', 8], ['172.16.0.0', 12], ['192.168.0.0', 16], ['169.254.0.0', 16]]) HOME.addSubnet(net, bits);
-const TYPES = [{ id: 'heliarch', label: 'ESP32 with Heliarch' }, ...Object.entries(DRIVERS).map(([id, d]) => ({ id, label: d.label }))];
 const PAGE = { '/': ['index.html', 'text/html; charset=utf-8'], '/shell.js': ['shell.js', 'text/javascript'], '/shell.css': ['shell.css', 'text/css'] };
 const oops = (status, message) => Object.assign(new Error(message), { status });
 
 export function createCommander({ dir, imported = [], hosts = [], home = HOME, now, log = console.log }) {
+  const TYPES = [{ id: 'heliarch', label: 'ESP32 with Heliarch' }, ...Object.entries(DRIVERS).map(([id, d]) => ({ id, label: d.label }))];
   const listFile = `${dir}/_lamps.json`, dayFile = (id) => `${dir}/${id}.json`, lamps = new Map();
   mkdirSync(dir, { recursive: true });
   // Written aside and renamed: a power cut never leaves half a file.

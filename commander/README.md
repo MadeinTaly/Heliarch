@@ -5,11 +5,13 @@ installed on that lamp. It works for those that have it, and for those you canno
 
 | Type | Lamp | Where the day runs | Tried on a real lamp |
 |---|---|---|---|
-| ESP32 with Heliarch | an ESP32 with the [Heliarch firmware](../firmware/README.md) | **in the lamp** | a first version, reading only |
+| ESP32 with Heliarch | an ESP32 with the [Heliarch firmware](../firmware/README.md) | **in the lamp** | an early version, reading only |
 | WLED, adjustable white | WLED on a white strip with adjustable temperature | in Commander | no |
 | WLED, colour strip | WLED on an RGB strip | in Commander | no |
 | Xaqua, original firmware | Xaqua Smart Connector | in Commander | no |
 | Kessil AP700 | Kessil AP700 | in Commander | **no, experimental** |
+
+Every type has been tried against simulated lamps. If you try one on a real lamp, tell how it went.
 
 The app is the same one the ESP32 devices use, not a copy: a change to it reaches both.
 
@@ -34,19 +36,30 @@ As soon as a lamp without Heliarch is added, Commander takes over its light and 
 | `HOST` | `127.0.0.1` | `0.0.0.0` to reach it from the other devices of the house |
 | `PORT` | `8790` | |
 | `DATA` | `commander/data` | the lamps and the days drawn in the app |
+| `DRIVERS` | `drivers` in `DATA` | your own drivers |
 | `HOSTS` | | other names it is reached by, separated by commas, for example behind a tunnel with login |
 | `TZ` | the one of the computer | the day follows this time zone |
 
 A list of lamps can also be given the first time, as in [lamps.example.yaml](lamps.example.yaml): `npm run commander -- my-lamps.yaml`.
 
-With Docker: `docker build -f commander/Dockerfile -t heliarch-commander .`, then
+With Docker: `docker compose -f commander/compose.yaml up -d --build`.
 
-```
-docker run -d --restart unless-stopped -p 8790:8790 -e TZ=Europe/Rome -v commander-data:/data heliarch-commander
-```
+`npm run discover` looks for lamps on the home network, and only reads. The skill [heliarch-commander](../skills/heliarch-commander/SKILL.md) helps to install,
+find and add them.
 
 **There is no login: whoever is on your network can change the light. Never expose it to the internet without one in front.**
 It refuses requests that come from other sites, and addresses outside the home network.
+
+## Your lamp was abandoned by its maker?
+
+The app is gone, the cloud is closed, but the LEDs still work. **You can bring it back.** This project started from an 800 euro Xaqua fixture that was no longer
+supported, and is lit again every day.
+
+The skill [heliarch-driver](../skills/heliarch-driver/SKILL.md) guides you, or your coding assistant, through it: find out how your own lamp is spoken to, describe it,
+write a small driver, try it safely. Then the whole Heliarch app commands your lamp. If it no longer talks to anything, the main skill gives it a new
+controller with an ESP32.
+
+Made one? Send it: the next person with the same dead lamp only has to choose it from the list.
 
 ## What it does not do
 

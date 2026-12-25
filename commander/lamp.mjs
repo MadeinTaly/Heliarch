@@ -8,6 +8,8 @@ const RETRY = 15000, REPEAT = 60000; // a lamp that restarted alone gets its lig
 // shortcut: the profile wants a board and pins, which a lamp on the network does not have; drop them when the schema allows it.
 const BOARD = 'esp32-devkitc', { pins, chip } = BOARDS[BOARD], usable = pins.filter((pin) => !CHIPS[chip].avoid.includes(pin) && !CHIPS[chip].inputOnly.includes(pin));
 
+export const idOf = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, '_');
+
 export function profileOf({ driver, address, port, channels = DRIVERS[driver].channels, ...rest }) {
   // Readings of tools/device.mjs are invented: nothing that measures or protects may come from here.
   for (const k of ['sensors', 'controls', 'protections', 'outputs', 'cycles']) if (rest[k]?.length) throw new Error(`${k} are not available through Commander`);
@@ -22,7 +24,7 @@ export function createLamp(config, { saved, save = () => {}, now = () => new Dat
   const driver = DRIVERS[config.driver];
   if (!driver) throw new Error(`unknown driver ${config.driver}, use heliarch, ${Object.keys(DRIVERS).join(', ')}`);
   const device = createDevice(saved ?? profileOf(config), { now }), memory = {};
-  const ids = device.profile.outputs.map((o) => o.id).sort().join(), wanted = driver.channels.map((c) => c.name.toLowerCase()).sort().join();
+  const ids = device.profile.outputs.map((o) => o.id).sort().join(), wanted = driver.channels.map((c) => idOf(c.name)).sort().join();
   if (ids !== wanted) throw new Error(`${config.driver} needs the channels ${wanted}, not ${ids}`);
   let last = '', sentAt = -Infinity, tryAt = -Infinity, offline = 0, busy = false, stopped = false;
 

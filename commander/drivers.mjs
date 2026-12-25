@@ -1,7 +1,10 @@
 // How to talk to lamps that keep their own firmware. A driver turns the levels of the day (0-100 per channel) into one frame.
 //   channels: what the app shows, the ids are those of `frame`   every: ms between frames, at least
 //   send(address, frame, memory): memory is an object kept for that lamp   test(address): reads only, says what answered
+import { readdirSync } from 'node:fs';
 import { request } from 'node:http';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { probe as probeKessil, send as sendKessil } from './ap700.mjs';
 
 export function call(address, path, body, options = {}) {
@@ -63,6 +66,22 @@ export const DRIVERS = {
     send: sendKessil, test: async (address) => { await probeKessil(address); return 'AP700'; }
   }
 };
+
+// Drivers of your own: every .mjs file of the folder, named after its type. See skills/heliarch-driver.
+//   export default ({ call }) => ({ label, channels, every, frame, send, test })
+export async function addFrom(dir, log = console.log) {
+  let files = [];
+  try { files = readdirSync(dir).filter((f) => f.endsWith('.mjs')); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+  for (const f of files) {
+    const id = f.slice(0, -4);
+    try {
+      if (!/^[a-z][a-z0-9-]*$/.test(id) || id === 'heliarch' || id in DRIVERS) throw new Error('the name of the file is taken, or not lowercase letters, digits and hyphens');
+      const d = (await import(pathToFileURL(resolve(dir, f)).href)).default({ call });
+      if (typeof d.label !== 'string' || !d.channels?.length || !(d.every >= 200) || ![d.frame, d.send, d.test].every((x) => typeof x === 'function')) throw new Error('it needs label, channels, every (200 ms or more), frame, send and test');
+      DRIVERS[id] = d; log(`driver ${id}: ${d.label}`);
+    } catch (e) { log(`driver ${f} not loaded: ${e.message}`); }
+  }
+}
 
 // An ESP32 with Heliarch needs no driver: its own interface is opened.
 export async function esp(address) {

@@ -24,7 +24,8 @@ And the real one: the author's reef under its Heliarch lamp, about an hour apart
 
 All components are optional: any number of light channels, or none, with or without fans, sensors, pumps and heaters.
 
-[Commander](commander/README.md) manages several lamps from one page, also those that keep their own firmware.
+[Commander](commander/README.md) manages several lamps from one page, also those that keep their own firmware. **Was your lamp abandoned by its maker?**
+[Bring it back](commander/README.md#your-lamp-was-abandoned-by-its-maker).
 
 ## With Claude Code
 

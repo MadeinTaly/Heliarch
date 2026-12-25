@@ -7,7 +7,8 @@ import { parse } from 'yaml';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { BlockList } from 'node:net';
 import { tmpdir } from 'node:os';
-import { DRIVERS } from '../commander/drivers.mjs';
+import { addFrom, DRIVERS } from '../commander/drivers.mjs';
+import { hostsOf, identify } from '../commander/discover.mjs';
 import { createCommander } from '../commander/server.mjs';
 import { createLamp } from '../commander/lamp.mjs';
 import { proxy } from '../commander/proxy.mjs';
@@ -105,7 +106,7 @@ test('a lamp is added, opened, renamed, kept across a restart and removed', asyn
   m.stop();
   const again = await manager(t, { dir: m.dir }), { lamps } = (await again.ask('GET', '/api/lamps')).body;
   assert.deepEqual(lamps.map((l) => [l.id, l.name, l.address]), [[id, 'Reef', address]]);
-  await again.ask('DELETE', `/api/lamps/${id}`); await new Promise((ok) => setTimeout(ok, 200));
+  assert.equal((await again.ask('DELETE', `/api/lamps/${id}`, {})).status, 200); await new Promise((ok) => setTimeout(ok, 200));
   const n = got.length; await new Promise((ok) => setTimeout(ok, 1300)); assert.equal(got.length, n);
   assert.equal((await again.ask('GET', `/lamps/${id}/api/state`)).status, 404);
 });
@@ -128,4 +129,26 @@ test('testing a connection only reads', async (t) => {
   assert.equal((await m.ask('POST', '/api/test', { driver: 'wled', address })).body.found, 'Desk 0.15');
   assert.equal((await m.ask('POST', '/api/test', { driver: 'wled-rgb', address })).status, 502);
   assert.deepEqual(got, ['GET', 'GET']);
+});
+test('discovery recognises lamps with GET only, and leaves the others alone', async (t) => {
+  const got = [], fake = async (answers) => { const s = createServer((req, res) => { got.push(req.method); const a = answers[req.url]; res.writeHead(a ? 200 : 404).end(JSON.stringify(a ?? {})); }); t.after(() => s.close()); return Number((await listen(s)).split(':')[1]); };
+  const one = async (answers) => { const x = await identify('127.0.0.1', await fake(answers), 1); return [x.driver, x.name]; };
+  assert.deepEqual(await one({ '/json/info': { brand: 'WLED', name: 'Desk', leds: { cct: false } } }), ['wled-rgb', 'Desk']);
+  assert.deepEqual(await one({ '/api/state': { fw: '1.8.0', mode: 'AUTO' }, '/api/profile': { profile: { name: 'Reef' } } }), ['heliarch', 'Reef']);
+  assert.equal((await one({}))[0], null);
+  assert.ok(got.every((m) => m === 'GET'));
+  assert.equal(await identify('127.0.0.1', 1, 1), null);
+  assert.deepEqual([hostsOf('192.168.1.77/24').length, hostsOf('192.168.1.77/24')[0], hostsOf('192.168.1.77/24').at(-1), hostsOf('10.0.0.5')], [254, '192.168.1.1', '192.168.1.254', ['10.0.0.5']]);
+  assert.throws(() => hostsOf('10.0.0.0/8'), /not wider/);
+});
+test('the driver of the skill works as written, and a bad one is left out', async (t) => {
+  const text = readFileSync(new URL('../skills/heliarch-driver/SKILL.md', import.meta.url), 'utf8').match(/```js\n([\s\S]*?)```/)[1], dir = mkdtempSync(`${tmpdir()}/drivers-`), said = [], got = [];
+  writeFileSync(`${dir}/my-lamp.mjs`, text); writeFileSync(`${dir}/broken.mjs`, 'export default () => ({ label: 1 })'); writeFileSync(`${dir}/wled.mjs`, text);
+  await addFrom(dir, (x) => said.push(x)); t.after(() => { delete DRIVERS['my-lamp']; });
+  assert.equal(said.filter((x) => x.includes('not loaded')).length, 2);
+  const s = createServer(async (req, res) => { let b = ''; for await (const x of req) b += x; got.push([req.method, req.url, b]); res.end('{"model":"X1"}'); }); t.after(() => s.close());
+  const address = await listen(s), m = await manager(t);
+  assert.equal((await m.ask('POST', '/api/test', { driver: 'my-lamp', address })).body.found, 'X1');
+  const lamp = createLamp({ id: 'mine', name: 'Mine', driver: 'my-lamp', address }, { now: clock().now, log: () => {} });
+  await lamp.tick(); assert.match(got.at(-1)[2], /^{"b":\d+,"w":\d+}$/);
 });
