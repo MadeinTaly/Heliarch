@@ -2,25 +2,21 @@
 import { connect, isIPv4 } from 'node:net';
 import { networkInterfaces } from 'node:os';
 import { pathToFileURL } from 'node:url';
-import { probe } from './ap700.mjs';
-import { call } from './drivers.mjs';
+import { call, DRIVERS, esp } from './drivers.mjs';
 
 const answers = (host, port, ms = 700) => new Promise((ok) => { const s = connect({ host, port }), end = (v) => { s.destroy(); ok(v); }; s.setTimeout(ms, () => end(false)).on('connect', () => end(true)).on('error', () => end(false)); });
-const got = (address, path) => call(address, path, undefined, { timeout: 2000 }).catch(() => null);
-
-// Asks with GET only: a device that is none of these is left alone. A Xaqua with its original firmware answers to POST only,
-// so it is not looked for: it shows as unknown, and its test in Commander tells.
-export async function identify(host, web = 80, kessil = 8899) {
-  if (await answers(host, web)) {
-    const address = web === 80 ? host : `${host}:${web}`, info = await got(address, '/json/info');
-    if (info?.brand === 'WLED') return { address, driver: info.leds?.cct ? 'wled' : 'wled-rgb', name: info.name ?? 'WLED' };
-    const state = await got(address, '/api/state');
-    if (state && 'fw' in state && 'mode' in state) return { address, driver: 'heliarch', name: (await got(address, '/api/profile'))?.profile?.name ?? 'Heliarch' };
-    return { address, driver: null, name: 'something with a web page' };
+// Every driver says how it is recognised (`find`). A device that is none of these is left alone.
+// `ports` lets the tests use others.
+export async function identify(host, ports = {}) {
+  const kinds = [['heliarch', { port: 80, name: async (a) => { await esp(a); return (await call(a, '/api/profile').catch(() => null))?.profile?.name ?? 'Heliarch'; } }], ...Object.entries(DRIVERS).filter(([, d]) => d.find).map(([id, d]) => [id, d.find])];
+  let web = null;
+  for (const port of new Set(kinds.map(([, f]) => f.port))) {
+    const real = ports[port] ?? port, address = real === 80 ? host : `${host}:${real}`;
+    if (!await answers(host, real)) continue;
+    for (const [driver, f] of kinds) if (f.port === port) { const name = await f.name(address).catch(() => null); if (name) return { address: port === 80 ? address : ports[port] ? address : host, driver, name }; }
+    if (port === 80) web = { address, driver: null, name: 'something with a web page' };
   }
-  const address = kessil === 8899 ? host : `${host}:${kessil}`;
-  if (await answers(host, kessil) && await probe(address).then(() => true, () => false)) return { address, driver: 'kessil', name: 'Kessil AP700' };
-  return null;
+  return web;
 }
 export function hostsOf(range) {
   const [ip, bits = '32'] = range.split('/'), n = Number(bits);

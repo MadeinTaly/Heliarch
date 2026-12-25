@@ -51,7 +51,7 @@ A file named after the type, in `drivers` inside Commander's data folder (`/data
 ```js
 // my-lamp.mjs
 export default ({ call }) => ({
-  label: 'My lamp',                                              // shown when adding it
+  label: 'My lamp', it: 'La mia lampada',                        // shown when adding it; `art`, optional, is the path of its icon
   channels: [{ color: 'royal blue', name: 'Blue' }, { color: 'cold white', name: 'White' }],
   every: 2000,                                                   // ms between messages, at least
   frame: ({ blue, white }) => ({ b: Math.round(blue), w: Math.round(white) }),   // from 0-100 per channel; nothing is sent
@@ -63,6 +63,8 @@ export default ({ call }) => ({
 `call(address, path, body, options)` speaks HTTP and JSON, GET without a body. For plain TCP see [commander/ap700.mjs](../../commander/ap700.mjs). `send` also gets an object, `memory`, kept for
 that lamp: for a calibration or a session. The names of the channels in lowercase are the names `frame` receives.
 
+`find`, optional, lets `npm run discover` recognise it: see [commander/drivers.mjs](../../commander/drivers.mjs), and the drivers beside it as examples.
+
 `frame` must never go beyond what the maker's app was seen sending. All channels at 0 means dark: check what the lamp really does with it.
 
 ## 5. Prove it
@@ -72,7 +74,7 @@ that lamp: for a calibration or a session. The names of the channels in lowercas
 3. A power cut on the lamp, one on Commander, one on the router. Then a whole day.
 4. Over the tank only after that, starting low, with a temperature check on the first days.
 
-Then tell the person how to share it: a pull request that adds the driver to `commander/drivers.mjs`, with its tests and what was tried on a real lamp and what was not. Say plainly when it is experimental.
+Then tell the person how to share it: a pull request that adds the file to `commander/drivers/`, nothing else has to change, with its tests and what was tried on a real lamp and what was not. Say plainly when it is experimental.
 
 ## 6. When there is nothing to talk to
 

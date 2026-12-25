@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { createServer as tcp } from 'node:net';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { parse } from 'yaml';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { BlockList } from 'node:net';
@@ -132,12 +132,12 @@ test('testing a connection only reads', async (t) => {
 });
 test('discovery recognises lamps with GET only, and leaves the others alone', async (t) => {
   const got = [], fake = async (answers) => { const s = createServer((req, res) => { got.push(req.method); const a = answers[req.url]; res.writeHead(a ? 200 : 404).end(JSON.stringify(a ?? {})); }); t.after(() => s.close()); return Number((await listen(s)).split(':')[1]); };
-  const one = async (answers) => { const x = await identify('127.0.0.1', await fake(answers), 1); return [x.driver, x.name]; };
+  const one = async (answers) => { const x = await identify('127.0.0.1', { 80: await fake(answers), 8899: 1 }); return [x.driver, x.name]; };
   assert.deepEqual(await one({ '/json/info': { brand: 'WLED', name: 'Desk', leds: { cct: false } } }), ['wled-rgb', 'Desk']);
   assert.deepEqual(await one({ '/api/state': { fw: '1.8.0', mode: 'AUTO' }, '/api/profile': { profile: { name: 'Reef' } } }), ['heliarch', 'Reef']);
   assert.equal((await one({}))[0], null);
   assert.ok(got.every((m) => m === 'GET'));
-  assert.equal(await identify('127.0.0.1', 1, 1), null);
+  assert.equal(await identify('127.0.0.1', { 80: 1, 8899: 1 }), null);
   assert.deepEqual([hostsOf('192.168.1.77/24').length, hostsOf('192.168.1.77/24')[0], hostsOf('192.168.1.77/24').at(-1), hostsOf('10.0.0.5')], [254, '192.168.1.1', '192.168.1.254', ['10.0.0.5']]);
   assert.throws(() => hostsOf('10.0.0.0/8'), /not wider/);
 });
@@ -151,4 +151,12 @@ test('the driver of the skill works as written, and a bad one is left out', asyn
   assert.equal((await m.ask('POST', '/api/test', { driver: 'my-lamp', address })).body.found, 'X1');
   const lamp = createLamp({ id: 'mine', name: 'Mine', driver: 'my-lamp', address }, { now: clock().now, log: () => {} });
   await lamp.tick(); assert.match(got.at(-1)[2], /^{"b":\d+,"w":\d+}$/);
+});
+test('one file is all a type of lamp needs', async (t) => {
+  const files = readdirSync(new URL('../commander/drivers/', import.meta.url)).map((f) => f.replace('.mjs', '')).sort();
+  assert.deepEqual(Object.keys(DRIVERS).sort(), files);
+  const m = await manager(t), { types } = (await m.ask('GET', '/api/lamps')).body;
+  assert.deepEqual(types.map((x) => x.id).sort(), ['heliarch', ...files].sort());
+  for (const x of types) assert.ok(x.label && x.it && (x.art || x.id === 'heliarch'), x.id);
+  for (const f of ['shell.mjs', 'server.mjs', 'lamp.mjs', 'discover.mjs']) assert.doesNotMatch(readFileSync(new URL(`../commander/${f}`, import.meta.url), 'utf8'), /wled|xaqua|kessil/i, `${f} names a brand`);
 });

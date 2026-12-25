@@ -1,6 +1,6 @@
 import { build } from 'esbuild';
 import { buildScene } from '../scene/build.mjs';
-import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 
 const root = new URL('..', import.meta.url).pathname, out = `${root}dist`;
 rmSync(out, { recursive: true, force: true });
@@ -13,6 +13,10 @@ await build({ entryPoints: [`${root}app/main.mjs`], bundle: true, minify: !proce
 mkdirSync(`${out}/commander`);
 await build({ entryPoints: [`${root}commander/shell.mjs`], bundle: true, minify: !process.env.DEBUG, format: 'esm', outfile: `${out}/commander/shell.js` });
 for (const f of ['index.html', 'shell.css']) cpSync(`${root}commander/${f}`, `${out}/commander/${f}`);
+// Its logo is the one of Heliarch with a red star in place of the dot.
+const logo = readFileSync(`${root}brand/logo.svg`, 'utf8'), dot = /<circle cx="627" cy="150" r="29" fill="(#E8432F)"\/>/;
+if (!dot.test(logo)) throw new Error('brand/logo.svg: the red dot has moved, and Commander puts its star there');
+writeFileSync(`${out}/commander/commander.svg`, logo.replace(dot, `<path fill="$1" d="M${Array.from({ length: 10 }, (_, i) => { const r = i % 2 ? 46 : 112, a = i * Math.PI / 5; return `${(627 + r * Math.sin(a)).toFixed(1)} ${(212 - r * Math.cos(a)).toFixed(1)}`; }).join('L')}Z"/>`).replace('aria-label="Heliarch"', 'aria-label="Heliarch Commander"'));
 await buildScene(`${out}/scene`);
 await build({ entryPoints: [`${root}web/lamp.mjs`], bundle: true, minify: !process.env.DEBUG, format: 'iife', outfile: `${out}/lamp/lamp.js` });
 // What the devices themselves load: their page, and the first setup.

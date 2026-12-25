@@ -10,11 +10,11 @@ import { proxy } from './proxy.mjs';
 
 const HOME = new BlockList();
 for (const [net, bits] of [['10.0.0.0', 8], ['172.16.0.0', 12], ['192.168.0.0', 16], ['169.254.0.0', 16]]) HOME.addSubnet(net, bits);
-const PAGE = { '/': ['index.html', 'text/html; charset=utf-8'], '/shell.js': ['shell.js', 'text/javascript'], '/shell.css': ['shell.css', 'text/css'] };
+const PAGE = { '/commander.svg': ['commander.svg', 'image/svg+xml'], '/': ['index.html', 'text/html; charset=utf-8'], '/shell.js': ['shell.js', 'text/javascript'], '/shell.css': ['shell.css', 'text/css'] };
 const oops = (status, message) => Object.assign(new Error(message), { status });
 
 export function createCommander({ dir, imported = [], hosts = [], home = HOME, now, log = console.log }) {
-  const TYPES = [{ id: 'heliarch', label: 'ESP32 with Heliarch' }, ...Object.entries(DRIVERS).map(([id, d]) => ({ id, label: d.label }))];
+  const TYPES = [{ id: 'heliarch', label: 'ESP32 with Heliarch', it: 'ESP32 con Heliarch' }, ...Object.entries(DRIVERS).map(([id, { label, it, art }]) => ({ id, label, it, art }))];
   const listFile = `${dir}/_lamps.json`, dayFile = (id) => `${dir}/${id}.json`, lamps = new Map();
   mkdirSync(dir, { recursive: true });
   // Written aside and renamed: a power cut never leaves half a file.
@@ -83,7 +83,9 @@ export function createCommander({ dir, imported = [], hosts = [], home = HOME, n
         if (driver !== 'heliarch') return { found: await DRIVERS[driver].test(at) };
         const s = await esp(at);
         return s.configured === false ? { found: `Heliarch ${s.fw}`, warning: 'It has no configuration yet.' } : { found: `Heliarch ${s.fw}` };
-      } catch (e) { throw oops(502, /^(Something|This WLED)/.test(e.message) ? e.message : 'It does not answer.'); }
+      } catch (e) { // a whole sentence comes from the driver, the rest from the network
+        throw oops(502, !e.code && /^[A-Z].*\.$/.test(e.message) ? e.message : 'It does not answer.');
+      }
     }
   };
 
