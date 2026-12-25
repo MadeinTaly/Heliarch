@@ -103,7 +103,7 @@ export function createDevice(source, { now = () => new Date(), day = () => null 
   function current() {
     const { firmware: { wifi, password, ...firmware } = {}, ...rest } = source, at = (c, k) => thresholds[`${c.id}_${k}`];
     return withValues({
-      ...rest, ...(Object.keys(device.tank ?? {}).length && { tank: device.tank }), ...(source.schedule && { schedule: { points } }), ...(Object.keys(firmware).length && { firmware }),
+      ...rest, ...(Object.keys(device.tank ?? {}).length && { tank: device.tank }), ...(profile.schedule && { schedule: { points } }), ...(Object.keys(firmware).length && { firmware }),
       ...(controls.length && { controls: source.controls.map((c) => ({ ...c, low: at(c, 'low'), high: at(c, 'high'), ...(c.night && { night: { ...c.night, ...(c.night.low !== undefined && { low: at(c, 'night_low'), high: at(c, 'night_high') }) } }) })) })
     }, changed);
   }

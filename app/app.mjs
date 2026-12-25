@@ -298,7 +298,7 @@ export async function start(root, request, speak = (l) => { setLang(l); location
   function refresh() {
     if (!state) return;
     fault.hidden = !state.faults.length;
-    const alarm = state.faults.map((x) => t('{0}. The device has put its outputs in a safe state.', name(`${x.id}_fault`))).join(' ');
+    const alarm = state.faults.map((x) => t(x.id === 'offline' ? '{0}. The light stays as it was.' : '{0}. The device has put its outputs in a safe state.', name(`${x.id}_fault`))).join(' ');
     if (fault.textContent !== alarm) fault.textContent = alarm;
     for (const u of updates) u(state);
   }

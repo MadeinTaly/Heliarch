@@ -24,6 +24,8 @@ And the real one: the author's reef under its Heliarch lamp, about an hour apart
 
 All components are optional: any number of light channels, or none, with or without fans, sensors, pumps and heaters.
 
+Lamps that keep their own firmware can use the same app through [Commander](commander/README.md), which runs on a computer of the house.
+
 ## With Claude Code
 
 The repository is also a skill. Install it, then describe the device to build:
