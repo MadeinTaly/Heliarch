@@ -1,20 +1,8 @@
-# Lamps on the home network. The channels are those the driver needs; the day is drawn in the app.
+# A first list of lamps, for who prefers a file to the page. Read once: after that the lamps are changed from the page.
+# Without `channels` each type has its own. `schedule`, `habitat` and `theme` are those of a Heliarch profile.
 lamps:
-  # An ESP32 that runs Heliarch: the day stays in the device, Commander only opens its app from here.
   - {id: reef, name: Reef lamp, driver: heliarch, address: 192.168.1.49}
-  - id: strip
-    name: Strip with WLED
-    driver: wled
-    address: 192.168.1.50
-    channels: [{color: cold white, name: White}, {color: royal blue, name: Blue}]
-  - id: xaqua
-    name: Xaqua with its original firmware
-    driver: xaqua
-    address: 192.168.1.51
-    channels: [{color: amber, name: Amber}, {color: royal blue, name: Blue}, {color: 10000K, name: White}]
-  # Experimental: never tried on a real lamp. White is the whitest of its blues, not a daylight white.
-  - id: kessil
-    name: Kessil AP700
-    driver: kessil
-    address: 192.168.1.52
-    channels: [{color: 15000K, name: White}, {color: royal blue, name: Blue}]
+  - {id: strip, name: White strip, driver: wled, address: 192.168.1.50}
+  - {id: colours, name: Colour strip, driver: wled-rgb, address: 192.168.1.51}
+  - {id: xaqua, name: Xaqua, driver: xaqua, address: 192.168.1.52}
+  - {id: kessil, name: Kessil AP700, driver: kessil, address: 192.168.1.53}

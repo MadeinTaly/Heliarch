@@ -88,6 +88,13 @@ async function readRow(lamp, address, n) {
   throw new Error(`AP700 ${address}: calibration row ${n} is unreadable`);
 }
 
+const askStatus = (lamp) => lamp.ask(frameOf(STATUS), (f) => f[4] === STATUS && f.length > 7);
+// Reads the status and changes nothing.
+export async function probe(address) {
+  const lamp = open(address);
+  try { return (await askStatus(lamp))[5] === 1; } finally { lamp.close(); }
+}
+
 export async function send(address, { percent, blue }, memory) {
   const lamp = open(address);
   try {
@@ -97,7 +104,7 @@ export async function send(address, { percent, blue }, memory) {
       memory.rows = rows;
     }
     const light = lightFrame(levels(memory.rows, percent, blue));
-    const status = await lamp.ask(frameOf(STATUS), (f) => f[4] === STATUS && f.length > 7);
+    const status = await askStatus(lamp);
     // power on makes the lamp resume its own program for a moment: only if off, and before the light
     if (status[5] !== 1 && percent > 0) await lamp.ask(frameOf(POWER, 1));
     await lamp.ask(light);

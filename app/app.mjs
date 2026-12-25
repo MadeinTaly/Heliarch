@@ -200,7 +200,8 @@ export async function start(root, request, speak = (l) => { setLang(l); location
         el('section', { className: 'tank' }, ...water(), brand(), sky, el('div', { className: 'head' }, el('div', {}, mode, title, since), power), ...(channels.children.length ? [channels] : []), ...(lamps.length ? strip() : [])),
         next, back(),
         ...(dimmers.length ? [el('div', { className: 'tiles' }, ...['clouds', 'storm'].filter((e) => effects.includes(e)).map((e) => tile(e, word(e), e === 'clouds' ? '30 min' : '20 min', () => effect(e, e === 'clouds' ? 30 : 20))), ...(has('photo') ? [tile('photo', t('Photo light'), '3 min', photo)] : []))] : []),
-        el('div', { className: 'vitals' }, ...readings.map(vital), ...(by.rssi ? [vital(by.rssi)] : []))
+        el('div', { className: 'vitals' }, ...readings.map(vital), ...(by.rssi ? [vital(by.rssi)] : [])),
+        ...(device.interpreted ? [el('p', { className: 'note', textContent: t('A device without Heliarch: commands are translated for it, so some functions are limited.') })] : [])
       ];
     },
     colour: () => [
@@ -334,12 +335,15 @@ export async function start(root, request, speak = (l) => { setLang(l); location
   return { poll };
 }
 
+// Each lamp under Commander has its own token; a device on its own keeps the plain name.
+const TOKEN = globalThis.location?.pathname.startsWith('/lamps/') ? `token ${location.pathname}` : 'token';
 export async function http(method, path, body, password) {
   if (password !== undefined) return send(path, password, body);
-  const headers = { 'Content-Type': 'application/json' }, token = localStorage.getItem('token');
+  const headers = { 'Content-Type': 'application/json' }, token = localStorage.getItem(TOKEN);
   if (token) headers.Authorization = `Bearer ${token}`;
-  const r = await fetch(path, method === 'GET' ? {} : { method, headers, body: JSON.stringify(body) }), data = await r.json();
-  if (r.status === 401) { const code = prompt(t('This device asks for its access token')); if (code) localStorage.setItem('token', code); }
+  // Relative to the page: from Commander each lamp has its own folder, on a device it is the root.
+  const r = await fetch(path.slice(1), method === 'GET' ? {} : { method, headers, body: JSON.stringify(body) }), data = await r.json();
+  if (r.status === 401) { const code = prompt(t('This device asks for its access token')); if (code) localStorage.setItem(TOKEN, code); }
   if (!r.ok) throw Object.assign(new Error(data.error), { field: data.field });
   return data;
 }

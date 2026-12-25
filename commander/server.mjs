@@ -1,0 +1,133 @@
+// Every lamp of the house behind one address: the page that lists them, their app under /lamps/<id>/, and the list itself.
+import { randomBytes } from 'node:crypto';
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { BlockList, isIP, isIPv4 } from 'node:net';
+import { appServer } from '../tools/app-server.mjs';
+import { DRIVERS, esp } from './drivers.mjs';
+import { createLamp } from './lamp.mjs';
+import { proxy } from './proxy.mjs';
+
+const HOME = new BlockList();
+for (const [net, bits] of [['10.0.0.0', 8], ['172.16.0.0', 12], ['192.168.0.0', 16], ['169.254.0.0', 16]]) HOME.addSubnet(net, bits);
+const TYPES = [{ id: 'heliarch', label: 'ESP32 with Heliarch' }, ...Object.entries(DRIVERS).map(([id, d]) => ({ id, label: d.label }))];
+const PAGE = { '/': ['index.html', 'text/html; charset=utf-8'], '/shell.js': ['shell.js', 'text/javascript'], '/shell.css': ['shell.css', 'text/css'] };
+const oops = (status, message) => Object.assign(new Error(message), { status });
+
+export function createCommander({ dir, imported = [], hosts = [], home = HOME, now, log = console.log }) {
+  const listFile = `${dir}/_lamps.json`, dayFile = (id) => `${dir}/${id}.json`, lamps = new Map();
+  mkdirSync(dir, { recursive: true });
+  // Written aside and renamed: a power cut never leaves half a file.
+  const write = (file, data) => { writeFileSync(`${file}.new`, JSON.stringify(data, null, 1)); renameSync(`${file}.new`, file); };
+  const read = (file) => { try { return JSON.parse(readFileSync(file, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return undefined; throw new Error(`${file}: ${e.message}`); } };
+
+  function mount(config) {
+    const x = { config, state: 'checking', misses: 0, askedAt: 0 };
+    if (config.driver === 'heliarch') x.handler = proxy(config.address);
+    else try {
+      x.lamp = createLamp(config, { saved: read(dayFile(config.id)), save: (p) => write(dayFile(config.id), p), now, log });
+      x.handler = appServer(x.lamp); x.timer = setInterval(x.lamp.tick, 1000); x.lamp.tick();
+    } catch (e) { // one lamp with a bad file does not stop the others
+      log(`${config.name}: ${e.message}`); x.state = 'failed'; x.error = e.message;
+      x.handler = (req, res) => res.writeHead(503, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: e.message }));
+    }
+    lamps.set(config.id, x);
+  }
+  function unmount(id) { const x = lamps.get(id); clearInterval(x.timer); x.lamp?.stop(); lamps.delete(id); }
+  const keep = (configs) => write(listFile, { lamps: configs });
+
+  // An ESP32 is asked for its state when someone is looking at the list, not more than every 5 s.
+  async function look(x) {
+    if (Date.now() - x.askedAt < 5000) return;
+    x.askedAt = Date.now();
+    try {
+      const s = await esp(x.config.address), mode = String(s.mode).toLowerCase();
+      x.misses = 0; x.state = s.configured === false ? 'empty' : mode === 'off' ? 'off' : mode === 'manual' || Object.keys(s.manual ?? {}).length ? 'hand' : 'day';
+    } catch { if (++x.misses > 1 || x.state === 'checking') x.state = 'offline'; }
+  }
+  const shown = (x) => ({ id: x.config.id, name: x.config.name, driver: x.config.driver, address: x.config.address, state: x.lamp?.status() ?? x.state, error: x.error });
+
+  const nameOf = (v) => { const name = typeof v === 'string' ? v.trim() : ''; if (!name || name.length > 40) throw oops(400, 'Give it a name of up to 40 characters.'); return name; };
+  function addressOf(v, but) {
+    const address = typeof v === 'string' ? v.trim() : '', [ip, port, more] = address.split(':');
+    if (!isIPv4(ip) || more !== undefined || (port !== undefined && !(/^\d{1,5}$/.test(port) && port > 0 && port < 65536))) throw oops(400, 'Write the address as four numbers, for example 192.168.1.50.');
+    if (!home.check(ip)) throw oops(400, 'Only addresses of the home network are accepted.');
+    if ([...lamps.values()].some((x) => x.config.id !== but && x.config.address === address)) throw oops(409, 'Another lamp already has this address.');
+    return address;
+  }
+  const typeOf = (v) => { if (!TYPES.some((x) => x.id === v)) throw oops(400, 'Choose the type of lamp.'); return v; };
+  const configs = () => [...lamps.values()].map((x) => x.config);
+  const find = (id) => lamps.get(id) ?? (() => { throw oops(404, 'This lamp is no longer in the list.'); })();
+
+  const api = {
+    'GET lamps': () => { for (const x of lamps.values()) if (x.config.driver === 'heliarch') look(x); return { types: TYPES, lamps: [...lamps.values()].map(shown) }; },
+    'POST lamps': ({ name, driver, address }) => {
+      const config = { id: `l${randomBytes(4).toString('hex')}`, name: nameOf(name), driver: typeOf(driver), address: addressOf(address) };
+      keep([...configs(), config]); mount(config);
+      return { id: config.id };
+    },
+    'PUT lamps': ({ name, address }, id) => {
+      const x = find(id), next = { ...x.config, name: nameOf(name), address: address === x.config.address ? address : addressOf(address, id) }, moved = next.address !== x.config.address;
+      keep(configs().map((c) => (c.id === id ? next : c)));
+      // Restarted only for a new address: a new name must not lose the levels set by hand.
+      if (moved) { const order = configs().map((c) => (c.id === id ? next : c)); unmount(id); mount(next); const all = new Map(lamps); lamps.clear(); for (const c of order) lamps.set(c.id, all.get(c.id)); } else Object.assign(x.config, next);
+      return { ok: true };
+    },
+    'DELETE lamps': (_, id) => { find(id); keep(configs().filter((c) => c.id !== id)); unmount(id); rmSync(dayFile(id), { force: true }); return { ok: true }; },
+    // Reads only. A lamp already in the list is not disturbed by a second connection.
+    'POST test': async ({ driver, address }) => {
+      const known = [...lamps.values()].find((x) => x.lamp && x.config.address === address?.trim?.() && x.config.driver === driver);
+      if (known) { if (known.lamp.status() === 'offline') throw oops(502, 'It does not answer.'); return { found: known.config.name }; }
+      typeOf(driver); const at = addressOf(address, [...lamps.values()].find((x) => x.config.address === address?.trim?.())?.config.id);
+      try {
+        if (driver !== 'heliarch') return { found: await DRIVERS[driver].test(at) };
+        const s = await esp(at);
+        return s.configured === false ? { found: `Heliarch ${s.fw}`, warning: 'It has no configuration yet.' } : { found: `Heliarch ${s.fw}` };
+      } catch (e) { throw oops(502, /^(Something|This WLED)/.test(e.message) ? e.message : 'It does not answer.'); }
+    }
+  };
+
+  // A page of another site could have its own name point here (DNS rebinding): only names of a home network are served.
+  function known(host) {
+    let name; try { name = new URL(`http://${host}`).hostname; } catch { return false; }
+    return Boolean(isIP(name.replace(/^\[|\]$/g, ''))) || !name.includes('.') || /\.(local|lan|home\.arpa)$/.test(name) || hosts.includes(name);
+  }
+  async function handler(req, res) {
+    res.setHeader('X-Frame-Options', 'SAMEORIGIN'); res.setHeader('X-Content-Type-Options', 'nosniff');
+    const json = (status, body) => res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify(body));
+    try {
+      if (!known(req.headers.host)) throw oops(403, 'unknown host name: add it to HOSTS');
+      const { pathname } = new URL(req.url, 'http://localhost'), [, id, rest] = pathname.match(/^\/lamps\/([a-z][a-z0-9-]*)(\/.*)?$/) ?? [];
+      if (!['GET', 'HEAD'].includes(req.method)) {
+        const { origin } = req.headers;
+        if (origin && (origin === 'null' || new URL(origin).host !== req.headers.host)) throw oops(403, 'request from another site');
+        if (rest !== '/update' && !req.headers['content-type']?.startsWith('application/json')) throw oops(415, 'send application/json');
+      }
+      if (id) {
+        const x = find(id);
+        if (!rest) return res.writeHead(302, { Location: `/lamps/${id}/` }).end(); // the app asks for everything relative to its folder
+        req.url = req.url.slice(`/lamps/${id}`.length);
+        return await x.handler(req, res);
+      }
+      const [, what, which] = pathname.match(/^\/api\/(lamps|test)(?:\/([a-z][a-z0-9-]*))?$/) ?? [], route = api[`${req.method} ${what}`];
+      if (route) {
+        let text = '';
+        for await (const part of req) if ((text += part).length > 4096) throw oops(413, 'too large');
+        let body; try { body = text ? JSON.parse(text) : {}; } catch { throw oops(400, 'not JSON'); }
+        return json(200, await route(body ?? {}, which));
+      }
+      if (req.method === 'GET' && PAGE[pathname]) return res.writeHead(200, { 'Content-Type': PAGE[pathname][1] }).end(await readFile(new URL(`../dist/commander/${PAGE[pathname][0]}`, import.meta.url)));
+      if (req.method === 'GET' && /^\/(fonts\/[\w-]+\.woff2|[\w-]+\.(svg|png))$/.test(pathname)) return await appServer(null)(req, res);
+      throw oops(404, 'not found');
+    } catch (e) { if (res.headersSent) res.destroy(); else json(e.status ?? 500, { error: e.message }); }
+  }
+
+  const list = read(listFile);
+  if (!list) {
+    for (const l of imported) if (!/^[a-z][a-z0-9-]*$/.test(l.id ?? '') || !l.address || !TYPES.some((x) => x.id === l.driver)) throw new Error(`${l.id ?? 'a lamp'}: needs an id in lowercase letters, a known driver and an address`);
+    if (new Set(imported.map((l) => l.id)).size !== imported.length) throw new Error('two lamps have the same id');
+    if (imported.length) keep(imported.map((l) => ({ name: l.id, ...l })));
+  } else if (imported.length) log(`the lamps are in ${listFile}: the YAML file was imported once and is not read again`);
+  for (const l of list?.lamps ?? imported.map((l) => ({ name: l.id, ...l }))) mount(l);
+  return { handler, close: () => { for (const id of [...lamps.keys()]) unmount(id); } };
+}

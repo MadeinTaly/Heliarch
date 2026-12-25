@@ -1,18 +1,21 @@
 # Heliarch Commander
 
-One Heliarch app for every lamp of the house, also for those you cannot or do not want to open.
+The manager of the lamps of the house. One page lists them all; choosing one opens Heliarch for it, as if the firmware were
+installed on that lamp. It works for those that have it, and for those you cannot or do not want to open.
 
-| Driver | Lamp | Where the day runs | Tried on a real lamp |
+| Type | Lamp | Where the day runs | Tried on a real lamp |
 |---|---|---|---|
-| `heliarch` | an ESP32 with the [Heliarch firmware](../firmware/README.md) | **in the lamp** | yes, reading only |
-| `wled` | WLED, white strips with adjustable temperature | in Commander | not yet with this version |
-| `xaqua` | Xaqua with its original firmware | in Commander | not yet with this version |
-| `kessil` | Kessil AP700 | in Commander | **never**, experimental: only against recorded traffic |
+| ESP32 with Heliarch | an ESP32 with the [Heliarch firmware](../firmware/README.md) | **in the lamp** | a first version, reading only |
+| WLED, adjustable white | WLED on a white strip with adjustable temperature | in Commander | no |
+| WLED, colour strip | WLED on an RGB strip | in Commander | no |
+| Xaqua, original firmware | Xaqua Smart Connector | in Commander | no |
+| Kessil AP700 | Kessil AP700 | in Commander | **no, experimental** |
 
 The app is the same one the ESP32 devices use, not a copy: a change to it reaches both.
 
-**When the day runs in Commander, it stops with Commander.** If the computer is off, or the network is down, the lamp stays at
-the last level it received. A lamp with the Heliarch firmware does not have this limit.
+**On a lamp without Heliarch the experience is limited, because commands are translated for it.** The app says so. And **when the
+day runs in Commander, it stops with Commander**: if the computer is off, or the network is down, the lamp stays at the last level
+it received. A lamp with the Heliarch firmware does not have this limit.
 
 ## Start
 
@@ -20,32 +23,35 @@ Node.js 20.10 or later.
 
 ```
 npm ci
-cp commander/lamps.example.yaml my-lamps.yaml    # your lamps and their addresses
-npm run commander -- my-lamps.yaml
+npm run commander
 ```
 
-Open `http://127.0.0.1:8790`: it lists the lamps. Each one has its own port, from 8791 on.
+Open `http://127.0.0.1:8790`, then **Add a lamp**: type, name, address. **Test the connection** only reads.
+As soon as a lamp without Heliarch is added, Commander takes over its light and starts a gentle default day.
 
 | Variable | Default | |
 |---|---|---|
 | `HOST` | `127.0.0.1` | `0.0.0.0` to reach it from the other devices of the house |
-| `PORT` | `8790` | the list; the lamps take the next ones |
-| `DATA` | `commander/data` | the days drawn in the app |
+| `PORT` | `8790` | |
+| `DATA` | `commander/data` | the lamps and the days drawn in the app |
+| `HOSTS` | | other names it is reached by, separated by commas, for example behind a tunnel with login |
 | `TZ` | the one of the computer | the day follows this time zone |
+
+A list of lamps can also be given the first time, as in [lamps.example.yaml](lamps.example.yaml): `npm run commander -- my-lamps.yaml`.
 
 With Docker: `docker build -f commander/Dockerfile -t heliarch-commander .`, then
 
 ```
-docker run -d --restart unless-stopped -p 8790-8799:8790-8799 -e TZ=Europe/Rome \
-  -v ./my-lamps.yaml:/app/my-lamps.yaml:ro -v commander-data:/data heliarch-commander
+docker run -d --restart unless-stopped -p 8790:8790 -e TZ=Europe/Rome -v commander-data:/data heliarch-commander
 ```
 
-**There is no login: whoever is on your network can change the light. Never expose it to the internet.**
+**There is no login: whoever is on your network can change the light. Never expose it to the internet without one in front.**
+It refuses requests that come from other sites, and addresses outside the home network.
 
 ## What it does not do
 
-- Channels are those the lamp understands. `wled` and `kessil` have two, White and Blue: brightness is their sum, up to 100, and
-  the colour their ratio. The white of a Kessil AP700 here is the whitest of its blues.
+- Channels are those the lamp understands. On WLED with adjustable white and on the AP700 there are two, White and Blue: brightness
+  is their sum, up to 100, and the colour their ratio. The white of an AP700 here is the whitest of its blues.
 - No temperature, fan or protections: Commander does not read them from the lamp. Its own protections stay in charge.
 - A level set by hand, and lights turned off by hand, are forgotten when Commander restarts: the day starts again.
 - No acclimation and no lightning.

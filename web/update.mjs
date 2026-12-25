@@ -18,7 +18,7 @@ export async function available({ fw, chip }, get = ask) {
 const basic = (password) => `Basic ${btoa(String.fromCharCode(...new TextEncoder().encode(`admin:${password}`)))}`;
 
 export async function send(path, password, body) {
-  const r = await ask(path, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: basic(password) }, body: JSON.stringify(body) }), data = await r.json().catch(() => ({}));
+  const r = await ask(path.slice(1), { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: basic(password) }, body: JSON.stringify(body) }), data = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(data.error ?? `HTTP ${r.status}`), { status: r.status });
   return data;
 }
@@ -32,7 +32,7 @@ export async function install({ file, size }, password, progress = () => {}) {
   if (got !== size) throw new Error('incomplete download');
   const form = new FormData(); form.append('image', new Blob(chunks), 'firmware.bin');
   await new Promise((done, fail) => {
-    const x = new XMLHttpRequest(); x.open('POST', '/update'); x.setRequestHeader('Authorization', basic(password));
+    const x = new XMLHttpRequest(); x.open('POST', 'update'); x.setRequestHeader('Authorization', basic(password));
     x.upload.onprogress = (e) => progress(0.4 + (e.loaded / e.total) * 0.6);
     x.onload = () => (x.status === 200 ? done() : fail(Object.assign(new Error(x.responseText || `HTTP ${x.status}`), { status: x.status })));
     x.onerror = () => fail(new Error('connection lost')); x.send(form);

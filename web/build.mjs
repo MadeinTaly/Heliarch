@@ -10,6 +10,9 @@ await build({ entryPoints: [`${root}web/app.mjs`], bundle: true, minify: !proces
 for (const f of ['index.html', 'style.css', 'fonts']) cpSync(`${root}web/${f}`, `${out}/${f}`, { recursive: true });
 mkdirSync(`${out}/app`);
 await build({ entryPoints: [`${root}app/main.mjs`], bundle: true, minify: !process.env.DEBUG, format: 'esm', outfile: `${out}/app/app.js` });
+mkdirSync(`${out}/commander`);
+await build({ entryPoints: [`${root}commander/shell.mjs`], bundle: true, minify: !process.env.DEBUG, format: 'esm', outfile: `${out}/commander/shell.js` });
+for (const f of ['index.html', 'shell.css']) cpSync(`${root}commander/${f}`, `${out}/commander/${f}`);
 await buildScene(`${out}/scene`);
 await build({ entryPoints: [`${root}web/lamp.mjs`], bundle: true, minify: !process.env.DEBUG, format: 'iife', outfile: `${out}/lamp/lamp.js` });
 // What the devices themselves load: their page, and the first setup.

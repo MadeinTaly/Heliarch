@@ -4,11 +4,15 @@ import { createServer } from 'node:http';
 import { createServer as tcp } from 'node:net';
 import { readFileSync } from 'node:fs';
 import { parse } from 'yaml';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { BlockList } from 'node:net';
+import { tmpdir } from 'node:os';
 import { DRIVERS } from '../commander/drivers.mjs';
+import { createCommander } from '../commander/server.mjs';
 import { createLamp } from '../commander/lamp.mjs';
 import { proxy } from '../commander/proxy.mjs';
 
-const { lamps: [reef, strip, xaqua] } = parse(readFileSync(new URL('../commander/lamps.example.yaml', import.meta.url), 'utf8'));
+const { lamps: [, strip, , xaqua] } = parse(readFileSync(new URL('../commander/lamps.example.yaml', import.meta.url), 'utf8'));
 const listen = (s) => new Promise((ok) => s.listen(0, '127.0.0.1', () => ok(`127.0.0.1:${s.address().port}`)));
 const clock = () => { const c = { t: +new Date(2026, 5, 1, 14, 0), now: () => new Date(c.t) }; return c; };
 async function wled(t) {
@@ -60,8 +64,9 @@ test('the day drawn in the app is kept across a restart', async (t) => {
 test('what Commander cannot measure is not offered', () => {
   assert.throws(() => createLamp({ ...strip, sensors: [{ id: 'x' }] }), /not available/);
   assert.throws(() => createLamp({ ...strip, driver: 'other' }), /unknown driver/);
-  assert.throws(() => createLamp({ ...strip, channels: [strip.channels[0]] }), /needs the channels/);
+  assert.throws(() => createLamp({ ...strip, channels: [{ color: 'cold white', name: 'White' }] }), /needs the channels/);
   const d = createLamp(strip).request('GET', '/api/device');
+  assert.equal(d.interpreted, true);
   assert.ok(!d.fields.some((f) => ['rssi', 'cycle'].includes(f.id)));
 });
 
@@ -72,12 +77,55 @@ test('an ESP32 with Heliarch answers through Commander, and only its interface d
   assert.deepEqual(await (await fetch(`${url}/api/state?x=1`)).json(), { fw: '1' });
   await fetch(`${url}/api/color`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Basic eA==' }, body: '{"B":1}' });
   assert.deepEqual(got.at(-1), ['POST', '/api/color', 'Basic eA==', '{"B":1}']);
-  const n = got.length; assert.equal((await fetch(`${url}/api/color`, { method: 'POST', body: 'x' })).status, 415); assert.equal((await fetch(`${url}/wifi`)).status, 404); assert.equal(got.length, n);
+  const n = got.length; assert.equal((await fetch(`${url}/wifi`)).status, 404); assert.equal(got.length, n);
   esp.close(); esp.closeAllConnections(); assert.equal((await fetch(`${url}/api/state`)).status, 502);
-  assert.equal(reef.driver, 'heliarch');
 });
 test('every lamp of the example is accepted', () => {
   const { lamps } = parse(readFileSync(new URL('../commander/lamps.example.yaml', import.meta.url), 'utf8'));
   for (const l of lamps.filter((x) => x.driver !== 'heliarch')) assert.ok(createLamp(l).request('GET', '/api/device').fields.length);
   assert.deepEqual([...new Set(lamps.map((l) => l.driver))].sort(), ['heliarch', ...Object.keys(DRIVERS)].sort());
+});
+
+// The manager, on lamps of this computer only.
+const loopback = new BlockList(); loopback.addSubnet('127.0.0.0', 8);
+async function manager(t, options = {}) {
+  const dir = options.dir ?? mkdtempSync(`${tmpdir()}/commander-`), c = createCommander({ dir, home: loopback, log: () => {}, ...options }), s = createServer(c.handler), at = await listen(s);
+  const stop = () => { c.close(); s.close(); s.closeAllConnections(); }; t.after(stop);
+  const ask = async (method, path, body, headers = {}) => { const r = await fetch(`http://${at}${path}`, { method, redirect: 'manual', headers: { ...(body && { 'Content-Type': 'application/json' }), ...headers }, body: body && JSON.stringify(body) }); return { status: r.status, body: await r.json().catch(() => null) }; };
+  return { dir, ask, stop, at };
+}
+test('a lamp is added, opened, renamed, kept across a restart and removed', async (t) => {
+  const { got, address } = await wled(t), m = await manager(t);
+  const { body: { id } } = await m.ask('POST', '/api/lamps', { name: ' Strip ', driver: 'wled', address });
+  assert.equal((await m.ask('GET', `/lamps/${id}/api/device`)).body.name, 'Strip');
+  await m.ask('POST', `/lamps/${id}/api/fields`, { values: { white: 7, blue: 0 } });
+  assert.equal((await m.ask('PUT', `/api/lamps/${id}`, { name: 'Reef', address })).status, 200);
+  const state = (await m.ask('GET', `/lamps/${id}/api/state`)).body;
+  assert.equal(state.fields.white, 7, 'a new name keeps the level set by hand');
+  m.stop();
+  const again = await manager(t, { dir: m.dir }), { lamps } = (await again.ask('GET', '/api/lamps')).body;
+  assert.deepEqual(lamps.map((l) => [l.id, l.name, l.address]), [[id, 'Reef', address]]);
+  await again.ask('DELETE', `/api/lamps/${id}`); await new Promise((ok) => setTimeout(ok, 200));
+  const n = got.length; await new Promise((ok) => setTimeout(ok, 1300)); assert.equal(got.length, n);
+  assert.equal((await again.ask('GET', `/lamps/${id}/api/state`)).status, 404);
+});
+test('wrong names, addresses and origins are refused', async (t) => {
+  const { address } = await wled(t), m = await manager(t), add = (x) => m.ask('POST', '/api/lamps', { name: 'A', driver: 'wled', address, ...x });
+  for (const x of [{ name: '' }, { driver: 'other' }, { address: 'example.com' }, { address: '8.8.8.8' }, { address: '127.0.0.1:0' }, { address: '127.0.0.1:80:1' }]) assert.equal((await add(x)).status, 400, JSON.stringify(x));
+  assert.equal((await add({})).status, 200); assert.equal((await add({})).status, 409);
+  assert.equal((await m.ask('POST', '/api/lamps', { name: 'B' }, { Origin: 'http://example.com' })).status, 403);
+  assert.equal((await m.ask('POST', '/api/lamps', { name: 'B' }, { 'Content-Type': 'text/plain' })).status, 415);
+});
+test('one lamp with a bad file does not stop the others', async (t) => {
+  const { address } = await wled(t), m = await manager(t, { imported: [{ id: 'one', driver: 'wled', address }, { id: 'two', driver: 'wled', address: '127.0.0.1:1' }] });
+  m.stop(); writeFileSync(`${m.dir}/two.json`, '{');
+  const again = await manager(t, { dir: m.dir }), { lamps } = (await again.ask('GET', '/api/lamps')).body;
+  assert.equal(lamps[1].state, 'failed'); assert.notEqual(lamps[0].state, 'failed');
+});
+test('testing a connection only reads', async (t) => {
+  const got = [], s = createServer((req, res) => { got.push(req.method); res.end(JSON.stringify({ brand: 'WLED', name: 'Desk', ver: '0.15', leds: { cct: true } })); }); t.after(() => s.close());
+  const m = await manager(t), address = await listen(s);
+  assert.equal((await m.ask('POST', '/api/test', { driver: 'wled', address })).body.found, 'Desk 0.15');
+  assert.equal((await m.ask('POST', '/api/test', { driver: 'wled-rgb', address })).status, 502);
+  assert.deepEqual(got, ['GET', 'GET']);
 });

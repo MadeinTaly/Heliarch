@@ -7,4 +7,5 @@ COPY . .
 RUN npm run site && mkdir /data && chown node /data
 ENV HOST=0.0.0.0 DATA=/data
 USER node
-CMD ["node", "commander/commander.mjs", "my-lamps.yaml"]
+EXPOSE 8790
+CMD ["node", "commander/commander.mjs"]
