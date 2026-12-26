@@ -25,7 +25,7 @@ test('without a choice everything is open, and no file is written', async (t) =>
 });
 for (const access of ['light', 'look']) test(`${access}: a guest gets no further than that`, async (t) => {
   const { ask, got } = await house(t, { access, password: WORD }), ok = access === 'light' ? 200 : 401;
-  for (const path of ['/api/lamps', '/lamps/strip/api/state', '/lamps/strip/api/schedule', '/lamps/esp/api/state', '/']) assert.ok([200, 500].includes((await ask('GET', path)).status), path);
+  for (const path of ['/api/lamps', '/lamps/strip/api/state', '/lamps/strip/api/schedule', '/lamps/esp/api/state']) assert.equal((await ask('GET', path)).status, 200, path);
   const owner = [['POST', '/api/lamps', { name: 'X', driver: 'wled', address: '127.0.0.1:9' }], ['PUT', '/api/lamps/strip', { name: 'X' }], ['DELETE', '/api/lamps/strip', {}], ['POST', '/api/test', { driver: 'wled', address: '127.0.0.1:9' }],
     ['POST', '/lamps/strip/api/schedule', { points: [] }], ['POST', '/lamps/strip/api/config', { nickname: 'x' }], ['POST', '/lamps/strip/api/profile', {}], ['POST', '/lamps/strip/api/fields', { values: { intensity: 5 } }], ['POST', '/lamps/strip/api/fields', { values: { mode: 'off' } }], ['POST', '/lamps/strip/api/fields', {}, 'any'],
     ['POST', '/lamps/esp/api/schedule', {}], ['POST', '/lamps/esp/api/config', { access: 'open' }], ['POST', '/lamps/esp/api/config?x=/api/color', {}], ['POST', '/lamps/esp/update', {}], ['POST', '/lamps/esp/api/fields', { values: color }], ['POST', '/lamps/esp/api/password', {}], ['PUT', '/lamps/esp/api/color', {}, 'any'], ['POST', '/lamps/esp/__proto__', {}], ['POST', '/lamps/esp/api/color/', {}]];
