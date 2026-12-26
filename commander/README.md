@@ -11,9 +11,9 @@ installed on that lamp. It works for those that have it, and for those you canno
 
 These are simulated lamps. This is a real one, the author's reef: an ESP32 with Heliarch, opened and moved by hand from Commander.
 
-[![The colours change in Commander and over the reef](../docs/commander-reef.webp)](../docs/commander-reef.mp4?raw=true)
+[![The colours change in Commander and over the reef](../docs/commander-reef.webp)](https://madeintaly.github.io/Heliarch/commander-reef.mp4)
 
-Twice as fast here: [download the video](../docs/commander-reef.mp4?raw=true) at normal speed, 27 seconds, 1.5 MB. The camera is [Shoalgaze](https://github.com/MadeinTaly/Shoalgaze).
+Twice as fast here: [watch the video](https://madeintaly.github.io/Heliarch/commander-reef.mp4) at normal speed, 27 seconds. The camera is [Shoalgaze](https://github.com/MadeinTaly/Shoalgaze).
 
 | Its day | Blue | Pink |
 |---|---|---|
