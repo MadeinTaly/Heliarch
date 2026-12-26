@@ -9,23 +9,24 @@ export function door({ t, ask = (...a) => fetch(...a), key = `token ${location.p
   const headers = (more) => ({ ...more, ...(token && { Authorization: `Bearer ${token}` }) });
 
   // A device that has no /api/login wants the token itself.
-  async function enter(password) {
-    const r = await ask('api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password }) });
-    if (r.status === 404) return keep(password);
+  // at: another door before that of the device, with an address of its own; it remembers by itself, with a cookie.
+  async function enter(password, at) {
+    const r = await ask(at ?? 'api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password }) });
+    if (r.status === 404 && !at) return keep(password);
     if (!r.ok) throw new Error(t(r.status === 429 ? 'Too many attempts, wait a moment.' : 'Wrong password.'));
-    keep((await r.json()).token);
+    if (!at) keep((await r.json()).token);
   }
   // Many controls may be refused together: one window for all. true = someone got in.
-  const signIn = (whose) => { asking ??= type({ t, enter, whose }).finally(() => { asking = null; }); return asking; };
+  const signIn = (whose, at) => { asking ??= type({ t, enter: (password) => enter(password, at), whose }).finally(() => { asking = null; }); return asking; };
   async function go(path, options = {}) {
     const send = () => ask(path, { ...options, headers: headers(options.headers) });
     let r = await send();
     if ((options.method ?? 'GET') === 'GET') return r;
     // Twice at most: between here and the device there may be another door, with a password of its own.
     for (let i = 0; i < 2 && r.status === 401; i++) {
-      if (token) keep(null); // it was changed, or is of another time
-      const { whose } = await r.clone().json().catch(() => ({}));
-      if (!await signIn(whose)) break;
+      const { whose, door: at } = await r.clone().json().catch(() => ({})), outer = typeof at === 'string' && /^\/[a-z]/.test(at) ? at : undefined;
+      if (token && !outer) keep(null); // it was changed, or is of another time
+      if (!await signIn(whose, outer)) break;
       r = await send();
     }
     return r;

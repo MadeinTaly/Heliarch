@@ -241,7 +241,8 @@ export async function start(root, request, speak = (l) => { setLang(l); location
         el('section', { className: 'tank' }, ...water(), brand(), sky, el('div', { className: 'head' }, el('div', {}, mode, title, since), power), ...(channels.children.length ? [channels] : []), ...(lamps.length ? strip() : [])),
         next, ...visitor(), back(),
         ...(dimmers.length ? [el('div', { className: 'tiles' }, ...['clouds', 'storm'].filter((e) => effects.includes(e)).map((e) => tile(e, word(e), e === 'clouds' ? '30 min' : '20 min', () => effect(e, e === 'clouds' ? 30 : 20))), ...(has('photo') ? [tile('photo', t('Photo light'), '3 min', photo)] : []))] : []),
-        el('div', { className: 'vitals' }, ...readings.map(vital), ...(by.rssi ? [vital(by.rssi)] : []))
+        el('div', { className: 'vitals' }, ...readings.map(vital), ...(by.rssi ? [vital(by.rssi)] : [])),
+        ...(device.interpreted ? [el('p', { className: 'note', textContent: t('A device without Heliarch: commands are translated for it, so some functions are limited.') })] : [])
       ];
     },
     colour: () => [
@@ -339,7 +340,8 @@ export async function start(root, request, speak = (l) => { setLang(l); location
   function refresh() {
     if (!state) return;
     fault.hidden = !state.faults.length;
-    const alarm = state.faults.map((x) => t(x.id === 'ble' ? '{0}. It goes back to its own schedule by itself. Is its own app open?' : '{0}. The device has put its outputs in a safe state.', name(`${x.id}_fault`))).join(' ');
+    const says = { offline: '{0}. The light stays as it was.', ble: '{0}. It goes back to its own schedule by itself. Is its own app open?' };
+    const alarm = state.faults.map((x) => t(says[x.id] ?? '{0}. The device has put its outputs in a safe state.', name(`${x.id}_fault`))).join(' ');
     if (fault.textContent !== alarm) fault.textContent = alarm;
     for (const u of updates) u(state);
   }

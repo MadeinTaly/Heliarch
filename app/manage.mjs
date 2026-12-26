@@ -50,7 +50,7 @@ export function manage({ el, t, request, runs = true, drawn = false, icon = () =
   };
   const updates = el('div', { className: 'pair' });
   async function show() {
-    updates.replaceChildren(); version.textContent = info.simulated ? t('A simulated device has nothing to update.') : t('Version {0}.', info.fw);
+    updates.replaceChildren(); version.textContent = info.simulated ? t('Nothing to update here.') : t('Version {0}.', info.fw);
     if (info.simulated) return;
     if (info.revert) updates.append(button(t('Go back to the previous version'), 'wide soft', () => ask(t('The device restarts with the firmware it had before the last update.'), t('Go back'), async (password) => { await request('POST', '/api/revert', {}, password); await restarted((x) => t('Version {0} in use.', x.fw)); })));
     let next; try { next = await available(info); } catch { version.textContent += ` ${t('GitHub cannot be reached from here.')}`; return; }
