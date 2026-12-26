@@ -99,7 +99,7 @@ Pages.color = function ({ byId, signal }) {
     return window.habitatView(tank, (t) => {
       const fx = play(t), c = stageBase(), k = eyeLift(Math.max(c.Amber, c.Blue, c.White) / 100) / 100;
       return { light: fx ? fx.light : [c.Amber * k, c.Blue * k, c.White * k], flash: fx ? fx.flash : 0, effect: (chosen || (lampFx && lampFx.name)) ?? 'none' };
-    }).then(() => { flat.hidden = true; tank.style.opacity = ''; }).catch((e) => { console.warn('Vasca 3D non disponibile:', e.message); tank.hidden = true; });
+    }, byId('fx-look')).then(() => { flat.hidden = true; tank.style.opacity = ''; }).catch((e) => { console.warn('Vasca 3D non disponibile:', e.message); tank.hidden = true; });
   }
   byId('btn-fx-go').addEventListener('click', async () => {
     try {

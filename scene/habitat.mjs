@@ -11,12 +11,13 @@ import { reef } from './reef.mjs';
 
 export { mix };
 export { portrait } from './fish.mjs';
+export { lookButton } from './look.mjs'; // for pages that are not built with this one
 export const W = 4.4, H = 2.15, D = 1.9, LEVEL = 1.98;
 const BUILD = { none: async () => ({ group: new THREE.Group(), wet: false }), reef, planted, desert, gecko, rainforest, crested, greenhouse };
 // Water by colour: clear, green with algae, or stained by leaves and wood as in the Amazon.
 const WATER = { clear: [0.012, 0.075, 0.17], green: [0.02, 0.1, 0.06], tea: [0.07, 0.036, 0.011] };
 
-export function createHabitat(canvas, { base = 'scene/', still = false, compact = false, chance = Math.random, inside = false, drift = false, room: paper = '#0a1230' } = {}) {
+export function createHabitat(canvas, { base = 'scene/', still = false, compact = false, chance = Math.random, inside = false, drift = false, lively = false, room: paper = '#0a1230' } = {}) {
   const ROOM = new THREE.Color(paper), stand = { value: new THREE.Color() }, back = { value: new THREE.Vector4() };
   const U = uniforms(), net = causticNet(U), renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' });
   renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.3;
@@ -178,6 +179,8 @@ export function createHabitat(canvas, { base = 'scene/', still = false, compact 
   const parts = (i) => life?.group.children.filter((m) => m.userData.decor === i) ?? [];
   function mark() { outline.box.makeEmpty(); for (const m of parts(chosen)) outline.box.expandByObject(m, true); outline.visible = !outline.box.isEmpty(); dirty = true; }
   function touch(x, y) { const spot = point(x, y).ray.intersectPlane(flat, new THREE.Vector3()); return spot && Math.abs(spot.x) < W / 2 && spot.y > 0 && spot.y < H ? life?.touch?.(ray.ray, spot) ?? null : null; }
+  // A tap, not the end of a turn of the tank.
+  if (lively) { let down = null; canvas.addEventListener('pointerdown', (e) => { down = e.isPrimary ? [e.clientX, e.clientY] : null; }); canvas.addEventListener('click', (e) => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 8) touch(e.clientX, e.clientY); }); }
   function pick(x, y) { return point(x, y).intersectObjects(life?.group.children.filter((m) => m.userData.decor !== undefined) ?? [], false)[0]?.object.userData.decor ?? -1; }
   // `at` is a place of the tank, -1 to 1; the answer is where the thing went, after as many pixels.
   function move(i, at, dx, dy) {
@@ -187,7 +190,7 @@ export function createHabitat(canvas, { base = 'scene/', still = false, compact 
     renderer.shadowMap.needsUpdate = true; mark(); return to;
   }
   function fit() {
-    const right = cover;
+    const right = within ? 0 : cover; // the water goes on behind whatever covers it
     const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
     dirty = true; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.6) * scale); renderer.setSize(w, h, false); camera.aspect = (w - right) / h; camera.setViewOffset(w - right, h, 0, 0, w, h);
     if (within) {
@@ -199,7 +202,7 @@ export function createHabitat(canvas, { base = 'scene/', still = false, compact 
     camera.position.sub(orbit.target).setLength(away).add(orbit.target); camera.updateProjectionMatrix();
   }
   return {
-    setLamps(lamps) { setLamps(lamps); frame(); seenState = ''; if (state) set3(state); }, setHabitat, resize, set: set3, touch, pick, move,
+    setLamps(lamps) { setLamps(lamps); frame(); seenState = ''; if (state) set3(state); }, setHabitat, resize, set: set3, get wet() { return Boolean(life?.wet); }, touch, pick, move,
     choose(i) { chosen = i; mark(); }, setInside(on) { inside = on; frame(); }, turning(on) { orbit.enabled = on && !within; },
     // Where the home screen of a phone has been swiped to, 0 to 1; null lets the eye wander.
     look(x) { page = x; },

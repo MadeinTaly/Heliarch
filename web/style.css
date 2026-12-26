@@ -22,6 +22,10 @@ h1 { flex: 1; margin: 0; font-size: 1rem; font-weight: 400; line-height: 1.25; c
 .sky { position: absolute; inset: 0; }
 #scene { display: block; width: 100%; height: 100%; cursor: grab; }
 #scene:active { cursor: grabbing; }
+.look { position: absolute; top: 1rem; left: var(--edge); display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; border-radius: 50%; background: rgb(10 18 48 / 72%); color: var(--pale); cursor: pointer; }
+.look[hidden] { display: none; }
+.look svg { width: 1.4rem; height: 1.4rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.look[aria-pressed=true] { background: var(--amber); color: #1c1204; }
 #no3d { position: absolute; inset: auto var(--edge) 1rem; }
 .story { position: absolute; inset: auto 0 0; padding: 4rem 27rem 1.1rem var(--edge); background: linear-gradient(transparent, rgb(10 18 48 / 88%) 62%); pointer-events: none; }
 .story p { margin: 0; }

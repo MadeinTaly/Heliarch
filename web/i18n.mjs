@@ -32,6 +32,7 @@ const IT = {
   'Full screen': 'Schermo intero',
   'Full screen and tank editor': 'Schermo intero ed editor della vasca',
   'Close': 'Chiudi',
+  'See the whole tank': 'Guarda tutta la vasca', 'See it from in the water': 'Guarda da dentro l\'acqua', 'Touch a fish, or the water': 'Tocca un pesce, o l\'acqua',
   'Start from': 'Parti da',
   'Ready scenes': 'Scene pronte',
   'Planted': 'Piante',

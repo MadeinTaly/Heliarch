@@ -3,6 +3,7 @@ import { GAP } from '../profile/check.mjs';
 import { minutes, simulate } from '../tools/sim.mjs';
 import { HABITATS, habitatOf } from '../scene/habitat-of.mjs';
 import { colourOf, css, mix } from '../web/light.mjs';
+import { lookButton } from '../scene/look.mjs';
 import { habitatState } from '../web/state.mjs';
 import { lang, number, setLang, t } from '../web/i18n.mjs';
 import { adopt, fit, FULL, parts, pulseKey, toPoints, toSlots } from '../web/day.mjs';
@@ -128,11 +129,11 @@ export async function start(root, request, speak = (l) => { setLang(l); location
   }
   // The habitat in 3D, under the light and the effect of this moment. It loads only when this page is open.
   function habitat() {
-    const canvas = el('canvas'), box = el('div', { className: 'habitat', role: 'img', ariaLabel: t('Live preview') }, canvas), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const canvas = el('canvas', { role: 'img', ariaLabel: t('Live preview'), title: t('Touch a fish, or the water') }), look = el('button', { className: 'look' }), ready = lookButton(look, t), box = el('div', { className: 'habitat' }, canvas, look), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     import(`${scenes}habitat.js`).then(({ createHabitat }) => {
       if (!box.isConnected) return;
-      const view = createHabitat(canvas, { base: scenes, still, compact: true, room: getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() }), size = new ResizeObserver(() => view.resize()); let last = 0;
-      view.setLamps(lamps); view.setHabitat(tankOf()).catch(() => { box.hidden = true; }); size.observe(canvas);
+      const view = createHabitat(canvas, { base: scenes, still, compact: true, lively: true, room: getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() }), size = new ResizeObserver(() => view.resize()); let last = 0;
+      view.setLamps(lamps); view.setHabitat(tankOf()).then(() => ready(view)).catch(() => { box.hidden = true; }); size.observe(canvas);
       const draw = (now) => {
         if (!box.isConnected || box.hidden) { size.disconnect(); view.dispose(); return; }
         requestAnimationFrame(draw);

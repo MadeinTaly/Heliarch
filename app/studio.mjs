@@ -73,7 +73,7 @@ export function studio({ el, t, scenes, lamps, tank: first, start, light, save, 
   document.body.append(box); draw(); box.showModal();
   import(`${scenes}habitat.js`).then(({ createHabitat }) => {
     if (!box.isConnected) return;
-    view = createHabitat(canvas, { base: scenes, still: matchMedia('(prefers-reduced-motion: reduce)').matches }); view.setLamps(lamps); paint(); fit(); let last = 0;
+    view = createHabitat(canvas, { base: scenes, lively: true, still: matchMedia('(prefers-reduced-motion: reduce)').matches }); view.setLamps(lamps); paint(); fit(); let last = 0;
     const frame = (now) => { if (!box.isConnected) return view.dispose(); requestAnimationFrame(frame); if (document.hidden || now - last < 32) return; last = now; view.set(light()); view.render(now / 1000); };
     requestAnimationFrame(frame);
   }).catch(() => { said.textContent = t('This browser cannot draw the 3D view.'); if (!save) panel.append(said); });
