@@ -93,7 +93,7 @@ function edit(lamp) {
     box.close(); await refresh(); if (id) location.hash = id;
   }); };
   const drop = lamp && el('button', { type: 'button', className: 'drop', textContent: t('Remove'), onclick: () => {
-    if (!confirm(t(lamp.driver === 'heliarch' ? 'Remove {0} from the list? The device keeps working.' : 'Remove {0}? The day drawn for it is lost, and the light stays as it is now.', lamp.name))) return;
+    if (!confirm(t(lamp.driver === 'heliarch' ? 'Remove {0} from the list? The device keeps working.' : typeOf(lamp.driver).bluetooth ? 'Remove {0}? The day drawn for it is lost, and within 15 minutes the lamp goes back to its own schedule.' : 'Remove {0}? The day drawn for it is lost, and the light stays as it is now.', lamp.name))) return;
     work(drop, async () => { await ask('DELETE', `/api/lamps/${lamp.id}`); box.close(); if (open === lamp.id) location.hash = ''; await refresh(); });
   } });
   form.append(el('h2', { textContent: lamp ? t('Edit {0}', lamp.name) : t('Add a lamp') }), field('Type', type), field('Name', name), field('Address', address), warn, el('div', { className: 'row' }, test), said,

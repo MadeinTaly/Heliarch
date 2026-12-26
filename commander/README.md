@@ -80,6 +80,7 @@ adapter, that is root or the capabilities `NET_RAW` and `NET_ADMIN`: better an a
 `405F` is the Mobius tank. Leave it out and press **Test the connection**: it lists those in range. It is asked on purpose, the only one around could be a neighbour's.
 In Docker the adapter usually stays with the host: run `npm run bluetooth` there, and give its address.
 
+- **The levels are of the full power of the lamp.** The general brightness set in the Mobius app does not count while Commander holds the light: if yours is dimmed there, start from a low day.
 - Close the Mobius app: a lamp accepts one connection at a time.
 - It commands all the lights of that tank of the same model together. No effects. Colours the lamp does not have are named in the app.
 - **If Commander stops, within 15 minutes the lamps go back to the schedule of the Mobius app by themselves.**

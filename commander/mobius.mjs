@@ -2,6 +2,7 @@
 // Protocol worked out by github.com/denov/home-assistant-ecotech-mobius (AGPL-3.0-or-later), from its docs/01 and docs/02.
 const ASK = 0xDE, ANSWER = 0xDF, GET = 23, SET = 24, KIND = 8, STATE = 104, GROUPS = 108, SCENE = 407, CHANNELS = 901, LIGHT = 1, OVERRIDE = 1, BRIGHTNESS = 1;
 export const SERVICE = '01ff0100ba5ef4ee5ca1eb1e5e4b1ce0', PIPES = { more: '01ff0103ba5ef4ee5ca1eb1e5e4b1ce0', last: '01ff0104ba5ef4ee5ca1eb1e5e4b1ce0', part: '01ff0101ba5ef4ee5ca1eb1e5e4b1ce0', end: '01ff0102ba5ef4ee5ca1eb1e5e4b1ce0' };
+const LIMIT = 45000; // for one command, whatever happens: Commander waits 60 s, and the other tanks wait for this one
 const LET_GO = 8000; // then the connection is closed: a lamp takes one at a time, and the Mobius app may want it
 const u16 = (...v) => { const b = Buffer.alloc(v.length * 2); v.forEach((x, i) => b.writeUInt16LE(x, i * 2)); return b; };
 const crc16 = (b) => { let crc = 0xFFFF; for (const x of b) { crc ^= x << 8; for (let i = 0; i < 8; i++) crc = (crc & 0x8000 ? (crc << 1) ^ 0x1021 : crc << 1) & 0xFFFF; } return crc; };
@@ -40,14 +41,14 @@ export const program = (channels, levels, seconds) => Buffer.concat([u16(SCENE),
 const oops = (message, ...args) => Object.assign(new Error(message), { args });
 
 // radio: search() -> [{ id, data, rssi }], open(id) -> { piece, up(), write(bytes, last), read(ms) -> bytes or null, close() }
-export function createMobius(radio, { pause = (ms) => new Promise((ok) => setTimeout(ok, ms)) } = {}) {
-  const known = new Map(), pumps = new Set(); let link = null, idle, queue = Promise.resolve();
+export function createMobius(radio, { pause = (ms) => new Promise((ok) => setTimeout(ok, ms)), now = Date.now } = {}) {
+  const known = new Map(), pumps = new Set(); let link = null, idle, until = Infinity, queue = Promise.resolve();
   const inTurn = (job) => { const next = queue.then(job, job); queue = next.catch(() => {}); return next; }; // one adapter, one thing at a time
   const letGo = async () => { clearTimeout(idle); const l = link; link = null; await l?.close(); };
 
   async function ask(l, op, payload, to) {
     const id = l.next = (l.next ?? 0) % 60000 + 1, b = encode(op, id, payload, to);
-    for (let attempt = 0; attempt < 2; attempt++) {
+    for (let attempt = 0; attempt < 2 && now() < until; attempt++) {
       for (let i = 0; i < b.length; i += l.piece) await l.write(b.subarray(i, i + l.piece), i + l.piece >= b.length);
       for (let got; (got = await l.read(5000));) { const f = decode(got); if (f?.side === ANSWER && f.op === op && f.id === id) { if (f.payload[0] !== 0) throw oops('The lamp refuses the command.'); return f.payload; } }
     }
@@ -64,6 +65,7 @@ export function createMobius(radio, { pause = (ms) => new Promise((ok) => setTim
     const list = known.has(tank) ? [known.get(tank)] : (await around()).filter((d) => d.tank === tank && !pumps.has(d.id));
     let why = oops('No Radion of this tank in range. Is the Mobius app open?');
     for (const d of list) {
+      if (now() >= until) break;
       let l;
       try {
         l = await radio.open(d.id);
@@ -81,7 +83,7 @@ export function createMobius(radio, { pause = (ms) => new Promise((ok) => setTim
     look: () => inTurn(async () => { await letGo(); return [...new Set((await around()).map((d) => d.tank))]; }),
     // Holds these levels, { channel: tenths of a percent }, for `seconds`: then the lamps go back to their own schedule by themselves.
     show: (tank, levels, seconds) => inTurn(async () => {
-      clearTimeout(idle);
+      clearTimeout(idle); until = now() + LIMIT;
       try {
         const l = await connect(tank);
         await ask(l, SET, program(l.channels, levels, seconds), l.group);

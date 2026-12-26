@@ -87,8 +87,9 @@ test('what goes wrong is said, and the next command starts afresh', async () => 
 // The adapter, on a pretend noble.
 class Peripheral extends EventEmitter {
   constructor(lamp) { super(); this.lamp = lamp; this.id = lamp.id; this.rssi = lamp.rssi; this.state = 'disconnected'; this.mtu = 23; this.advertisement = { localName: 'MOBIUS', serviceUuids: [], manufacturerData: advert(lamp.tank) }; }
-  async connectAsync() { this.state = 'connected'; this.lamp.opened++; }
-  async disconnectAsync() { this.state = 'disconnected'; }
+  connectAsync() { this.lamp.opened++; if (!this.lamp.deaf) { this.state = 'connected'; return Promise.resolve(); } this.state = 'connecting'; return new Promise(() => {}); }
+  cancelConnect() { this.cancelled = (this.cancelled ?? 0) + 1; this.state = 'disconnected'; }
+  async disconnectAsync() { assert.equal(this.state, 'connected', 'disconnecting does not end an attempt'); this.state = 'disconnected'; }
   async discoverSomeServicesAndCharacteristicsAsync() {
     const pipes = Object.fromEntries(Object.entries(PIPES).map(([k, uuid]) => [k, Object.assign(new EventEmitter(), { uuid, subscribeAsync: async () => {} })]));
     for (const k of ['more', 'last']) pipes[k].writeAsync = async (b, quiet) => { assert.equal(quiet, true); this.lamp.take(b, k === 'last'); for (let m; (m = this.lamp.out.shift());) { let i = 0; for (; i + 20 < m.length; i += 20) pipes.part.emit('data', m.subarray(i, i + 20)); pipes.end.emit('data', m.subarray(i)); } };
@@ -106,6 +107,22 @@ test('through noble: messages in pieces, scan stopped, connection closed', async
   const l = new Lamp('a', 0x405F, -50), noble = new Noble([l]), m = createMobius(fast(noble), quick);
   assert.deepEqual(await m.look(), ['405F']); assert.equal(noble.scanning, false);
   await m.show('405F', { 18: 321 }, 900); assert.equal(l.orders[0].levels[18], 321); await m.close(); assert.equal(noble.all[0].state, 'disconnected');
+});
+test('a lamp that never answers is given up, and the adapter goes on with the others', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const deaf = new Lamp('a', 0x405F, -30, { deaf: true }), good = new Lamp('b', 0x405F, -60), noble = new Noble([deaf, good]), m = createMobius(fast(noble), quick);
+  let done = false; const job = m.show('405F', { 18: 5 }, 900).finally(() => { done = true; });
+  for (let i = 0; i < 100 && !done; i++) { t.mock.timers.tick(1000); for (let k = 0; k < 20; k++) await Promise.resolve(); }
+  await job; assert.deepEqual([noble.all[0].cancelled, deaf.orders.length, good.orders.length], [1, 0, 1]);
+});
+test('a scan that never starts does not stop everything', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const noble = new Noble([]); noble.startScanningAsync = () => new Promise(() => {}); let said; fast(noble).search().catch((e) => { said = e.message; });
+  for (let i = 0; i < 10 && !said; i++) { t.mock.timers.tick(1000); for (let k = 0; k < 20; k++) await Promise.resolve(); } assert.match(said, /does not work/);
+});
+test('one command has an end, however many lamps do not answer', async () => {
+  let clock = 0; const many = Array.from({ length: 20 }, (_, i) => new Lamp(`x${i}`, 0x405F, -40 - i)), radio = radioOf(many), open = radio.open; radio.open = async (id) => { clock += 12000; await open(id); throw new Error('timeout'); };
+  await assert.rejects(createMobius(radio, { ...quick, now: () => clock }).show('405F', { 18: 1 }, 900)); assert.ok(clock <= 60000, `${clock}`);
 });
 test('no library, no adapter: it is said in words', async () => {
   await assert.rejects(adapter({ load: async () => { throw new Error('ERR_MODULE_NOT_FOUND'); } }).search(), /npm install/);
@@ -145,13 +162,15 @@ test('Commander takes the addresses of an adapter only for Bluetooth lamps', asy
   for (const address of ['usb/40', 'other/405F', '8.8.8.8/405F', '127.0.0.1:0/405F', '']) assert.equal((await post('/api/lamps', { name: 'R', driver: 'ecotech-radion', address }))[0], 400, address);
   assert.equal((await post('/api/lamps', { name: 'W', driver: 'wled', address: 'usb/405F' }))[0], 400);
   assert.equal((await post('/api/lamps', { name: 'R', driver: 'ecotech-radion', address: `${at}/405f` }))[0], 200); assert.equal((await post('/api/lamps', { name: 'R2', driver: 'ecotech-radion', address: `${at}/405F` }))[0], 409);
+  assert.equal((await post('/api/lamps', { name: 'R3', driver: 'ecotech-radion', address: 'usb/405F' }))[0], 409, 'the same tank through another adapter');
+  assert.equal((await post('/api/lamps', { name: 'R4', driver: 'ecotech-radion', address: at }))[0], 400, 'without the tank'); assert.equal((await post('/api/test', { driver: 'ecotech-radion', address: `${at}/405f` }))[0], 200);
   for (const [text, ok] of [['usb', true], ['USB/405F', true], ['192.168.1.20', true], ['192.168.1.20:9000/12ab', true], ['usb/405FF', false], ['http://x', false]]) assert.equal(PLACE.test(text), ok, text);
 });
 test('the adapter of this computer is a process of its own, started again when it dies', async () => {
   const made = [], start = () => { const p = new EventEmitter(); made.push(p); return p; };
   const first = local(start), again = local(start); made[0].emit('message', 5001); assert.deepEqual([await first, await again, made.length], [5001, 5001, 1]);
   made[0].emit('exit'); const next = local(start); made[1].emit('message', 5002); assert.equal(await next, 5002);
-  made[1].emit('exit'); const failed = local(start); made[2].emit('exit'); await assert.rejects(failed, /does not work/);
+  made[1].emit('exit'); const failed = local(start); made[2].emit('error', new Error('EAGAIN')); await assert.rejects(failed, /does not work/);
 });
 test('every sentence is in Italian too', () => {
   const words = readFileSync(new URL('../web/i18n.mjs', import.meta.url), 'utf8');

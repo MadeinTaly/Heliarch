@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { BlockList, isIP, isIPv4 } from 'node:net';
 import { appServer } from '../tools/app-server.mjs';
 import { DRIVERS, esp } from './drivers.mjs';
+import { stop } from './adapter.mjs';
 import { createLamp } from './lamp.mjs';
 import { proxy } from './proxy.mjs';
 
@@ -48,9 +49,10 @@ export function createCommander({ dir, imported = [], hosts = [], home = HOME, n
   const shown = (x) => ({ id: x.config.id, name: x.config.name, driver: x.config.driver, address: x.config.address, state: x.lamp?.status() ?? x.state, error: x.error });
 
   const nameOf = (v) => { const name = typeof v === 'string' ? v.trim() : ''; if (!name || name.length > 40) throw oops(400, 'Give it a name of up to 40 characters.'); return name; };
-  function addressOf(v, driver, but) {
+  function addressOf(v, driver, but, trying = false) {
     const whole = typeof v === 'string' ? v.trim() : '', place = DRIVERS[driver]?.bluetooth, parts = place && whole.match(place);
     if (place && !parts) throw oops(400, 'Write usb for the adapter of this computer, or the address of another one, then the tank: usb/405F.');
+    if (place && !parts[2] && !trying) throw oops(400, 'Write the tank after the address, for example usb/405F: the test finds it.');
     const address = parts ? [parts[1].toLowerCase(), parts[2]?.toUpperCase()].filter(Boolean).join('/') : whole, [ip, port, more] = (parts ? parts[1] : whole).split(':');
     if (parts && ip.toLowerCase() === 'usb') return free(address, but);
     if (!isIPv4(ip) || more !== undefined || (port !== undefined && !(/^\d{1,5}$/.test(port) && port > 0 && port < 65536))) throw oops(400, 'Write the address as four numbers, for example 192.168.1.50.');
@@ -58,7 +60,9 @@ export function createCommander({ dir, imported = [], hosts = [], home = HOME, n
     return free(address, but);
   }
   function free(address, but) {
-    if ([...lamps.values()].some((x) => x.config.id !== but && x.config.address === address)) throw oops(409, 'Another lamp already has this address.');
+    // The same tank through two adapters is still the same lamps.
+    const tank = (x) => (DRIVERS[x.driver]?.bluetooth ? x.address.split('/')[1] : undefined), mine = address.split('/')[1];
+    if ([...lamps.values()].some((x) => x.config.id !== but && (x.config.address === address || (mine && tank(x.config) === mine)))) throw oops(409, 'Another lamp already has this address.');
     return address;
   }
   const typeOf = (v) => { if (!TYPES.some((x) => x.id === v)) throw oops(400, 'Choose the type of lamp.'); return v; };
@@ -81,10 +85,11 @@ export function createCommander({ dir, imported = [], hosts = [], home = HOME, n
     },
     'DELETE lamps': (_, id) => { find(id); keep(configs().filter((c) => c.id !== id)); unmount(id); rmSync(dayFile(id), { force: true }); return { ok: true }; },
     // Reads only. A lamp already in the list is not disturbed by a second connection.
-    'POST test': async ({ driver, address }) => {
-      const known = [...lamps.values()].find((x) => x.lamp && x.config.address === address?.trim?.() && x.config.driver === driver);
+    'POST test': async ({ driver, address: typed }) => {
+      const address = typeof typed === 'string' ? typed.trim().replace(/^usb/i, 'usb').replace(/\/\w+$/, (tank) => tank.toUpperCase()) : '';
+      const known = [...lamps.values()].find((x) => x.lamp && x.config.address === address && x.config.driver === driver);
       if (known) { if (known.lamp.status() === 'offline') throw oops(502, 'It does not answer.'); return { found: known.config.name }; }
-      typeOf(driver); const at = addressOf(address, driver, [...lamps.values()].find((x) => x.config.address === address?.trim?.())?.config.id);
+      typeOf(driver); const at = addressOf(address, driver, [...lamps.values()].find((x) => x.config.address === address)?.config.id, true);
       try {
         if (driver !== 'heliarch') return { found: await DRIVERS[driver].test(at) };
         const s = await esp(at);
@@ -137,5 +142,5 @@ export function createCommander({ dir, imported = [], hosts = [], home = HOME, n
     if (imported.length) keep(imported.map((l) => ({ name: l.id, ...l })));
   } else if (imported.length) log(`the lamps are in ${listFile}: the YAML file was imported once and is not read again`);
   for (const l of list?.lamps ?? imported.map((l) => ({ name: l.id, ...l }))) mount(l);
-  return { handler, close: () => { for (const id of [...lamps.keys()]) unmount(id); } };
+  return { handler, close: () => { stop(); for (const id of [...lamps.keys()]) unmount(id); } };
 }

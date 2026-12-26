@@ -9,7 +9,8 @@ let child = null, port = null;
 export function local(start = () => fork(fileURLToPath(new URL('./bluetooth.mjs', import.meta.url)), { env: { ...process.env, BLUETOOTH_HOST: '127.0.0.1', BLUETOOTH_PORT: '0' } })) {
   port ??= new Promise((ok, no) => {
     child = start(); child.once('message', ok);
-    child.once('exit', () => { child = port = null; no(Object.assign(new Error('The Bluetooth adapter does not work.'), { args: [] })); });
+    const gone = () => { child = port = null; no(Object.assign(new Error('The Bluetooth adapter does not work.'), { args: [] })); };
+    child.once('exit', gone); child.once('error', gone);
   });
   return port;
 }

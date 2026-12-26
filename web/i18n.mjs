@@ -49,6 +49,7 @@ const IT = {
   'It keeps its own day: Commander only opens it.': 'La giornata resta nel dispositivo: Commander lo apre soltanto.',
   'As soon as it is added, Commander takes over its light and starts a gentle default day.': 'Appena aggiunta, Commander prende il controllo della luce e avvia una giornata leggera di partenza.',
   'Remove {0} from the list? The device keeps working.': 'Togliere {0} dall’elenco? Il dispositivo continua a funzionare.',
+  'Remove {0}? The day drawn for it is lost, and within 15 minutes the lamp goes back to its own schedule.': 'Rimuovere {0}? La sua giornata va persa, ed entro 15 minuti la lampada torna al suo programma.',
   'Remove {0}? The day drawn for it is lost, and the light stays as it is now.': 'Rimuovere {0}? La sua giornata va persa e la luce resta com’è adesso.',
   'There are changes not saved, or an update in progress. Leave this lamp?': 'Ci sono modifiche non salvate, o un aggiornamento in corso. Lasciare questa lampada?',
   'It does not answer. It opens by itself as soon as it is back.': 'Non risponde. Si apre da sola appena torna.',

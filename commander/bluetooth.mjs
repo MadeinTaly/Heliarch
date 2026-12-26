@@ -22,15 +22,17 @@ export function adapter({ load = async () => (await import('@stoprocent/noble'))
   return {
     async search() {
       await ready(); seen.clear();
-      await noble.startScanningAsync([], true);
-      try { await pause(listen); } finally { await noble.stopScanningAsync(); }
+      await within(5000, noble.startScanningAsync([], true), 'The Bluetooth adapter does not work.');
+      try { await pause(listen); } finally { await within(5000, noble.stopScanningAsync(), 'The Bluetooth adapter does not work.'); }
       return [...seen.values()].filter((p) => p.advertisement?.localName === 'MOBIUS' || p.advertisement?.serviceUuids?.some((u) => plain(u) === SERVICE)).map((p) => ({ id: p.id, data: p.advertisement.manufacturerData, rssi: p.rssi }));
     },
     async open(id) {
       await ready();
       const p = seen.get(id), whole = [], waiting = []; let coming = [];
       if (!p) throw oops('No Radion of this tank in range. Is the Mobius app open?');
-      const close = async () => { for (const w of waiting.splice(0)) w(null); if (p.state !== 'disconnected') await within(5000, p.disconnectAsync(), 'The lamp does not answer.').catch(() => {}); };
+      const close = async () => { for (const w of waiting.splice(0)) w(null); 
+        // An attempt still open must be cancelled: disconnecting does not end it, and the adapter would wait for that lamp for ever.
+        if (p.state === 'connecting') p.cancelConnect(); else if (p.state === 'connected') await within(5000, p.disconnectAsync(), 'The lamp does not answer.').catch(() => {}); };
       try {
         await within(12000, p.connectAsync(), 'The lamp does not answer.');
         const { characteristics } = await within(10000, p.discoverSomeServicesAndCharacteristicsAsync([SERVICE], Object.values(PIPES)), 'The lamp does not answer.');
