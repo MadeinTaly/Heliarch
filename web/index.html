@@ -28,6 +28,7 @@
     </div>
     <div class="sky">
       <canvas id="scene" aria-hidden="true"></canvas>
+      <button id="look" class="look" hidden></button>
       <p id="no3d" hidden data-t>This browser cannot draw the 3D view. The app and the day still work.</p>
       <div class="story" id="story" hidden>
         <p id="story-title"></p>
@@ -41,7 +42,7 @@
         <label><input type="radio" name="kind" value="tablet"><span data-t>Tablet</span></label>
         <label><input type="radio" name="kind" value="computer"><span data-t>PC</span></label>
       </fieldset>
-      <div id="gadget"><iframe id="frame" title="Heliarch app"></iframe></div>
+      <div id="gadget"><iframe id="frame" title="Heliarch app" allow="fullscreen; screen-wake-lock"></iframe></div>
     </div>
   </section>
 

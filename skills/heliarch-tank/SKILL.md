@@ -64,7 +64,7 @@ stand on whatever is already under them; `grass` and `carpet` always root in the
 
 | Fish | For |
 |---|---|
-| `kind:` `clown`, `yellow` (tang), `purple` (tang), `hippo` (tang), `flame` (angel), `copperband`, `foxface`, `chromis`, `anthias`, `cardinal`, `gramma`, `sixline`, `firefish`, `tetra` (neon) | species already drawn: add only `cm`, `count`, `level` |
+| `kind:` `clown`, `yellow` (tang), `purple` (tang), `hippo` (tang), `flame` (angel), `copperband`, `foxface`, `chromis`, `anthias`, `cardinal`, `gramma`, `sixline`, `firefish`, `tetra` (neon), `pigeon`, `cobalt`, `ruby` (discus), `scalare`, `rummy`, `silver` (tetras) | species already drawn: add only `cm`, `count`, `level` |
 | `shape: disc` | discus |
 | `shape: angel` | freshwater angelfish |
 | `shape: fancy` | orandas, ranchus, fancy goldfish |

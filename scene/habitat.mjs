@@ -10,12 +10,14 @@ import { own } from './own.mjs';
 import { reef } from './reef.mjs';
 
 export { mix };
+export { portrait } from './fish.mjs';
+export { lookButton } from './look.mjs'; // for pages that are not built with this one
 export const W = 4.4, H = 2.15, D = 1.9, LEVEL = 1.98;
 const BUILD = { none: async () => ({ group: new THREE.Group(), wet: false }), reef, planted, desert, gecko, rainforest, crested, greenhouse };
 // Water by colour: clear, green with algae, or stained by leaves and wood as in the Amazon.
 const WATER = { clear: [0.012, 0.075, 0.17], green: [0.02, 0.1, 0.06], tea: [0.07, 0.036, 0.011] };
 
-export function createHabitat(canvas, { base = 'scene/', still = false, compact = false, chance = Math.random, room: paper = '#0a1230' } = {}) {
+export function createHabitat(canvas, { base = 'scene/', still = false, compact = false, chance = Math.random, inside = false, drift = false, lively = false, room: paper = '#0a1230' } = {}) {
   const ROOM = new THREE.Color(paper), stand = { value: new THREE.Color() }, back = { value: new THREE.Vector4() };
   const U = uniforms(), net = causticNet(U), renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' });
   renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.3;
@@ -65,7 +67,7 @@ export function createHabitat(canvas, { base = 'scene/', still = false, compact 
     gl_FragColor = vec4(c, a);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
-    }`, ...o }), clear = pane({ transparent: true, depthWrite: false, side: THREE.DoubleSide });
+    }`, ...o }), clear = pane({ transparent: true, depthWrite: false, side: THREE.DoubleSide }), solid = pane({ side: THREE.DoubleSide });
   const panes = [mesh(new THREE.PlaneGeometry(W, LEVEL), pane({}), 0, LEVEL / 2, -D / 2 + 0.004), ...[-1, 1].map((k) => { const m = mesh(new THREE.PlaneGeometry(D, LEVEL), clear, k * (W / 2 - 0.004), LEVEL / 2, 0); m.rotation.y = Math.PI / 2; return m; })];
 
   // Water: the surface seen from below, shafts of light, specks that give it depth.
@@ -137,7 +139,7 @@ export function createHabitat(canvas, { base = 'scene/', still = false, compact 
     if (next !== name) return; // another habitat was chosen while this one loaded
     if (life) { scene.remove(life.group); life.group.traverse((o) => { if (o.isInstancedMesh) o.dispose(); o.geometry?.dispose(); for (const m of [o.material].flat()) { m?.map?.dispose(); m?.dispose?.(); } }); }
     life = set; stand.value.set(set.stand ?? '#eceef6'); back.value.set(...new THREE.Color(set.back ?? '#000000').toArray(), set.back ? 1 : 0); scene.add(life.group); life.group.traverse((o) => { if (o.isMesh && o.userData.shade !== false) o.castShadow = o.receiveShadow = true; });
-    cabinet.visible = name !== 'none'; water.visible = life.wet; air.visible = !life.wet && cabinet.visible; dome.visible = heat.visible = ['desert', 'gecko'].includes(name); for (const p of panes) p.visible = life.wet; U.uBox.value.set(W / 2, H / 2, D / 2); renderer.shadowMap.needsUpdate = true; dirty = true; seenState = ''; if (state) set3(state);
+    cabinet.visible = name !== 'none'; water.visible = life.wet; air.visible = !life.wet && cabinet.visible; dome.visible = heat.visible = ['desert', 'gecko'].includes(name); for (const p of panes) p.visible = life.wet; U.uBox.value.set(W / 2, H / 2, D / 2); renderer.shadowMap.needsUpdate = true; dirty = true; seenState = ''; if (state) set3(state); frame(); mark();
   }
 
   const tint = new THREE.Color(), pure = new THREE.Color();
@@ -161,18 +163,73 @@ export function createHabitat(canvas, { base = 'scene/', still = false, compact 
 
   // `right`: the strip on the right that something else covers, so the tank stays centred in what is left.
   function resize(right = 0) { cover = right; fit(); }
+  // Seen from inside: the water fills the screen and the eye slides along it. A terrarium has no such view.
+  const LENS = Math.tan((36 * Math.PI) / 360); let within = false, held = false, slack = 0, pan = 0, page = null, clock = 0;
+  function frame() {
+    const now = inside && Boolean(life?.wet); if (now !== within) { within = now; zoom = 1; steer(); camera.fov = now ? 36 : 27; if (!now) { camera.up.set(0, 1, 0); orbit.target.copy(aim); camera.position.set(-1.1, aim.y + 0.42, 10); } }
+    cabinet.visible = name !== 'none' && !within; lamp.visible = halo.visible = leds.length > 0 && !within; panes[1].material = panes[2].material = within ? solid : clear; fit();
+  }
+  function glide(time) {
+    const dt = Math.min(Math.max(time - clock, 0), 0.1), to = page === null ? Math.sin(time * 0.045) : (page * 2 - 1) * 0.85 + Math.sin(time * 0.12) * 0.1; clock = time;
+    pan += (to - pan) * (1 - Math.exp(-dt * 2.5)); camera.position.set(pan * slack, camera.position.y, camera.position.z); camera.position.y = 1.06 + (still ? 0 : Math.sin(time * 0.17) * 0.025); camera.rotation.set(0, 0, 0);
+  }
+  // Two fingers enlarge the picture and slide it; enlarged, one finger or the mouse slides it too. At its own size the tank turns as before.
+  let zoom = 1, ox = 0, oy = 0, pinched = -1e9; const fingers = new Map(), middle = () => { const [a, b = a] = [...fingers.values()]; return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.hypot(a[0] - b[0], a[1] - b[1])]; };
+  function steer() { orbit.enabled = !within && !held && zoom === 1; canvas.style.touchAction = zoom === 1 ? 'pan-y' : 'none'; }
+  function enlarge(k, from, to = from) {
+    const r = canvas.getBoundingClientRect(), cx = r.left + (r.width - (within ? 0 : cover)) / 2, cy = r.top + r.height / 2, was = zoom; zoom = THREE.MathUtils.clamp(zoom * k, 1, within ? 3 : 5);
+    ox = ((from[0] - cx + ox) / was) * zoom - (to[0] - cx); oy = ((from[1] - cy + oy) / was) * zoom - (to[1] - cy); steer(); lens();
+  }
+  canvas.addEventListener('pointerdown', (e) => { if (e.isPrimary) fingers.clear(); fingers.set(e.pointerId, [e.clientX, e.clientY]); });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!fingers.has(e.pointerId) || held) return; const [x, y, far] = middle(), at = fingers.get(e.pointerId); if (fingers.size === 1 && zoom === 1) { fingers.set(e.pointerId, [e.clientX, e.clientY]); return; }
+    fingers.set(e.pointerId, [e.clientX, e.clientY]); const next = middle(); if (fingers.size > 2) return;
+    if (fingers.size === 2) { pinched = performance.now(); enlarge(far > 20 ? next[2] / far : 1, [x, y], next); } else enlarge(1, at, [e.clientX, e.clientY]);
+  });
+  for (const end of ['pointerup', 'pointercancel']) canvas.addEventListener(end, (e) => { if (fingers.size > 1) pinched = performance.now(); fingers.delete(e.pointerId); if (zoom > 1 && zoom < 1.06) { zoom = 1; steer(); lens(); } });
+  for (const kind of ['touchstart', 'touchmove']) canvas.addEventListener(kind, (e) => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false }); // or the page would scroll
+  // A trackpad pinch comes with ctrl. The bare wheel is of the page, unless the tank fills it.
+  canvas.addEventListener('wheel', (e) => { if (!e.ctrlKey && canvas.clientHeight < innerHeight * 0.95) return; e.preventDefault(); enlarge(Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * (e.ctrlKey ? 0.012 : 0.004)), [e.clientX, e.clientY]); }, { passive: false });
+  // What is under a point of the page, and moving it.
+  const ray = new THREE.Raycaster(), flat = new THREE.Plane(new THREE.Vector3(0, 0, 1), -0.15), outline = new THREE.Box3Helper(new THREE.Box3(), 0xffc46a); let chosen = -1; outline.visible = false; scene.add(outline);
+  const point = (x, y) => { const r = canvas.getBoundingClientRect(); camera.updateMatrixWorld(); ray.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, 1 - ((y - r.top) / r.height) * 2), camera); return ray; };
+  const parts = (i) => life?.group.children.filter((m) => m.userData.decor === i) ?? [];
+  function mark() { outline.box.makeEmpty(); for (const m of parts(chosen)) outline.box.expandByObject(m, true); outline.visible = !outline.box.isEmpty(); dirty = true; }
+  function touch(x, y) { const spot = point(x, y).ray.intersectPlane(flat, new THREE.Vector3()); if (performance.now() - pinched < 350) return null; return spot && Math.abs(spot.x) < (within ? W : W / 2) && spot.y > 0 && spot.y < (within ? 9 : H + 0.35) ? life?.touch?.(ray.ray, spot) ?? null : null; }
+  // A tap, not the end of a turn of the tank.
+  if (lively) { let down = null; canvas.addEventListener('pointerdown', (e) => { down = e.isPrimary ? [e.clientX, e.clientY] : null; }); canvas.addEventListener('click', (e) => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 8) touch(e.clientX, e.clientY); }); }
+  function pick(x, y) { return point(x, y).intersectObjects(life?.group.children.filter((m) => m.userData.decor !== undefined) ?? [], false)[0]?.object.userData.decor ?? -1; }
+  // `at` is a place of the tank, -1 to 1; the answer is where the thing went, after as many pixels.
+  function move(i, at, dx, dy) {
+    const half = [W / 2 - 0.12, D / 2 - 0.12], per = (2 * Math.tan((camera.fov * Math.PI) / 360) * (camera.position.z - at[1] * half[1])) / canvas.clientHeight / zoom, near = (v) => Math.round(THREE.MathUtils.clamp(v, -1, 1) * 100) / 100;
+    const to = [near(at[0] + (dx * per) / half[0]), near(at[1] + (dy * per * 3) / half[1])];
+    for (const m of parts(i)) { m.userData.home ??= m.position.clone(); m.position.set(m.userData.home.x + (to[0] - at[0]) * half[0], m.userData.home.y, m.userData.home.z + (to[1] - at[1]) * half[1]); m.updateMatrixWorld(); }
+    renderer.shadowMap.needsUpdate = true; mark(); return to;
+  }
+  // The part of the picture that is seen: moving it costs nothing, so a pinch stays smooth.
+  function lens() {
+    const right = within ? 0 : cover, w = canvas.clientWidth, h = canvas.clientHeight;
+    const roomX = ((zoom - 1) * (w - right)) / 2, roomY = ((zoom - 1) * h) / 2; ox = THREE.MathUtils.clamp(ox, -roomX, roomX); oy = THREE.MathUtils.clamp(oy, -roomY, roomY); camera.zoom = zoom; camera.setViewOffset(w - right, h, ox, oy, w, h); dirty = true;
+  }
   function fit() {
-    const right = cover;
+    const right = within ? 0 : cover; // the water goes on behind whatever covers it
     const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
-    dirty = true; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.6) * scale); renderer.setSize(w, h, false); camera.aspect = (w - right) / h; camera.setViewOffset(w - right, h, 0, 0, w, h);
+    dirty = true; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.6) * scale); renderer.setSize(w, h, false); camera.aspect = (w - right) / h; lens();
+    if (within) {
+      const front = Math.min(1.7, (W - 0.3) / camera.aspect); slack = Math.max(0, (W - front * camera.aspect) / 2 - 0.12); // the glass in front is the frame: no corner of the room can be seen
+      camera.position.z = D / 2 + front / 2 / LENS; camera.updateProjectionMatrix(); return;
+    }
     // Step back until the tank fits both ways, with the lamp unless the view is compact.
     const half = Math.tan((camera.fov * Math.PI) / 360), away = Math.max((compact ? 2.5 : 3.55) / 2 / half, (W + 0.55) / 2 / (half * camera.aspect)) + D / 2;
     camera.position.sub(orbit.target).setLength(away).add(orbit.target); camera.updateProjectionMatrix();
   }
   return {
-    setLamps(lamps) { setLamps(lamps); seenState = ''; if (state) set3(state); }, setHabitat, resize, set: set3,
+    setLamps(lamps) { setLamps(lamps); frame(); seenState = ''; if (state) set3(state); }, setHabitat, resize, set: set3, get wet() { return Boolean(life?.wet); }, touch, pick, move,
+    choose(i) { chosen = i; mark(); }, setInside(on) { inside = on; zoom = 1; steer(); frame(); }, turning(on) { held = !on; steer(); }, get zoomed() { return zoom > 1; },
+    // Where the home screen of a phone has been swiped to, 0 to 1; null lets the eye wander.
+    look(x) { page = x; },
     render(time) {
-      orbit.update();
+      if (within) { if (!still || dirty) glide(time); } else { orbit.autoRotate = drift && !still; orbit.autoRotateSpeed = 0.5 * Math.cos(time * 0.13); orbit.update(); }
       const now = performance.now(); if (now < rest || (still && !dirty)) return;
       // A slow device gets fewer pixels, then fewer frames: the page around must stay quick. Pauses we chose do not count.
       if (!still) {

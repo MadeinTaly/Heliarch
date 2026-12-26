@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { habitatMaterial } from './materials.mjs';
+import { habitatMaterial, rnd } from './materials.mjs';
 
 // A species is a side view: an outline (x from nose to tail, half heights above and below), fins and the paint.
 // The body is lofted from the outline, the fins are flat, and both take their colour from the same drawing.
@@ -38,7 +38,15 @@ const SPECIES = {
   gramma: { ...SLIM, size: 0.21, iris: '#ffe060', fins: [[[0.2, 0.09], [0.34, 0.19], [0.66, 0.18], [0.74, 0.07]], [[0.44, -0.09], [0.6, -0.18], [0.74, -0.07]], [[0.24, -0.08], [0.34, -0.22], [0.36, -0.09]], [[0.78, 0.055], [0.95, 0.12], [1, 0], [0.95, -0.12], [0.78, -0.055]]], paint(b) { b.body('#7a22d8', '#9c38ee', '#b860ff'); b.fade(0.42, 0.6, '#ffc21e'); } },
   sixline: { ...SLIM, size: 0.2, iris: '#ff5a3a', fins: [[[0.2, 0.09], [0.3, 0.16], [0.7, 0.15], [0.76, 0.06]], [[0.45, -0.09], [0.55, -0.15], [0.74, -0.13], [0.76, -0.06]], [[0.78, 0.055], [0.95, 0.1], [1, 0], [0.95, -0.1], [0.78, -0.055]]], paint(b) { b.body('#d8661e', '#f08a34', '#ffb060'); for (let i = 0; i < 6; i++) b.line([[0.1, 0.075 - i * 0.03], [0.78, 0.05 - i * 0.02]], '#3a2ad8', 0.0085); b.tail('#3aa070'); } },
   firefish: { ...SLIM, size: 0.25, iris: '#141420', fins: [[[0.2, 0.08], [0.25, 0.42], [0.28, 0.2], [0.33, 0.1]], [[0.36, 0.1], [0.5, 0.17], [0.74, 0.14], [0.76, 0.055]], [[0.44, -0.09], [0.58, -0.16], [0.74, -0.13], [0.76, -0.055]], [[0.78, 0.055], [0.96, 0.11], [1, 0], [0.96, -0.11], [0.78, -0.055]]], paint(b) { b.body('#f2ead8', '#fffaf0', '#ffffff'); b.fade(0.42, 0.72, '#e0281a'); b.shape('#ffe27a', [[-0.02, 0.08], [0.12, 0.08], [0.1, -0.07], [-0.02, -0.07]]); b.edge('#4a0c10'); } },
-  tetra: { ...FORK, size: 0.14, iris: '#e8f4ff', shine: [0.1, 0.8, 1], paint(b) { b.body('#35543f', '#c8d4d0', '#f2f6f2'); b.shape('#ee1c28', [[0.4, 0], [0.8, 0], [0.8, -0.06], [0.42, -0.1]]); b.line([[0.05, 0.05], [0.76, 0.03]], '#26dcff', 0.05); } }
+  tetra: { ...FORK, size: 0.14, iris: '#e8f4ff', shine: [0.1, 0.8, 1], paint(b) { b.body('#35543f', '#c8d4d0', '#f2f6f2'); b.shape('#ee1c28', [[0.4, 0], [0.8, 0], [0.8, -0.06], [0.42, -0.1]]); b.line([[0.05, 0.05], [0.76, 0.03]], '#26dcff', 0.05); } },
+  // From here on, the fish of Shoalgaze that were missing.
+  pigeon: { ...DISC, size: 0.6, iris: '#e02a1a', paint(b) { b.body('#e85a14', '#ff8a26', '#ffb45a'); b.dots('#fff6e4', 0.85); b.edge('#d8261a'); } },
+  cobalt: { ...DISC, size: 0.6, iris: '#e8402a', paint(b) { b.body('#1f74b8', '#4cb4dc', '#8adcea'); for (let i = 0; i < 9; i++) b.line([[0.1, 0.3 - i * 0.075], [0.4, 0.33 - i * 0.08], [0.82, 0.26 - i * 0.066]], '#0f4a8a', 0.014); b.bar(0.14, 0.012, 0.02, '#123a6a', 0.6); b.edge('#e0502a'); } },
+  ruby: { ...DISC, size: 0.6, iris: '#ffd040', paint(b) { b.body('#c0220e', '#f2461c', '#ff7434'); b.shape('#ffc858', [[-0.02, 0.1], [0.12, 0.2], [0.17, 0], [0.12, -0.22], [-0.02, -0.12]]); b.edge('#8a1208'); } },
+  scalare: { ...DISC, size: 0.5, thick: 0.15, iris: '#e03a20', fins: [[[0.3, 0.3], [0.46, 0.42], [0.7, 0.5], [0.76, 0.42], [0.84, 0.08]], [[0.36, -0.33], [0.5, -0.44], [0.74, -0.5], [0.78, -0.4], [0.84, -0.08]], [[0.24, -0.28], [0.34, -0.5], [0.33, -0.3]], [[0.82, 0.065], [0.95, 0.17], [1, 0.19], [0.97, 0], [1, -0.19], [0.95, -0.17], [0.82, -0.065]]],
+    paint(b) { b.body('#c4ccd2', '#f2f5f6', '#ffffff'); b.shape('#f4b83a', [[0, 0.04], [0.1, 0.2], [0.26, 0.32], [0.24, 0.1]]); for (const [x, w] of [[0.13, 0.016], [0.36, 0.03], [0.62, 0.036], [0.84, 0.018]]) b.bar(x, w, 0.01, '#15161c'); } },
+  rummy: { ...FORK, size: 0.17, iris: '#ffe9d8', paint(b) { b.body('#8fa39a', '#e2e9e6', '#ffffff'); b.shape('#e8201c', [[-0.02, 0.1], [0.17, 0.14], [0.24, 0], [0.17, -0.12], [-0.02, -0.1]]); for (const y of [0.13, 0, -0.13]) b.line([[0.86, y * 0.7], [0.98, y * 1.3]], '#14161c', 0.034); } },
+  silver: { ...FORK, size: 0.17, iris: '#dfe9ee', shine: [0.7, 0.8, 0.9], paint(b) { b.body('#4d6f86', '#e6eef2', '#ffffff'); b.line([[0.08, 0.05], [0.76, 0.03]], '#ffffff', 0.012); } }
 };
 
 const SIZE = 512;
@@ -101,23 +109,59 @@ export function ownSpecies({ kind, shape, colors = ['#ff8a3c'], eye = '#e8c020',
   return s;
 }
 
+// The side view of a fish on a canvas of the page, to choose it by sight.
+export function portrait(f, canvas) {
+  const s = ownSpecies(f, 1), skin = document.createElement('canvas'), c = canvas.getContext('2d'), shape = new Path2D(), all = [s.top, [...s.low].reverse().map(([x, y]) => [x, -y])].flat(); let n = 0;
+  skin.width = skin.height = SIZE; brush(skin.getContext('2d'), s, () => rnd(++n));
+  const add = (pts) => { const p = new Path2D(); pts.forEach(([x, y], i) => p[i ? 'lineTo' : 'moveTo'](x * SIZE, (0.5 - y) * SIZE)); p.closePath(); shape.addPath(p); };
+  add(all); for (const fin of s.fins) { const pts = new THREE.SplineCurve(fin.map((p) => new THREE.Vector2(...p))).getPoints(fin.length * 5).map((p) => [p.x, p.y]); let area = 0; pts.forEach(([x, y], i) => { const q = pts[(i + 1) % pts.length]; area += x * q[1] - q[0] * y; }); add(area > 0 ? pts.reverse() : pts); } // one winding, or the overlaps turn into holes
+  const tall = 2 * Math.max(...s.fins.flat().map(([, y]) => Math.abs(y))), k = Math.min(canvas.width * 0.94, (canvas.height * 0.94) / tall) / SIZE;
+  c.clearRect(0, 0, canvas.width, canvas.height); c.save(); c.translate((canvas.width - SIZE * k) / 2, (canvas.height - SIZE * k) / 2); c.scale(k, k); c.clip(shape); c.drawImage(skin, 0, 0); c.restore();
+}
+
+// Inside the glass, for fish that leave their route.
+const ROOM = new THREE.Box3(new THREE.Vector3(-1.9, 0.36, -0.7), new THREE.Vector3(1.9, 1.78, 0.72)), PELLETS = 24;
+
 // `list` says who lives here and where; `chance` makes each visitor's fish their own: size, shade, pace and route.
 export function makeFish(U, list, chance = Math.random) {
   const group = new THREE.Group(), all = [], o = new THREE.Object3D(), here = new THREE.Vector3(), next = new THREE.Vector3(), tone = new THREE.Color();
-  for (const { kind, species, count = 1, home, range, pace = 1, start = null } of list) {
-    const s = species ?? SPECIES[kind], canvas = document.createElement('canvas'); canvas.width = canvas.height = SIZE; brush(canvas.getContext('2d'), s, chance);
+  for (const { kind, species, count = 1, home, range, pace = 1, start = null, seed = null } of list) {
+    let n = 0; const roll = seed === null ? chance : () => rnd(seed * 97 + ++n); // a keeper's fish stay the same when something else in the tank changes
+    const s = species ?? SPECIES[kind], canvas = document.createElement('canvas'); canvas.width = canvas.height = SIZE; brush(canvas.getContext('2d'), s, roll);
     const map = new THREE.CanvasTexture(canvas), g = build(s), [r, q, b] = s.shine ?? [0.5, 0.6, 0.9], many = count > 3; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
-    const each = Array.from({ length: count }, (_, i) => ({ at: many ? i * (0.1 + chance() * 0.12) : start === null ? chance() * 6.28 : start + (i * 6.28) / count, // apart from each other when the keeper has said who they are
-      beat: chance() * 6.28, size: s.size * (0.84 + chance() * 0.32), pace: pace * (many ? 0.97 + chance() * 0.06 : 0.75 + chance() * 0.5), wide: 0.7 + chance() * 0.3, off: [chance() - 0.5, chance() - 0.5, chance() - 0.5], bob: 1.7 + chance() * 1.4 }));
+    const each = Array.from({ length: count }, (_, i) => ({ at: many ? i * (0.1 + roll() * 0.12) : start === null ? roll() * 6.28 : start + (i * 6.28) / count, // apart from each other when the keeper has said who they are
+      beat: roll() * 6.28, size: s.size * (0.84 + roll() * 0.32), pace: pace * (many ? 0.97 + roll() * 0.06 : 0.75 + roll() * 0.5), wide: 0.7 + roll() * 0.3, off: [roll() - 0.5, roll() - 0.5, roll() - 0.5], bob: 1.7 + roll() * 1.4, d: new THREE.Vector3(), v: new THREE.Vector3() }));
     g.setAttribute('aPhase', new THREE.InstancedBufferAttribute(new Float32Array(each.map((e) => e.beat)), 1));
     // The swimming wave grows from head to tail; the side fins scull; the flanks shimmer at a grazing angle.
     const m = habitatMaterial(U, { map, side: THREE.DoubleSide, roughness: 0.32 }, { wet: true, paint: 'glow = diffuseColor.rgb * uLight * .16;', vertex: 'float back = .5 - position.x; transformed.z += sin(uT * 7. + aPhase - back * 5.) * back * back * .15 + aFlap * .05 * sin(uT * 9. + aPhase * 2.); transformed.x -= abs(aFlap) * .02 * sin(uT * 9. + aPhase * 2.);', bumps: `glow += vec3(${r}, ${q}, ${b}) * uLight * pow(1. - abs(normal.z), 2.5) * .5;` }), before = m.onBeforeCompile;
     m.onBeforeCompile = (x) => { before(x); x.vertexShader = `attribute float aPhase, aFlap;\n${x.vertexShader}`; };
-    const mesh = new THREE.InstancedMesh(g, m, count); mesh.frustumCulled = false; each.forEach((_, i) => mesh.setColorAt(i, tone.setHSL(chance(), 0.25, 0.9 + chance() * 0.08))); group.add(mesh); all.push({ mesh, each, home, range, many });
+    const mesh = new THREE.InstancedMesh(g, m, count); mesh.frustumCulled = false; each.forEach((_, i) => mesh.setColorAt(i, tone.setHSL(roll(), 0.25, 0.9 + roll() * 0.08))); group.add(mesh); all.push({ mesh, each, home, range, many });
   }
   const path = ({ home, range, many }, e, t, out) => { const a = t * 0.11 * e.pace + e.at, k = many ? 1 : 0.4; return out.set(home[0] + Math.sin(a) * range[0] * (many ? 1 : e.wide) + e.off[0] * 0.34 * k * Math.min(1, range[0]), home[1] + Math.sin(a * e.bob) * range[1] + e.off[1] * 0.36 * k * Math.min(1, range[1] * 4), home[2] + Math.sin(a * 2 + e.off[2]) * range[2] * (many ? 0.8 : e.wide) + e.off[2] * 0.3 * k * Math.min(1, range[2] * 3)); };
-  return { group, swim(t) {
-    for (const f of all) { f.each.forEach((e, i) => { path(f, e, t, here); path(f, e, t + 0.4, next); const dx = next.x - here.x, dz = next.z - here.z; o.position.copy(here); o.rotation.set(0, Math.atan2(-dz, dx), Math.atan2(next.y - here.y, Math.hypot(dx, dz) + 0.05) * 0.5); o.scale.setScalar(e.size); o.updateMatrix(); f.mesh.setMatrixAt(i, o.matrix); }); f.mesh.instanceMatrix.needsUpdate = true; }
+  // What a touch does: food where there is water, a fright where there is a fish.
+  const food = [], pellets = new THREE.InstancedMesh(new THREE.SphereGeometry(0.02, 8, 6), new THREE.MeshBasicMaterial({ color: '#d8874a' }), PELLETS), to = new THREE.Vector3(), aim = new THREE.Vector3(); let before = null;
+  pellets.count = 0; pellets.frustumCulled = false; group.add(pellets);
+  function touch(ray, spot) {
+    if (spot.y > 1.6) { for (let i = 0; i < 10; i++) food.push({ at: ROOM.clampPoint(aim.set(spot.x + (Math.random() - 0.5) * 0.7, 1.78 - Math.random() * 0.06, (Math.random() - 0.5) * 0.8), new THREE.Vector3()), left: 24 }); food.splice(0, food.length - PELLETS); return 'food'; } // from above, as at home
+    const fish = all.flatMap((f) => f.each).filter((e) => e.now), hit = fish.find((e) => ray.distanceToPoint(e.now) < e.size * 0.45 + 0.04);
+    if (hit) { const from = to.copy(hit.now).addScaledVector(ray.direction, -0.15).setY(hit.now.y - 0.08); for (const e of fish) { const far = e.now.distanceTo(from); if (far < 0.9) e.v.add(aim.copy(e.now).sub(from).setLength(3.2 * (1 - far / 0.9) + 0.4)); } return 'fish'; }
+    ROOM.clampPoint(spot, spot);
+    for (let i = 0; i < 6; i++) food.push({ at: spot.clone().add(aim.set(Math.random() - 0.5, (Math.random() - 0.5) * 0.4, Math.random() - 0.5).multiplyScalar(0.35)), left: 16 });
+    food.splice(0, food.length - PELLETS); return 'food';
+  }
+  // The route is a function of time; `d` is how far a fish has strayed from it, on a spring.
+  function stray(e, dt) {
+    let near = null, far = 2.6; for (const p of food) { const x = p.at.distanceTo(e.now ?? here); if (x < far) { far = x; near = p; } }
+    if (near) { ROOM.clampPoint(to.copy(near.at), to); to.sub(here); if (far < e.size * 0.5 + 0.06) near.left = 0; } else to.set(0, 0, 0);
+    const k = near ? 3 : 0.9; e.v.addScaledVector(aim.copy(to).sub(e.d), k * dt).multiplyScalar(Math.exp(-(near ? 2.6 : 1.9) * dt)); if (near) e.v.clampLength(0, 1.1);
+    e.d.addScaledVector(e.v, dt);
+    e.now = (e.now ?? new THREE.Vector3()).copy(here).add(e.d); if (e.d.lengthSq() > 1e-4) { ROOM.clampPoint(e.now, e.now); e.d.copy(e.now).sub(here); }
+  }
+  return { group, touch, swim(t) {
+    const dt = before === null ? 0 : Math.min(Math.max(t - before, 0), 0.1); before = t;
+    for (const p of food) { p.left -= dt; p.at.y = Math.max(p.at.y - dt * 0.09, 0.3); } for (let i = food.length; i--;) if (food[i].left <= 0) food.splice(i, 1);
+    pellets.count = food.length; food.forEach((p, i) => pellets.setMatrixAt(i, o.matrix.makeTranslation(p.at))); pellets.instanceMatrix.needsUpdate = true;
+    for (const f of all) { f.each.forEach((e, i) => { path(f, e, t, here); path(f, e, t + 0.4, next); stray(e, dt); const dx = next.x - here.x + e.v.x * 0.4, dy = next.y - here.y + e.v.y * 0.4, dz = next.z - here.z + e.v.z * 0.4, yaw = Math.atan2(-dz, dx), turn = yaw - (e.yaw ?? yaw); e.yaw = (e.yaw ?? yaw) + Math.atan2(Math.sin(turn), Math.cos(turn)) * (dt ? 1 - Math.exp(-dt * 7) : 1); o.position.copy(e.now); o.rotation.set(0, e.yaw, Math.atan2(dy, Math.hypot(dx, dz) + 0.05) * 0.5); o.scale.setScalar(e.size); o.updateMatrix(); f.mesh.setMatrixAt(i, o.matrix); }); f.mesh.instanceMatrix.needsUpdate = true; }
   } };
 }
 

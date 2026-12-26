@@ -10,6 +10,7 @@ import { habitatOf } from '../scene/habitat-of.mjs';
 import DEMOS from './demos.json';
 import { colourOf, css, mix } from './light.mjs';
 import { isLamp } from './lamp.mjs';
+import { lookButton } from '../scene/look.mjs';
 import { habitatState } from './state.mjs';
 import { lang, setLang, t, translate } from './i18n.mjs';
 
@@ -102,8 +103,9 @@ function read() {
   verdict(errors);
 }
 const page = () => (isLamp(profile) ? 'lamp/' : 'app/');
-function no3d(e) { console.error(e); stage = null; $('scene').hidden = true; $('no3d').hidden = false; }
-function dressScene() { stage?.setLamps(lamps()); stage?.setHabitat(demo?.scene ?? habitatOf(profile)).catch(no3d); }
+function no3d(e) { console.error(e); stage = null; looks(null); $('scene').hidden = true; $('no3d').hidden = false; }
+function dressScene() { stage?.setLamps(lamps()); stage?.setHabitat(demo?.scene ?? habitatOf(profile)).then(() => looks(stage)).catch(no3d); }
+const looks = lookButton($('look'), t);
 function refresh() {
   const day = Number($('year').value);
   $('yearOut').textContent = new Date(Date.UTC(2001, 0, 1 + day)).toLocaleDateString(lang, { day: 'numeric', month: 'long', timeZone: 'UTC' });
@@ -248,7 +250,7 @@ if (location.hash.startsWith('#p=')) {
 }
 listDemos(); dress(); tick();
 // The page works before the 3D view arrives, and without it.
-import('./scene/habitat.js').then(({ createHabitat }) => { stage = createHabitat($('scene'), { base: 'scene/', still }); dressScene(); dress(); stage.set(sceneState()); }).catch(no3d);
+import('./scene/habitat.js').then(({ createHabitat }) => { stage = createHabitat($('scene'), { base: 'scene/', still, lively: true }); dressScene(); dress(); stage.set(sceneState()); }).catch(no3d);
 // Effects move by themselves.
 setInterval(() => { if (visible) stage?.set(sceneState()); }, 120);
 requestAnimationFrame(frame);

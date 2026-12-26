@@ -3,12 +3,14 @@ import { GAP } from '../profile/check.mjs';
 import { minutes, simulate } from '../tools/sim.mjs';
 import { HABITATS, habitatOf } from '../scene/habitat-of.mjs';
 import { colourOf, css, mix } from '../web/light.mjs';
+import { lookButton } from '../scene/look.mjs';
 import { habitatState } from '../web/state.mjs';
 import { lang, number, setLang, t } from '../web/i18n.mjs';
 import { adopt, fit, FULL, parts, pulseKey, toPoints, toSlots } from '../web/day.mjs';
 import { door } from '../web/door.mjs';
 import { send } from '../web/update.mjs';
 import { manage } from './manage.mjs';
+import { studio } from './studio.mjs';
 import { apart, dress as wear, picker, THEMES, together } from '../web/look.mjs';
 import '../lamp-ui/public/js/vendor/dayrhythm.min.js';
 
@@ -162,11 +164,11 @@ export async function start(root, request, speak = (l) => { setLang(l); location
   }
   // The habitat in 3D, under the light and the effect of this moment. It loads only when this page is open.
   function habitat() {
-    const canvas = el('canvas'), box = el('div', { className: 'habitat', role: 'img', ariaLabel: t('Live preview') }, canvas), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const canvas = el('canvas', { role: 'img', ariaLabel: t('Live preview'), title: t('Touch a fish, or the surface to feed them') }), look = el('button', { className: 'look' }), ready = lookButton(look, t), box = el('div', { className: 'habitat' }, canvas, look), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     import(`${scenes}habitat.js`).then(({ createHabitat }) => {
       if (!box.isConnected) return;
-      const view = createHabitat(canvas, { base: scenes, still, compact: true, room: getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() }), size = new ResizeObserver(() => view.resize()); let last = 0;
-      view.setLamps(lamps); view.setHabitat(tankOf()).catch(() => { box.hidden = true; }); size.observe(canvas);
+      const view = createHabitat(canvas, { base: scenes, still, compact: true, lively: true, room: getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() }), size = new ResizeObserver(() => view.resize()); let last = 0;
+      view.setLamps(lamps); view.setHabitat(tankOf()).then(() => ready(view)).catch(() => { box.hidden = true; }); size.observe(canvas);
       const draw = (now) => {
         if (!box.isConnected || box.hidden) { size.disconnect(); view.dispose(); return; }
         requestAnimationFrame(draw);
@@ -176,6 +178,11 @@ export async function start(root, request, speak = (l) => { setLang(l); location
       requestAnimationFrame(draw);
     }).catch(() => { box.hidden = true; });
     return box;
+  }
+  function tankStudio() {
+    const keep = async (tank) => { if (!await post('/api/tank', { tank: together(tank, device.icon) })) return false; device.tank = tank; picked.set('own'); return true; };
+    const box = studio({ el, t, scenes, lamps, tank: typeof tankOf() === 'object' ? tankOf() : null, start: tankOf(), light: () => habitatState(outputs, state?.fields ?? {}, { flashes: effects.includes('lightning') }), save: device.nickname === undefined ? undefined : keep, choose: picked.set });
+    box.addEventListener('close', () => open('colour'));
   }
   // Nickname, theme and icon live in the device: whoever opens it sees the same.
   function identity() {
@@ -240,7 +247,7 @@ export async function start(root, request, speak = (l) => { setLang(l); location
     },
     colour: () => [
       el('h1', { className: 'page', textContent: t(lamps.length ? 'Colour' : 'Outputs') }),
-      ...(lamps.length ? [...(tankOf() === 'none' || !has('preview') ? [] : [habitat()]), el('section', { className: 'tank low' }, el('div', {}, ...lamps.map(control)))] : []),
+      ...(lamps.length ? [...(tankOf() === 'none' || !has('preview') ? [] : [habitat(), el('button', { type: 'button', id: 'studio', className: 'wide soft', textContent: t(device.nickname === undefined ? 'Full screen' : 'Full screen and tank editor'), onclick: tankStudio })]), el('section', { className: 'tank low' }, el('div', {}, ...lamps.map(control)))] : []),
       ...visitor(), back(), ...lacks(),
       ...(effects.length ? [el('section', {}, el('h2', { textContent: t('Effects') }), el('div', { className: 'tiles' }, ...effects.map((e) => tile(e, word(e), '', () => effect(e, 30)))))] : []),
       ...part(t('Other outputs'), others, control)
