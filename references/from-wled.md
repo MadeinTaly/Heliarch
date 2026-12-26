@@ -30,7 +30,7 @@ one PWM pin for each channel.
 ## Install
 
 1. Take the ESP32 image, `heliarch-<version>-esp32.bin`, from the [releases](https://github.com/MadeinTaly/Heliarch/releases).
-   Those marked *pre-release* are untested: at your own risk.
+   Each says what was tried on real devices: at your own risk.
 2. From the same local network open `http://<address>/update` on the WLED device.
    - WLED 0.15.2 or later: choose the file, tick **Ignore firmware validation**, upload. Without the tick it refuses any image that is not WLED.
    - WLED 0.15.1 or earlier: choose the file and upload.

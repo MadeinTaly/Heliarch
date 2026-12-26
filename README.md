@@ -213,7 +213,7 @@ from the same list.
 ## Status
 
 The specification is version 0.1, a draft: expect the contract to change before 1.0. The firmware has its own versions, in the
-[releases](https://github.com/MadeinTaly/Heliarch/releases), all marked untested.
+[releases](https://github.com/MadeinTaly/Heliarch/releases): each says what was tried on real devices.
 
 - **In use on real tanks:** the author's reef lamp, on an ESP32-C3 with 1.8.0, and a white strip with 1.9.1, on an ESP32
   controller [that ran WLED before](references/from-wled.md).

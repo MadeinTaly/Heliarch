@@ -11,5 +11,3 @@ cable at hand.
 - The image contains no configuration: at the first start it drives no output, opens the access point `Heliarch`
   (password `heliarch`) and waits for a [YAML profile](https://github.com/MadeinTaly/Heliarch#your-channels-your-pins).
 - Coming from WLED, and going back: [references/from-wled.md](https://github.com/MadeinTaly/Heliarch/blob/main/references/from-wled.md).
-
-The apps do not offer this version as an update.

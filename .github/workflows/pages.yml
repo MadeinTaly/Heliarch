@@ -22,7 +22,7 @@ jobs:
       - run: npm test
       - run: npm run site
       - name: Firmware of the latest release
-        run: gh release download --pattern 'heliarch-*.bin' --pattern latest.json --dir dist/firmware || echo 'no release yet'
+        run: gh release download --pattern 'heliarch-*.bin' --pattern latest.json --dir dist/firmware && rm -f dist/firmware/*-usb.bin || echo 'no release yet'
         env: { GH_TOKEN: '${{ github.token }}' }
       - uses: actions/upload-pages-artifact@v3
         with: { path: dist }

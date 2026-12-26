@@ -1,6 +1,5 @@
-# A tag such as v1.6.0 builds the public images, without any profile or password inside, and publishes them as a pre-release:
-# to be downloaded by hand, at one's own risk. Once tried on real devices, make it the latest release and run the pages
-# workflow: only then the apps offer it as an update.
+# A tag such as v1.6.0 builds the public images, without any profile or password inside, and publishes them as the latest release.
+# The apps offer it as an update from the next run of the pages workflow.
 name: release
 on:
   push:
@@ -38,5 +37,5 @@ jobs:
           # WLED gives each image 1.5 MB on a 4 MB ESP32: above that it could not be installed over it.
           test "$(stat -c %s out/*-esp32.bin)" -lt 1572864
           node tools/release.mjs out "${GITHUB_REF_NAME#v}" "https://github.com/$GITHUB_REPOSITORY/releases/tag/$GITHUB_REF_NAME"
-      - run: gh release create "$GITHUB_REF_NAME" out/* --prerelease --title "$GITHUB_REF_NAME, untested" --notes-file .github/untested.md
+      - run: gh release create "$GITHUB_REF_NAME" out/* --latest --title "$GITHUB_REF_NAME" --notes-file .github/untested.md
         env: { GH_TOKEN: '${{ github.token }}' }
