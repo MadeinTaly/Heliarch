@@ -8,6 +8,7 @@ import { habitatState } from '../web/state.mjs';
 import { lang, number, setLang, t } from '../web/i18n.mjs';
 import { adopt, fit, FULL, parts, pulseKey, toPoints, toSlots } from '../web/day.mjs';
 import { door } from '../web/door.mjs';
+import { follower } from '../web/drag.mjs';
 import { send } from '../web/update.mjs';
 import { manage } from './manage.mjs';
 import { studio } from './studio.mjs';
@@ -61,7 +62,7 @@ export async function start(root, request, speak = (l) => { setLang(l); location
   Object.assign(device, apart(device.tank)); const look = () => wear(device, logo); look();
   const name = (id) => t(by[id]?.label ?? id), tint = (f) => css(colourOf(f).map((v) => 0.22 + v * 0.78));
   const has = (feature) => device.features?.[feature] !== false;
-  let state = null, day = [], saved = '[]', plan = () => ({}), phases = [], updates = [], held = null, timer, page = 'home';
+  let state = null, day = [], saved = '[]', plan = () => ({}), phases = [], updates = [], timer, page = 'home';
 
   const main = el('main'), said = el('p', { className: 'note' }), fault = el('p', { className: 'fault', hidden: true });
   said.setAttribute('role', 'status'); fault.setAttribute('role', 'alert');
@@ -77,9 +78,7 @@ export async function start(root, request, speak = (l) => { setLang(l); location
     return ok;
   }
   const write = (values, hold_min = 0) => post('/api/fields', { values, hold_min });
-  // While a finger drags, send at most eight times a second and leave the control alone.
-  let wait = null;
-  const drag = (id, value) => { if (held && held !== id) return write({ [id]: value }); held = id; clearTimeout(wait); wait = setTimeout(async () => { await write({ [id]: value }); held = null; refresh(); }, 120); };
+  const finger = follower((id, value) => write({ [id]: value }), () => refresh()), drag = (id, value) => finger.drag(id, value);
   const backToDay = () => post('/api/auto', {});
   function effect(id, minutesOn) {
     if (state.fields.effect === id) return write({ effect: 'none' });
@@ -133,7 +132,7 @@ export async function start(root, request, speak = (l) => { setLang(l); location
     input.setAttribute('aria-label', t(f.label));
     updates.push((s) => {
       hand.hidden = !(f.id in s.manual);
-      if (held === f.id || (input.type === 'number' && document.activeElement === input)) return;
+      if (finger.holds(f.id) || (input.type === 'number' && document.activeElement === input)) return;
       const v = s.fields[f.id];
       if (input.type === 'checkbox') input.checked = v === true; else input.value = v;
       text.textContent = show(f, v);
