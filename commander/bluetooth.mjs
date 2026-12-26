@@ -54,7 +54,7 @@ export function adapter({ load = async () => (await import('@stoprocent/noble'))
 }
 
 const HOME = /^(::ffff:)?(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)|^::1$/;
-export function bridge(radio, { log = console.log } = {}) {
+export function bridge(radio, { log = console.log, key = process.env.BLUETOOTH_KEY } = {}) {
   const lamps = createMobius(radio);
   const jobs = {
     'GET /v1/info': () => ({ bluetooth: 'heliarch', devices: ['ecotech-radion'] }),
@@ -73,7 +73,9 @@ export function bridge(radio, { log = console.log } = {}) {
       if (!HOME.test(req.socket.remoteAddress ?? '') || req.headers.origin || !(isIP(host) || host === 'localhost')) return say(403, { error: 'not from here' });
       if (!job) return say(404, { error: 'not found' });
       let text = ''; for await (const b of req) if ((text += b).length > 4096) return say(413, { error: 'too long' });
-      say(200, await job(text ? JSON.parse(text) : {}));
+      const { key: given, ...body } = text ? JSON.parse(text) : {};
+      if (key && req.method === 'POST' && given !== key) throw oops('The key of the Bluetooth adapter is not the right one.');
+      say(200, await job(body));
     } catch (e) { if (!e.args) log(`bluetooth: ${e.message}`); say(200, { error: e.args ? e.message : 'The Bluetooth adapter does not work.', args: e.args ?? [] }); }
   };
 }

@@ -20,7 +20,7 @@ export async function bluetooth(call, address, path, body) {
   const [, where, tank] = address.match(PLACE) ?? [];
   const at = where.toLowerCase() === 'usb' ? `127.0.0.1:${await local()}` : where.includes(':') ? where : `${where}:8791`;
   // Searching, connecting and a second attempt: Bluetooth takes its time.
-  const r = await call(at, path, { ...body, ...(tank && { tank: tank.toUpperCase() }) }, { timeout: 60000 });
+  const r = await call(at, path, { ...body, ...(process.env.BLUETOOTH_KEY && { key: process.env.BLUETOOTH_KEY }), ...(tank && { tank: tank.toUpperCase() }) }, { timeout: 60000 });
   if (!r) throw new Error('no answer');
   if (r.error) throw Object.assign(new Error(r.error), { args: r.args ?? [] });
   return r;

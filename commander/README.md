@@ -50,6 +50,8 @@ As soon as a lamp without Heliarch is added, Commander takes over its light and 
 | `DATA` | `commander/data` | the lamps and the days drawn in the app |
 | `DRIVERS` | `drivers` in `DATA` | your own drivers |
 | `HOSTS` | | other names it is reached by, separated by commas, for example behind a tunnel with login |
+| `ACCESS`, `PASSWORD` | `open` | [who can change things](#who-can-change-things), the first time only |
+| `BLUETOOTH_KEY` | | the same word here and where `npm run bluetooth` runs: then the adapter serves only who has it |
 | `TZ` | the one of the computer | the day follows this time zone |
 
 A list of lamps can also be given the first time, as in [lamps.example.yaml](lamps.example.yaml): `npm run commander -- my-lamps.yaml`.
@@ -59,8 +61,25 @@ With Docker: `docker compose -f commander/compose.yaml up -d --build`.
 `npm run discover` looks for lamps on the home network, and only reads. The skill [heliarch-commander](../skills/heliarch-commander/SKILL.md) helps to install,
 find and add them.
 
-**There is no login: whoever is on your network can change the light. Never expose it to the internet without one in front.**
-It refuses requests that come from other sites, and addresses outside the home network.
+It refuses requests that come from other sites, and addresses outside the home network. **Never expose it to the internet without HTTPS and a login in front.**
+
+## Who can change things
+
+Everyone at home, until you decide otherwise. To protect it, **Who can change things** at the bottom of the page: whoever has no password may then
+do everything (`open`), only light and effects for 2 hours at most (`light`), or nothing but look (`look`). For the first start it can also come from the YAML file, or from
+`ACCESS` and `PASSWORD`; afterwards it is changed only from the page:
+
+```yaml
+access: look
+password: a-password-of-mine
+lamps: [...]
+```
+
+- Commander keeps no password, only what is needed to recognise it. The browser gets a cookie, and a new password sends away those that were in.
+- It protects Commander, not the lamps: an ESP32 with Heliarch has [a password of its own](../firmware/README.md#who-can-change-things), and a WLED or another lamp can still be
+  commanded directly by whoever is on the network.
+- Over plain HTTP whoever listens on the network can read it.
+- Forgotten? Stop Commander, delete `_access.json` from its data folder and start it again: it is open, the lamps and their days stay.
 
 ## Bluetooth lamps
 
@@ -84,7 +103,7 @@ In Docker the adapter usually stays with the host: run `npm run bluetooth` there
 - Close the Mobius app: a lamp accepts one connection at a time.
 - It commands all the lights of that tank of the same model together. No effects. Colours the lamp does not have are named in the app.
 - **If Commander stops, within 15 minutes the lamps go back to the schedule of the Mobius app by themselves.**
-- `npm run bluetooth` has no login, like Commander: it answers only to the home network, and can only list the tanks in range and hold a light.
+- `npm run bluetooth` answers only to the home network, and can only list the tanks in range and hold a light. With `BLUETOOTH_KEY` it serves only Commander.
 
 The protocol is the work of [home-assistant-ecotech-mobius](https://github.com/denov/home-assistant-ecotech-mobius) (AGPL-3.0-or-later). Not affiliated with EcoTech Marine.
 

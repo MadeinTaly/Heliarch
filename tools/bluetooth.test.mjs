@@ -139,6 +139,10 @@ test('the adapter does only its two jobs, and not for a page of the browser', as
   for (const bad of [{ tank: '405f' }, { tank: '405F', seconds: 1, levels: {} }, { tank: '405F', seconds: 900 }, { tank: '405F', seconds: 900, levels: { 1: 5 } }, { tank: '405F', seconds: 900, levels: { 100: 5 } }, { tank: '405F', seconds: 900, levels: { 18: 1001 } }, { tank: '405F', seconds: 900, levels: { 18: 'x' } }, { tank: '405F', seconds: 1e6, levels: {} }]) assert.match((await go('POST', '/v1/show', bad))[1].error, /not a command/, JSON.stringify(bad));
   assert.equal((await go('POST', '/v1/show', { x: 'y'.repeat(5000) }))[0], 413); assert.equal(l.opened, 0);
 });
+test('with a key, only who has it is served', async (t) => {
+  const l = new Lamp('a', 0x405F, -50), at = await listen(t, bridge(fast(new Noble([l])), { key: 'K', log: () => {} })), d = DRIVERS['ecotech-radion'];
+  await assert.rejects(d.test(`${at}/405F`), /key/); process.env.BLUETOOTH_KEY = 'K'; try { assert.equal(await d.test(`${at}/405F`), 'Radion, 405F'); } finally { delete process.env.BLUETOOTH_KEY; }
+});
 test('a day in Commander reaches the lamp through the adapter, and its limits reach the app', async (t) => {
   const l = new Lamp('a', 0x405F, -50, { channels: [1, 16, 17, 18, 19] }), at = await shared(t, [l]), c = { t: +new Date(2026, 5, 1, 14, 0) }, lamp = createLamp({ id: 'radion', name: 'Radion', driver: 'ecotech-radion', address: `${at}/405F` }, { now: () => new Date(c.t), log: () => {} });
   await lamp.tick(); const n = BLE['ecotech-radion'].channels; assert.deepEqual([l.orders.length, l.orders[0].seconds, l.orders[0].levels[n.royal_blue] > 0], [1, 900, true]);
@@ -155,7 +159,7 @@ test('without the tank nothing is commanded', async (t) => {
   assert.equal(await d.test(`${at}/405f`), 'Radion, 405F'); assert.equal(l.opened, 0, 'the test only listens'); assert.equal(await d.find.name(at) !== null, true);
 });
 test('Commander takes the addresses of an adapter only for Bluetooth lamps', async (t) => {
-  const home = new BlockList(); home.addSubnet('127.0.0.0', 8); const l = new Lamp('a', 0x405F, -50), at = await shared(t, [l]), c = createCommander({ dir: mkdtempSync(`${tmpdir()}/commander-`), home, log: () => {} }), here = await listen(t, c.handler); t.after(() => c.close());
+  const home = new BlockList(); home.addSubnet('127.0.0.0', 8); const l = new Lamp('a', 0x405F, -50), at = await shared(t, [l]), c = await createCommander({ dir: mkdtempSync(`${tmpdir()}/commander-`), home, log: () => {} }), here = await listen(t, c.handler); t.after(() => c.close());
   const post = async (path, body) => { const r = await fetch(`http://${here}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); return [r.status, await r.json()]; };
   const [status, said] = await post('/api/test', { driver: 'ecotech-radion', address: at }); assert.deepEqual([status, said.args], [502, ['405F', `${at}/405F`]]);
   assert.deepEqual(await post('/api/test', { driver: 'ecotech-radion', address: `${at}/405F` }), [200, { found: 'Radion, 405F' }]);

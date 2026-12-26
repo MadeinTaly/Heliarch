@@ -1,5 +1,9 @@
 # A first list of lamps, for who prefers a file to the page. Read once: after that the lamps are changed from the page.
 # Without `channels` each type has its own. `schedule`, `habitat` and `theme` are those of a Heliarch profile.
+# Optional password: without these two lines everyone at home changes everything. access: open; light, without password only light and
+# effects, for 2 hours at most; look, nothing but look. Read the first time only: then it is changed from the page.
+# access: look
+# password: change-me-please
 lamps:
   - {id: reef, name: Reef lamp, driver: heliarch, address: 192.168.1.49}
   - {id: strip, name: White strip, driver: wled, address: 192.168.1.50}

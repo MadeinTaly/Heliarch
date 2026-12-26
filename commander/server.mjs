@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { BlockList, isIP, isIPv4 } from 'node:net';
 import { appServer } from '../tools/app-server.mjs';
 import { DRIVERS, esp } from './drivers.mjs';
+import { cookie, createAccess, GUEST, refused } from './access.mjs';
 import { stop } from './adapter.mjs';
 import { createLamp } from './lamp.mjs';
 import { proxy } from './proxy.mjs';
@@ -14,13 +15,15 @@ for (const [net, bits] of [['10.0.0.0', 8], ['172.16.0.0', 12], ['192.168.0.0', 
 const PAGE = { '/commander.svg': ['commander.svg', 'image/svg+xml'], '/': ['index.html', 'text/html; charset=utf-8'], '/shell.js': ['shell.js', 'text/javascript'], '/shell.css': ['shell.css', 'text/css'] };
 const oops = (status, message, args) => Object.assign(new Error(message), { status, args });
 
-export function createCommander({ dir, imported = [], hosts = [], home = HOME, now, log = console.log }) {
+export async function createCommander({ dir, access: first, imported = [], hosts = [], home = HOME, now, log = console.log }) {
   const TYPES = [{ id: 'heliarch', label: 'ESP32 with Heliarch', it: 'ESP32 con Heliarch' }, ...Object.entries(DRIVERS).map(([id, { label, it, art, bluetooth }]) => ({ id, label, it, art, bluetooth: Boolean(bluetooth) }))];
   const listFile = `${dir}/_lamps.json`, dayFile = (id) => `${dir}/${id}.json`, lamps = new Map();
   mkdirSync(dir, { recursive: true });
   // Written aside and renamed: a power cut never leaves half a file.
-  const write = (file, data) => { writeFileSync(`${file}.new`, JSON.stringify(data, null, 1)); renameSync(`${file}.new`, file); };
+  const write = (file, data) => { writeFileSync(`${file}.new`, JSON.stringify(data, null, 1), { mode: 0o600 }); renameSync(`${file}.new`, file); };
   const read = (file) => { try { return JSON.parse(readFileSync(file, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return undefined; throw new Error(`${file}: ${e.message}`); } };
+
+  const accessFile = `${dir}/_access.json`, access = await createAccess({ store: { read: () => read(accessFile), write: (data) => write(accessFile, data) }, first, log });
 
   function mount(config) {
     const x = { config, state: 'checking', misses: 0, askedAt: 0 };
@@ -70,7 +73,7 @@ export function createCommander({ dir, imported = [], hosts = [], home = HOME, n
   const find = (id) => lamps.get(id) ?? (() => { throw oops(404, 'This lamp is no longer in the list.'); })();
 
   const api = {
-    'GET lamps': () => { for (const x of lamps.values()) if (x.config.driver === 'heliarch') look(x); return { types: TYPES, lamps: [...lamps.values()].map(shown) }; },
+    'GET lamps': (_, __, req) => { for (const x of lamps.values()) if (x.config.driver === 'heliarch') look(x); return { types: TYPES, lamps: [...lamps.values()].map(shown), access: access.access, protected: access.protected, owner: access.owner(req) }; },
     'POST lamps': ({ name, driver, address }) => {
       const config = { id: `l${randomBytes(4).toString('hex')}`, name: nameOf(name), driver: typeOf(driver), address: addressOf(address, driver) };
       keep([...configs(), config]); mount(config);
@@ -105,6 +108,12 @@ export function createCommander({ dir, imported = [], hosts = [], home = HOME, n
     let name; try { name = new URL(`http://${host}`).hostname; } catch { return false; }
     return Boolean(isIP(name.replace(/^\[|\]$/g, ''))) || !name.includes('.') || /\.(local|lan|home\.arpa)$/.test(name) || hosts.includes(name);
   }
+  const from = (req) => req.socket.remoteAddress ?? '';
+  async function bodyOf(req) {
+    let text = '', body; for await (const part of req) if ((text += part).length > 4096) throw oops(413, 'too large');
+    try { body = text ? JSON.parse(text) : {}; } catch { throw oops(400, 'not JSON'); }
+    return body && typeof body === 'object' ? body : {};
+  }
   async function handler(req, res) {
     res.setHeader('X-Frame-Options', 'SAMEORIGIN'); res.setHeader('X-Content-Type-Options', 'nosniff');
     const json = (status, body) => res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify(body));
@@ -120,19 +129,28 @@ export function createCommander({ dir, imported = [], hosts = [], home = HOME, n
         const x = find(id);
         if (!rest) return res.writeHead(302, { Location: `/lamps/${id}/` }).end(); // the app asks for everything relative to its folder
         req.url = req.url.slice(`/lamps/${id}`.length);
-        return await x.handler(req, res);
+        if (['GET', 'HEAD'].includes(req.method)) return await x.handler(req, res);
+        const path = req.url.split('?')[0];
+        if (access.owner(req)) return await x.handler(req, res);
+        // The app of the lamp asks for the password at its own address: this door comes before that of the lamp.
+        if (path === '/api/login') { const token = await access.enter((await bodyOf(req)).password, from(req)); res.setHeader('Set-Cookie', cookie(token)); return json(200, { token: 'commander' }); }
+        if (access.access !== 'light' || !Object.hasOwn(GUEST, path)) throw refused();
+        const body = GUEST[path](await bodyOf(req), x.lamp?.outputs);
+        if (x.lamp) return json(200, x.lamp.request('POST', path, body));
+        return await x.handler(req, res, Buffer.from(JSON.stringify(body)));
       }
+      if (pathname === '/api/login' && req.method === 'POST') { const token = await access.enter((await bodyOf(req)).password, from(req)); res.setHeader('Set-Cookie', cookie(token)); return json(200, { ok: true }); }
+      if (pathname === '/api/logout' && req.method === 'POST') { res.setHeader('Set-Cookie', cookie()); return json(200, { ok: true }); }
+      if (pathname === '/api/access' && req.method === 'PUT') { const token = await access.change(await bodyOf(req), from(req)); if (token) res.setHeader('Set-Cookie', cookie(token)); return json(200, { ok: true }); }
       const [, what, which] = pathname.match(/^\/api\/(lamps|test)(?:\/([a-z][a-z0-9-]*))?$/) ?? [], route = api[`${req.method} ${what}`];
       if (route) {
-        let text = '';
-        for await (const part of req) if ((text += part).length > 4096) throw oops(413, 'too large');
-        let body; try { body = text ? JSON.parse(text) : {}; } catch { throw oops(400, 'not JSON'); }
-        return json(200, await route(body ?? {}, which));
+        if (req.method !== 'GET' && !access.owner(req)) throw refused();
+        return json(200, await route(await bodyOf(req), which, req));
       }
       if (req.method === 'GET' && PAGE[pathname]) return res.writeHead(200, { 'Content-Type': PAGE[pathname][1] }).end(await readFile(new URL(`../dist/commander/${PAGE[pathname][0]}`, import.meta.url)));
       if (req.method === 'GET' && /^\/(fonts\/[\w-]+\.woff2|[\w-]+\.(svg|png))$/.test(pathname)) return await appServer(null)(req, res);
       throw oops(404, 'not found');
-    } catch (e) { if (res.headersSent) res.destroy(); else json(e.status ?? 500, { error: e.message, args: e.args }); }
+    } catch (e) { if (res.headersSent) res.destroy(); else json(e.status ?? 500, { error: e.message, args: e.args, whose: e.whose }); }
   }
 
   const list = read(listFile);

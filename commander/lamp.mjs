@@ -59,5 +59,5 @@ export function createLamp(config, { saved, save = () => {}, now = () => new Dat
     const { mode, manual } = device.request('GET', '/api/state');
     return mode === 'off' ? 'off' : mode === 'manual' || Object.keys(manual).length ? 'hand' : 'day';
   }
-  return { tick, request, status, stop() { stopped = true; } };
+  return { outputs: device.profile.outputs.map((o) => o.id), tick, request, status, stop() { stopped = true; } };
 }

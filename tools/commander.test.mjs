@@ -90,7 +90,7 @@ test('every lamp of the example is accepted', () => {
 // The manager, on lamps of this computer only.
 const loopback = new BlockList(); loopback.addSubnet('127.0.0.0', 8);
 async function manager(t, options = {}) {
-  const dir = options.dir ?? mkdtempSync(`${tmpdir()}/commander-`), c = createCommander({ dir, home: loopback, log: () => {}, ...options }), s = createServer(c.handler), at = await listen(s);
+  const dir = options.dir ?? mkdtempSync(`${tmpdir()}/commander-`), c = await createCommander({ dir, home: loopback, log: () => {}, ...options }), s = createServer(c.handler), at = await listen(s);
   const stop = () => { c.close(); s.close(); s.closeAllConnections(); }; t.after(stop);
   const ask = async (method, path, body, headers = {}) => { const r = await fetch(`http://${at}${path}`, { method, redirect: 'manual', headers: { ...(body && { 'Content-Type': 'application/json' }), ...headers }, body: body && JSON.stringify(body) }); return { status: r.status, body: await r.json().catch(() => null) }; };
   return { dir, ask, stop, at };
