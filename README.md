@@ -30,10 +30,11 @@ All components are optional: any number of light channels, or none, with or with
 |---|---|---|
 | **Xaqua Utopya**, with a new controller | ESP32-C3 with the Heliarch firmware, inside the lamp | in use every day over the author's reef |
 | **Your own LED lamp** | ESP32, C3 or S3 with the Heliarch firmware | yes, one PWM pin for each channel: see the [boards](#compatible-boards-and-controllers) |
+| **A controller that runs WLED**, on a classic ESP32 | this same firmware, installed over WLED from its own `/update` page: no cable, nothing to open. [How, and how to go back](references/from-wled.md) | done on one, the author's white strip, in use since |
 | **EcoTech Radion** of the Mobius app | an ESP32, C3 or S3 as a [Bluetooth gateway](#bluetooth-gateway): nothing to wire. Or a computer with a Bluetooth adapter, with [Commander](https://github.com/MadeinTaly/Heliarch-commander#bluetooth-lamps) | experimental, tried on a simulated lamp |
 | **Xaqua Utopya**, with its original firmware | [Commander](https://github.com/MadeinTaly/Heliarch-commander) | experimental: its commands were used for months on the author's lamp, by an earlier program; the day run by Commander was not |
-| **WLED**, white strips with adjustable temperature | Commander | experimental, tried on simulated lamps |
-| **WLED**, RGB strips | Commander | experimental, tried on simulated lamps |
+| **WLED** left as it is, white strips with adjustable temperature | Commander, which finds it by itself | experimental, tried on simulated lamps |
+| **WLED** left as it is, RGB strips | Commander, which finds it by itself | experimental, tried on simulated lamps |
 | **Kessil AP700** | Commander | experimental, tried on simulated lamps |
 | **Red Sea ReefLED** 50, 90, 160, 60, 115, 170 | Commander | experimental, tried on simulated lamps |
 | **AI Prime HD, Hydra 26 HD, Hydra 52 HD** | Commander | experimental, tried on simulated lamps |

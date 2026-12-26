@@ -37,6 +37,9 @@ const IT = {
   'Lamp not reachable over Bluetooth': 'Lampada non raggiungibile via Bluetooth', '{0}. It goes back to its own schedule by itself. Is its own app open?': '{0}. Da sola torna al suo programma. È aperta la sua app?',
   'Wi-Fi signal': 'Wi-Fi', Uptime: 'Acceso da', 'Estimated power': 'Consumo stimato', '{0}. The device has put its outputs in a safe state.': '{0}. Il dispositivo ha messo le uscite in sicurezza.',
   // Commander, which is a repository of its own and uses this app
+  'Looking for lamps on the home network': 'Cerco lampade nella rete di casa',
+  'Found on the home network': 'Trovate nella rete di casa',
+  'No new lamps found. Write the address.': 'Nessuna lampada nuova. Scrivi l’indirizzo.',
   'Nothing to update here.': 'Qui non c’è nulla da aggiornare.',
   '{0}. The light stays as it was.': '{0}. La luce resta com’era.',
   'Lamp not reachable': 'Lampada non raggiungibile',
