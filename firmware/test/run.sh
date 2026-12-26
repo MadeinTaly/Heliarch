@@ -6,7 +6,7 @@ out=$(mktemp -d); trap 'rm -rf "$out"' EXIT
 node firmware/test/fixture.mjs profiles/lamp-tc664.yaml > "$out/lamp.h"
 node firmware/test/fixture.mjs profiles/ecotech-radion.yaml > "$out/radion.h"
 cp firmware/heliarch/core.h firmware/heliarch/settings.h firmware/heliarch/mobius.h "$out"
-for t in core exp fx config mobius gateway; do
+for t in core exp fx config access mobius gateway; do
   ${CXX:-g++} -std=c++17 -O1 -UNDEBUG -I "$out" "firmware/test/test_$t.cpp" -o "$out/$t"
   "$out/$t"
 done

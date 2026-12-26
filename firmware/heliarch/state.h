@@ -176,6 +176,7 @@ std::unique_ptr<Config> compiledConfig();
 std::unique_ptr<Config> savedConfig();
 void mqttPub(const char *topic, const String &payload, bool retain = false);
 String jnum(float v, int dec = 2);
+extern String ownerToken;
 void fxStart(int id, int in, int sp, uint32_t durMs, bool man, uint32_t elapsedMs = 0, uint32_t seed = 0);
 void saveLast(bool force, const Color *src = nullptr);
 void persistManual(int holdMin, bool keepExp = false);

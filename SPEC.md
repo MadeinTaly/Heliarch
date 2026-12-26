@@ -213,7 +213,9 @@ JSON over the local network. Every `POST` MUST carry `Content-Type: application/
 
 `manual` maps each held output to its expiry, or to `0` when it has none.
 
-When a token is configured, every `POST` MUST carry `Authorization: Bearer <token>`. The device MUST NOT enable CORS
+Access is open unless the owner protects it with `firmware.access`: `light` leaves only light and effects to whoever has no password, for 2 hours at most,
+and `look` leaves nothing. Then a refused request gets `401`, `POST /api/login {password}` answers `{token}`, and the owner's requests carry
+`Authorization: Bearer <token>`. `GET /api/state` says `access` and `owner`. Secrets are not read back by whoever is not the owner. The device MUST NOT enable CORS
 for arbitrary origins and MUST NOT be exposed directly to the internet.
 
 ## 6. MQTT

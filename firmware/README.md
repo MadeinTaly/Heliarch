@@ -72,6 +72,23 @@ opens its own access point after 30 s. **Never publish a profile that contains p
 `WIFI_SSID`, `WIFI_PASS` and `AP_PASS` in `firmware/heliarch/secrets.h`, which is excluded from version control, like
 `profile.h`. An image compiled with either file contains them: never publish it.
 
+## Who can change things
+
+Everyone at home, as long as nobody decides otherwise. To protect a device, choose a password of your own and then, in the options of the app or in the profile:
+
+```yaml
+firmware:
+  password: a-password-of-mine
+  access: look      # open, as if missing; light, only light and effects without password, for 2 hours at most; look, nothing but look
+```
+
+- The app asks for the password the first time something is refused, then keeps a token of the device, not the password. A new password closes the browsers
+  that were in. It is the same password of updates and of the access point; the first one, `heliarch`, is not enough to protect anything.
+- Whoever has no password does not see the address of the broker, which may carry one, nor the Wi-Fi page. The emergency page asks as well.
+- The broker is a way in of its own: whoever can write to it commands the light. Protect it there.
+- **Plain HTTP can be read by whoever listens on the network.** From outside the house only through something with HTTPS and a login.
+- Forgotten? Hold the button for 10 s, where there is one: the password goes back to `heliarch` and the network is forgotten. Otherwise erase the flash over USB.
+
 With `buttons` in the profile, a short press turns the lights off or back to the day. Held for 10 s it forgets the network and
 the password and opens the access point again; configuration and day stay.
 

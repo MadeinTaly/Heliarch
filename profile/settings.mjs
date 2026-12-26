@@ -12,6 +12,7 @@ export const SETTINGS = [
   { id: 'ui_url', nvs: 'uiurl', type: 'text', size: 120, rule: 'uiUrlOk', hint: 'http(s)://.../', usual: '', at: 'firmware.ui_url' },
   { id: 'tz', nvs: 'tz', type: 'text', size: 63, rule: 'tzRuleOk', hint: 'a POSIX rule', usual: 'UTC0', at: 'firmware.timezone.rule' },
   { id: 'tz_name', nvs: 'tzname', type: 'text', size: 47, rule: 'tzNameOk', hint: 'an IANA name', usual: 'UTC', at: 'firmware.timezone.name' },
+  { id: 'access', nvs: 'access', type: 'text', size: 7, rule: 'accessOk', hint: 'open, light or look', usual: 'open', at: 'firmware.access' },
   { id: 'nickname', nvs: 'nick', type: 'text', size: 64, rule: 'nicknameOk', hint: 'without quotes, backslashes or <>', usual: '', at: 'nickname' },
   { id: 'theme', nvs: 'theme', type: 'text', size: 15, rule: 'themeOk', hint: 'lower case letters', usual: '', at: 'theme' }
 ];

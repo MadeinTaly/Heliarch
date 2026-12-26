@@ -63,7 +63,7 @@ export function compile(profile) {
   const sec = (at) => at.split(':').reduce((m, x) => m * 60 + +x, 0) * 60, sorted = [...pts].sort((a, b) => sec(a.at) - sec(b.at));
   // The firmware has one timer and one curve for all the lights, checked above.
   const [shared] = lights, relay = p.lamp?.relay;
-  const ui = UI[keys.join() === 'A,B,W' && fan ? 'lamp' : 'app'];
+  const ui = UI[keys.join() === 'A,B,W' && fan && (f.access ?? 'open') === 'open' ? 'lamp' : 'app'];
   const config = {
     v: 1, id: f.topic ?? p.id.replaceAll('-', '_').slice(0, 15), name: p.name, title: f.title ?? p.name, chip: `${p.board.chip}${gateway ? '-ble' : ''}`, maker: f.maker ?? 'Heliarch', host: f.hostname ?? p.id, ap: f.access_point ?? p.id,
     ...values(p), ...(!can(p, 'effects') && { effects_enabled: false }), ui_url: f.ui_url ?? ui[0], ui_ready: f.ui_ready ?? ui[1], ntp: f.ntp ?? 'time.cloudflare.com', time_url: f.time_url ?? '',
@@ -88,6 +88,7 @@ export function compile(profile) {
 
 export function header(profile) {
   const { err, config, secrets } = compile(profile);
+  if (config && config.access !== 'open' && (secrets.password ?? 'heliarch') === 'heliarch') err.push('firmware: access needs a password of your own, in firmware.password');
   if (err.length) return { err };
   const { firmware: { password, wifi, ...firmware } = {}, ...rest } = profile, kept = { ...rest, ...(Object.keys(firmware).length && { firmware }) };
   const raw = (x) => `R"json(${JSON.stringify(x)})json"`, macro = (k, v) => `#ifndef ${k}\n#define ${k} ${JSON.stringify(v)}\n#endif`;

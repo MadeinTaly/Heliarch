@@ -60,6 +60,7 @@ void setup() {
 
   apPass = sys.getString("appass", AP_PASS);
   if (!apPass.length()) apPass = DEFAULT_PASS;
+  if (!ownPassword(apPass)) strcpy(live.access, "open");  // forgotten with the button: the first password protects from nobody
   if (!pendingVerify) seedMemory();
   Preferences w; w.begin("wifi", true);
   wSsid = w.getString("ssid", WIFI_SSID); wPass = w.getString("pass", WIFI_PASS);
@@ -67,6 +68,7 @@ void setup() {
   WiFi.setHostname(cfg.host);
   WiFi.persistent(false);  // WiFi.begin retries do not rewrite the flash
   WiFi.mode(WIFI_STA);
+  ownerToken = sys.getString("token", ""); if (ownerToken.length() != 32) newToken();  // here: with the radio off chance is not chance
   // Optional fixed IP (/wifi page). If it does not connect within 30 s it goes back to DHCP (see loop).
   IPAddress ip, gw, mask(255, 255, 255, 0), dns;
   if (ip.fromString(wcfg("ip", "")) && gw.fromString(wcfg("gw", ""))) {
@@ -92,6 +94,11 @@ void setup() {
       "<body style='background:#0f2a2b;color:#eee;font-family:sans-serif'>Loading...<script>var s=document.createElement('script');s.src='" + src +
       "';s.onerror=function(){location.href='" + local + "'};" + (cfg.n ? String("setTimeout(function(){if(!window.") + cfg.uiReady + "&&!document.querySelector('nav'))location.href='/mini'},8000);" : String()) + "document.head.appendChild(s)</script>");
   });
+  const char *heard[] = {"Origin"}; server.collectHeaders(heard, 1);
+  server.addMiddleware([](WebServer &, Middleware::Callback next) { return gate() ? next() : true; });
+  server.on("/login", HTTP_GET, [] { server.sendHeader("Location", "/mini"); server.send(302); });  // from the emergency page: the browser asks, and then remembers
+  server.on("/api/login", HTTP_POST, apiLogin);
+  server.on("/api/password", HTTP_POST, apiPassword);
   server.on("/api/state", HTTP_GET, apiState);
   server.on("/api/time", HTTP_POST, apiTime);
   server.on("/api/log", HTTP_GET, apiLog);
@@ -115,7 +122,7 @@ void setup() {
     server.send(ok ? 200 : 500, "text/plain", ok ? "OK, restarting" : Update.errorString());
     if (ok) { delay(300); ESP.restart(); }
   }, [] {
-    if (!server.authenticate("admin", apPass.c_str())) return;
+    if (!passwordOk(nullptr)) return;
     HTTPUpload &u = server.upload();
     if (u.status == UPLOAD_FILE_START) { logf("web update start"); updDone = false; fadeToBlack(); Update.begin(UPDATE_SIZE_UNKNOWN); }
     else if (u.status == UPLOAD_FILE_WRITE) { Update.write(u.buf, u.currentSize); esp_task_wdt_reset(); }
@@ -135,7 +142,7 @@ void setup() {
     for (const char *k : {"ip", "gw", "mask", "dns"}) w.putString(k, server.arg(k));
     w.end();
     if (u.length()) { Settings next = live; strcpy(next.ui_url, u.c_str()); applySettings(next); }
-    logf("new network %s, restarting", server.arg("s").c_str());
+    logf("new network, restarting");
     server.send(200, "text/html", "Saved, restarting...");
     fadeToBlack();
     ESP.restart();

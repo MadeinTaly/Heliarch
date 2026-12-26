@@ -108,7 +108,7 @@ test('no example, demo or preset has points too close to read', () => {
   for (const [name, points] of all) { const at = [...new Set(points.map((x) => minute(x.at)))].sort((a, b) => a - b); at.forEach((x, i) => at.length > 1 && assert.ok((at[(i + 1) % at.length] - x + 1440) % 1440 >= GAP, `${name} at ${x}`)); }
 });
 test('every setting in use comes back in the export, where the profile keeps it', async () => {
-  const { ask } = board('lamp-tc664.yaml'), live = { gamma: 2, effects_enabled: false, pwm_hz: 1200, mqtt: 'mqtt://broker', ui_url: 'https://a.b/', tz: 'CET-1', tz_name: 'Europe/Rome', nickname: 'Reef', theme: 'marine' };
+  const { ask } = board('lamp-tc664.yaml'), live = { gamma: 2, effects_enabled: false, pwm_hz: 1200, mqtt: 'mqtt://broker', ui_url: 'https://a.b/', tz: 'CET-1', tz_name: 'Europe/Rome', access: 'look', nickname: 'Reef', theme: 'marine' };
   const go = await firmware(async (m, path, b) => (path === '/api/config' ? live : path === '/api/tank' ? { tank: null } : ask(m, path, b))), { profile } = await go('GET', '/api/profile');
   assert.deepEqual([check(profile), values(profile), profile.lamp], [[], live, { freq_hz: 1200, gamma: 2, max_duty: 95 }]);
   assert.deepEqual(Object.fromEntries(Object.keys(live).map((k) => [k, compile(profile).config[k]])), live);

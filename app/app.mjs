@@ -6,6 +6,7 @@ import { colourOf, css, mix } from '../web/light.mjs';
 import { habitatState } from '../web/state.mjs';
 import { lang, number, setLang, t } from '../web/i18n.mjs';
 import { adopt, fit, FULL, parts, pulseKey, toPoints, toSlots } from '../web/day.mjs';
+import { door } from '../web/door.mjs';
 import { send } from '../web/update.mjs';
 import { manage } from './manage.mjs';
 import { apart, dress as wear, picker, THEMES, together } from '../web/look.mjs';
@@ -89,6 +90,33 @@ export async function start(root, request, speak = (l) => { setLang(l); location
     const none = el('p', { className: 'note' });
     updates.push((s) => { none.textContent = s.missing ? t('This lamp does not have: {0}.', s.missing.map(name).join(', ')) : ''; });
     return [el('p', { className: 'note', textContent: [t('Commanded over Bluetooth: a change takes a few seconds to arrive.'), ...(device.gateway.without.includes('effects') ? [t('It has no effects.')] : [])].join(' ') }), none];
+  }
+  // Protected by the owner, who is not this person: said once, with the way in.
+  function visitor() {
+    if (!request.signIn) return [];
+    const text = el('span'), box = el('div', { className: 'visitor', hidden: true }, text, el('button', { type: 'button', textContent: t('Sign in'), onclick: async () => { await request.signIn(); await poll(); } }));
+    updates.push((s) => { box.hidden = s.owner !== false; text.textContent = t(s.access === 'light' ? 'You can change light and effects, for 2 hours at most.' : 'You can look. Only the owner changes things.'); });
+    return [box];
+  }
+  // Off until the owner wants it.
+  function access() {
+    if (!request.signIn || state?.access === undefined) return [];
+    const ways = { open: 'Everyone at home changes everything', light: 'Without password only light and effects, for 2 hours at most', look: 'Without password one can only look' };
+    const choose = el('select', { id: 'access', ariaLabel: t('Without password') }, ...Object.entries(ways).map(([value, label]) => el('option', { value, textContent: t(label) }))), note = el('p', { className: 'note' });
+    const now = el('input', { type: 'password', autocomplete: 'current-password' }), next = el('input', { type: 'password', autocomplete: 'new-password', minLength: 8, maxLength: 63 }), out = el('button', { type: 'button', className: 'wide soft', textContent: t('Sign out'), onclick: async () => { request.signOut(); await poll(); } });
+    note.setAttribute('role', 'status'); choose.value = state.access;
+    choose.onchange = async () => {
+      // Whoever closes the door must have the key in hand.
+      if (choose.value !== 'open' && !await request.signIn()) { choose.value = state.access; return; }
+      try { await request('POST', '/api/config', { access: choose.value }); note.textContent = t('Saved.'); } catch (e) { note.textContent = e.message.startsWith('access:') ? t('First choose a password of your own, here below.') : t('Not changed: {0}.', e.message); }
+      await poll(); choose.value = state.access;
+    };
+    const change = el('form', { onsubmit: async (e) => {
+      e.preventDefault();
+      try { const { token } = await request('POST', '/api/password', { password: next.value }, now.value); request.keep(token); now.value = next.value = ''; note.textContent = t('New password in use.'); } catch (x) { note.textContent = x.status === 401 ? t('Wrong password.') : t('It takes 8 to 63 characters, and not the first one.'); }
+    } }, el('label', { className: 'row' }, el('span', { textContent: t('Present password') }), now), el('label', { className: 'row' }, el('span', { textContent: t('New password') }), next), el('button', { className: 'wide soft', textContent: t('Change the password') }));
+    updates.push((s) => { out.hidden = s.access === 'open' || !s.owner; });
+    return [el('section', { id: 'access-section' }, el('h2', { textContent: t('Who can change things') }), el('div', { className: 'row' }, el('span', { textContent: t('Without password') }), choose), change, el('p', { className: 'note', textContent: t('The first password is heliarch. It is also that of updates and of the access point.') }), out, note)];
   }
   const photo = () => write(Object.fromEntries(dimmers.map((f) => [f.id, f.cct_k ? 90 : f.peak_nm < 500 ? 25 : 40])), 3);
 
@@ -205,7 +233,7 @@ export async function start(root, request, speak = (l) => { setLang(l); location
       });
       return [
         el('section', { className: 'tank' }, ...water(), brand(), sky, el('div', { className: 'head' }, el('div', {}, mode, title, since), power), ...(channels.children.length ? [channels] : []), ...(lamps.length ? strip() : [])),
-        next, back(),
+        next, ...visitor(), back(),
         ...(dimmers.length ? [el('div', { className: 'tiles' }, ...['clouds', 'storm'].filter((e) => effects.includes(e)).map((e) => tile(e, word(e), e === 'clouds' ? '30 min' : '20 min', () => effect(e, e === 'clouds' ? 30 : 20))), ...(has('photo') ? [tile('photo', t('Photo light'), '3 min', photo)] : []))] : []),
         el('div', { className: 'vitals' }, ...readings.map(vital), ...(by.rssi ? [vital(by.rssi)] : [])),
         ...(device.interpreted ? [el('p', { className: 'note', textContent: t('A device without Heliarch: commands are translated for it, so some functions are limited.') })] : [])
@@ -214,7 +242,7 @@ export async function start(root, request, speak = (l) => { setLang(l); location
     colour: () => [
       el('h1', { className: 'page', textContent: t(lamps.length ? 'Colour' : 'Outputs') }),
       ...(lamps.length ? [...(tankOf() === 'none' || !has('preview') ? [] : [habitat()]), el('section', { className: 'tank low' }, el('div', {}, ...lamps.map(control)))] : []),
-      back(), ...lacks(),
+      ...visitor(), back(), ...lacks(),
       ...(effects.length ? [el('section', {}, el('h2', { textContent: t('Effects') }), el('div', { className: 'tiles' }, ...effects.map((e) => tile(e, word(e), '', () => effect(e, 30)))))] : []),
       ...part(t('Other outputs'), others, control)
     ],
@@ -287,7 +315,7 @@ export async function start(root, request, speak = (l) => { setLang(l); location
         ...(by.mode ? [...part(t('Device'), [by.mode], control), ...(others.length ? [el('p', { className: 'note', textContent: t('Off mode also stops heaters and pumps.') })] : [])] : []), ...part(t('More'), unknown, control),
         el('div', { className: 'row' }, el('span', { textContent: t('Language') }), choose),
         ...(lamps.length && has('preview') ? [el('div', { className: 'row' }, el('span', { textContent: t('Tank in the preview') }), tank)] : []),
-        ...manage({ el, t, request, drawn: device.nickname !== undefined && lamps.length > 0 && has('preview'), icon: () => device.icon, redrawn: async () => { Object.assign(device, apart((await request('GET', '/api/profile')).profile?.tank)); picked.set('own'); open('options'); } }),
+        ...access(), ...manage({ el, t, request, closed: () => Boolean(state?.access) && state.access !== 'open', owner: async () => state?.owner !== false || request.signIn(), drawn: device.nickname !== undefined && lamps.length > 0 && has('preview'), icon: () => device.icon, redrawn: async () => { Object.assign(device, apart((await request('GET', '/api/profile')).profile?.tank)); picked.set('own'); open('options'); } }),
         el('p', { className: 'note', textContent: `${t('{0}, firmware {1}.', device.id, device.fw)} ${t('Based on Heliarch by MadeinTaly, AGPL-3.0.')}` })
       ];
     }
@@ -343,15 +371,13 @@ export async function start(root, request, speak = (l) => { setLang(l); location
   return { poll };
 }
 
-// Each lamp under Commander has its own token; a device on its own keeps the plain name.
-const TOKEN = globalThis.location?.pathname.startsWith('/lamps/') ? `token ${location.pathname}` : 'token';
+let entrance = null;
+const way = () => { entrance ??= door({ t }); return entrance; };
+// Relative to the page: a device is at the root, but it may also be shown in a folder of another one.
 export async function http(method, path, body, password) {
   if (password !== undefined) return send(path, password, body);
-  const headers = { 'Content-Type': 'application/json' }, token = localStorage.getItem(TOKEN);
-  if (token) headers.Authorization = `Bearer ${token}`;
-  // Relative to the page: from Commander each lamp has its own folder, on a device it is the root.
-  const r = await fetch(path.slice(1), method === 'GET' ? {} : { method, headers, body: JSON.stringify(body) }), data = await r.json();
-  if (r.status === 401) { const code = prompt(t('This device asks for its access token')); if (code) localStorage.setItem(TOKEN, code); }
+  const r = await way().go(path.slice(1), method === 'GET' ? {} : { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }), data = await r.json();
   if (!r.ok) throw Object.assign(new Error(data.error), { field: data.field });
   return data;
 }
+http.signIn = () => way().signIn(); http.signOut = () => way().signOut(); http.keep = (token) => way().keep(token);

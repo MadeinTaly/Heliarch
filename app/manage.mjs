@@ -5,7 +5,7 @@ import { together } from '../web/look.mjs';
 import { available, back, install } from '../web/update.mjs';
 
 // `drawn`: the device can keep a drawing of its tank, next to its `icon`; `redrawn` is told when it changes.
-export function manage({ el, t, request, runs = true, drawn = false, icon = () => '', redrawn = () => {} }) {
+export function manage({ el, t, request, runs = true, drawn = false, icon = () => '', redrawn = () => {}, closed = () => false, owner = async () => true }) {
   const say = el('p', { className: 'note' }), box = el('div', { className: 'ask', hidden: true }), bar = el('progress', { max: 1, value: 0, hidden: true }), version = el('p', { className: 'note', textContent: t('Reading the device') });
   say.setAttribute('role', 'status'); bar.setAttribute('aria-label', t('Update in progress'));
   const button = (text, cls, click) => el('button', { type: 'button', className: cls, textContent: text, onclick: click }), row = (...kids) => el('div', { className: 'pair' }, ...kids);
@@ -28,10 +28,10 @@ export function manage({ el, t, request, runs = true, drawn = false, icon = () =
     const { errors, profile, body } = fromYaml(await f.text(), { runs: runs && !info?.simulated });
     if (errors.length) { box.hidden = false; box.replaceChildren(el('p', { textContent: t('This file cannot be used. Nothing has changed.') }), el('ul', {}, ...errors.slice(0, 8).map((e) => el('li', { textContent: e })))); return; }
     const whole = resolve(profile);
-    ask(t('{0}: {1} outputs, {2} points in the day. It replaces the configuration and the day of this device, which then restarts with its outputs off. Check that the pins match the wiring.', profile.name, whole.outputs?.length ?? 0, whole.schedule?.points.length ?? 0), t('Import and restart'), async (password) => {
+    ask(t('{0}: {1} outputs, {2} points in the day. It replaces the configuration and the day of this device, which then restarts with its outputs off. Check that the pins match the wiring.', profile.name, whole.outputs?.length ?? 0, whole.schedule?.points.length ?? 0) + (closed() && (profile.firmware?.access ?? 'open') === 'open' ? ` ${t('This file does not protect the device: afterwards everyone at home can change it.')}` : ''), t('Import and restart'), async (password) => {
       await request('POST', '/api/profile', body ?? { profile }, password);
       // Older firmware keeps the curve and the effects it had, and any would go on with a cycle nobody can see any more.
-      if (!info?.simulated) { await restarted((x) => t('Configuration of {0} in use.', x.profile.name)); await request('POST', '/api/config', { gamma: body?.config.gamma ?? 1, effects_enabled: body?.config.effects_enabled ?? true }).catch(() => {}); if (profile.features?.cycles === false) await request('POST', '/api/fields', { values: { cycle: 'none' } }).catch(() => {}); setTimeout(() => location.reload(), 1500); }
+      if (!info?.simulated) { await restarted((x) => t('Configuration of {0} in use.', x.profile.name)); const now = body?.secrets?.password ?? password; await request('POST', '/api/config', { gamma: body?.config.gamma ?? 1, effects_enabled: body?.config.effects_enabled ?? true }, now).catch(() => {}); if (profile.features?.cycles === false) await request('POST', '/api/fields', { values: { cycle: 'none' } }, now).catch(() => {}); setTimeout(() => location.reload(), 1500); }
     });
   } });
   const sketch = el('input', { type: 'file', accept: '.yaml,.yml,text/yaml', hidden: true, onchange: async () => {
@@ -43,6 +43,7 @@ export function manage({ el, t, request, runs = true, drawn = false, icon = () =
   const draw = async (tank) => { try { const kept = await icon(); await request('POST', '/api/tank', { tank: tank || kept ? together(tank, tank?.icon ?? kept) : null }); await redrawn(); say.textContent = t(tank ? 'Your tank is in Colour.' : 'Drawing removed.'); } catch (e) { say.textContent = why(e); } };
   const save = async () => {
     try {
+      if (!await owner()) return; // a guest's copy would lack the broker, and importing it again would lose it
       const { profile } = await request('GET', '/api/profile'), a = el('a', { href: URL.createObjectURL(new Blob([toYaml(profile)], { type: 'text/yaml' })), download: `${profile.id}.yaml` });
       a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); say.textContent = t('Saved as {0}. Edit it and import it again.', a.download);
     } catch (e) { say.textContent = why(e); }

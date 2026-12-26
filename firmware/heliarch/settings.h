@@ -17,7 +17,8 @@
   X(ui_url, "uiurl", 120, uiUrlOk, "http(s)://.../", "") \
   X(tz, "tz", 63, tzRuleOk, "a POSIX rule", "UTC0") \
   X(tz_name, "tzname", 47, tzNameOk, "an IANA name", "UTC") \
+  X(access, "access", 7, accessOk, "open, light or look", "open") \
   X(nickname, "nick", 64, nicknameOk, "without quotes, backslashes or <>", "") \
   X(theme, "theme", 15, themeOk, "lower case letters", "")
 // An import replaces these: the profile says them.
-#define SETTINGS_IN_PROFILE "gamma", "fxon", "pwmhz", "mqtt", "uiurl", "tz", "tzname", "nick", "theme"
+#define SETTINGS_IN_PROFILE "gamma", "fxon", "pwmhz", "mqtt", "uiurl", "tz", "tzname", "access", "nick", "theme"

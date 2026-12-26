@@ -215,6 +215,44 @@ inline bool nicknameOk(const char *s) { return !*s || (strlen(s) <= 64 && labelO
 inline bool themeOk(const char *s) { return !*s || (strlen(s) <= 15 && wordOk(s, false, "-")); }  // the names belong to the interface, which skips those it does not know
 
 inline bool mqttOk(const char *s) { return !*s || (plainText(s) && startsWith(s, "mqtt://")); }
+// ---------- who may do what ----------
+// Without a password: open, everything; light, the light and its effects for a while; look, nothing but look.
+static const int GUEST_HOLD_MIN = 120;
+inline bool accessOk(const char *s) { return !strcmp(s, "open") || !strcmp(s, "light") || !strcmp(s, "look"); }
+enum Need { NEED_NOTHING, NEED_LIGHT, NEED_OWNER };
+// What a request asks for. Whatever is not named here and changes something belongs to the owner. /update, /api/profile, /api/revert and
+// /api/password ask for the password by themselves, also when access is open.
+inline Need needFor(bool reads, const char *path) {
+  auto is = [&](const char *p) { return !strcmp(path, p); };
+  if (is("/wifi") || is("/login")) return NEED_OWNER;  // also to look: it names the network
+  if (reads) return NEED_NOTHING;
+  for (const char *p : {"/api/login", "/api/time", "/update", "/api/profile", "/api/revert", "/api/password"}) if (is(p)) return NEED_NOTHING;
+  for (const char *p : {"/api/color", "/api/auto", "/api/effect", "/api/effect/stop"}) if (is(p)) return NEED_LIGHT;
+  return NEED_OWNER;
+}
+inline bool mayPass(const char *access, bool owner, Need need) { return owner || need == NEED_NOTHING || !strcmp(access, "open") || (need == NEED_LIGHT && !strcmp(access, "light")); }
+// A guest's light always ends: 0 would mean for ever.
+inline int guestHold(int minutes) { return minutes > 0 && minutes < GUEST_HOLD_MIN ? minutes : GUEST_HOLD_MIN; }
+// The same time whatever is wrong, so that it cannot be guessed one letter at a time.
+inline bool sameSecret(const char *a, const char *b) {
+  const size_t n = strlen(a), m = strlen(b); uint8_t d = n != m;
+  for (size_t i = 0; i < n; i++) d |= a[i] ^ (m ? b[i % m] : 1);
+  return !d && n;
+}
+// The library takes any header that says just the name of the user for a good one: only what it really checks may reach it.
+inline bool basicHeader(const char *h) { return !strncmp(h, "Basic ", 6); }
+// A page of another site may send requests with the password the browser remembers: its origin gives it away. Who sends none is no page.
+inline bool sameSite(const char *origin, const char *host) {
+  if (!*origin) return true;
+  const char *s = strstr(origin, "://");
+  return s && *host && !strcasecmp(s + 3, host);
+}
+// The address of a broker without the name and the password it may carry.
+inline void bareUrl(const char *url, char *dst, size_t size) {
+  const char *s = strstr(url, "://"), *host = s ? s + 3 : url, *at = strrchr(host, '@');
+  snprintf(dst, size, "%.*s%s", (int)(host - url), url, at ? at + 1 : host);
+}
+
 // The first setting outside its limits, or nullptr.
 inline const char *settingsError(const Settings &s) {
 #define X(name, key, least, most, usual) if (!within(s.name, least, most)) return #name " " #least ".." #most;

@@ -1432,6 +1432,14 @@
             }
           }
         },
+        "access": {
+          "description": "What whoever does not know the password may do: open, everything, as if missing; light, only light and effects, for 2 hours at most; look, nothing but look. The last two need a password of your own.",
+          "enum": [
+            "open",
+            "light",
+            "look"
+          ]
+        },
         "password": {
           "type": "string",
           "minLength": 8,

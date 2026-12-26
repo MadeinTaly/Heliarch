@@ -12,7 +12,7 @@ button{padding:.6rem 1rem;margin:.2rem;font-size:1rem}a{color:#6cf}.m{color:#aaa
 <div class=r><b>Margin</b><input type=range min=0 max=60 id=fm oninput="this.nextElementSibling.textContent=this.value+'%'" onchange="busy=0;post('/api/fan',{mode:'margin',margin:+this.value})" onpointerdown="busy=1"><span></span></div><p class=m id=g></p><p><a href=/log>Log</a> · <a href=/api/schedule>Schedule</a> · <a href=/api/config>Config</a> · <a href=/wifi>Wi-Fi, IP and interface address</a></p>
 <script>
 const K=%KEYS%;let busy=0;
-const post=(u,b)=>fetch(u,{method:'POST',body:JSON.stringify(b)}).then(load);
+const post=(u,b)=>fetch(u,{method:'POST',body:JSON.stringify(b)}).then(r=>{if(r.status==401)location='/login';else load()});
 function row(n,v,call){return `<div class=r><b>${n}</b><input type=range min=0 max=100 value=${Math.round(v)} oninput="this.nextElementSibling.textContent=this.value" onchange="busy=0;${call}" onpointerdown="busy=1"><span>${Math.round(v)}</span></div>`}
 function col(k,v){post('/api/color',{[k]:+v,fade_ms:300})}
 function mp(v){post('/api/config',{masterPower:+v})}

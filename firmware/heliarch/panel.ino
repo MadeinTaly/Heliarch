@@ -24,7 +24,7 @@ void forgetNetwork() {
   logf("button: network and password forgotten, restarting");
   Preferences w; w.begin("wifi", false); w.clear();
   w.putString("ssid", ""); w.putString("pass", ""); w.end();  // empty and not missing: compiled values must not come back
-  sys.putString("appass", "");
+  sys.putString("appass", ""); sys.remove("token"); if (cfg.n) prefs.putString("access", "open");
   fadeToBlack();
   ESP.restart();
 }

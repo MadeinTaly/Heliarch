@@ -39,4 +39,5 @@ cycles:
 #   mqtt: mqtt://192.168.1.10:1883                                    # Home Assistant finds the lamp by itself
 #   timezone: {rule: "CET-1CEST,M3.5.0,M10.5.0/3", name: Europe/Rome}   # if missing, that of the browser that imports this
 #   password: change-me-please                                        # access point and updates; never publish it
+#   access: look                                                      # open (as if missing), light or look: what one may do without that password
 #   wifi: {ssid: My network, password: my-password}                   # never publish it

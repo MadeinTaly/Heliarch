@@ -44,9 +44,9 @@ export async function firmware(ask) {
     if (fan) v[fan.id] = s.fan.pct < 0 ? null : s.fan.pct;
     if (probe) v[probe.id] = s.temp; if (hot) v[`${hot.id}_fault`] = trip; if (s.ble) v.ble_fault = s.ble.fault;
     v.est_power = Math.round(p.outputs.reduce((a, o) => a + (o.max_w ?? 0) * ((Number(v[o.id]) || 0) / 100) ** (o.role === 'light' ? look.gamma ?? 1 : 1), 0) * 10) / 10; v.cycle = cycle; v.mode = off ? 'off' : manual ? 'manual' : 'auto';
-    return { ...(s.ble?.missing?.length && { missing: lights.filter((o) => s.ble.missing.includes(key(o))).map((o) => o.id) }), id: device.id, fw: s.fw, time, time_ok: s.time_ok, mode: v.mode, fields: Object.fromEntries(device.fields.map((f) => [f.id, v[f.id] ?? null])), manual: manual ? Object.fromEntries(lights.map((o) => [o.id, s.manual_left_s ? time + s.manual_left_s : 0])) : {}, faults: [...(trip ? [{ id: hot.id, since: time, latched: Boolean(s.thermal.lock) }] : []), ...(s.ble?.fault ? [{ id: 'ble', since: time, latched: false }] : [])] };
+    return { ...(s.ble?.missing?.length && { missing: lights.filter((o) => s.ble.missing.includes(key(o))).map((o) => o.id) }), ...(s.access !== undefined && { access: s.access, owner: s.owner }), id: device.id, fw: s.fw, time, time_ok: s.time_ok, mode: v.mode, fields: Object.fromEntries(device.fields.map((f) => [f.id, v[f.id] ?? null])), manual: manual ? Object.fromEntries(lights.map((o) => [o.id, s.manual_left_s ? time + s.manual_left_s : 0])) : {}, faults: [...(trip ? [{ id: hot.id, since: time, latched: Boolean(s.thermal.lock) }] : []), ...(s.ble?.fault ? [{ id: 'ble', since: time, latched: false }] : [])] };
   }
-  async function write({ values, hold_min = 0 }) {
+  async function write({ values, hold_min = 0 }, password) {
     const color = Object.fromEntries(Object.entries(values).filter(([id]) => id in channel).map(([id, x]) => [channel[id], x]));
     if (Object.keys(color).length) await ask('POST', '/api/color', { ...color, hold_min, fade_ms: 300, ...(Object.values(color).every((x) => !x) && { keep_exp: true }) });
     if ('intensity' in values) await ask('POST', '/api/config', { masterPower: values.intensity });
@@ -54,8 +54,8 @@ export async function firmware(ask) {
     if (values.mode) await (values.mode === 'auto' ? ask('POST', '/api/auto', {}) : ask('POST', '/api/color', { ...(values.mode === 'off' && { ...Object.fromEntries(lights.map((o) => [key(o), 0])), keep_exp: true }), fade_ms: 800 }));
     if (values.cycle) {
       asked = 0; const c = p.cycles.find((x) => x.id === values.cycle), one = c?.steps.length === 1;
-      if (!c || !one) await ask('POST', '/api/experimental/acclimation', { active: false });
-      if (!c || one) await ask('POST', '/api/experimental/treatment', { active: false });
+      if (!c || !one) await ask('POST', '/api/experimental/acclimation', { active: false }, password);
+      if (!c || one) await ask('POST', '/api/experimental/treatment', { active: false }, password);
       if (c) await ask('POST', `/api/experimental/${one ? 'acclimation' : 'treatment'}`, { active: true, apply: true, ...(!one && { type: c.id }) });
     }
     return { ok: true };
@@ -70,5 +70,6 @@ export async function firmware(ask) {
       return { ...await ask('GET', '/api/profile'), profile: withValues({ ...bare, ...(Object.keys(tank ?? {}).length && { tank }), schedule: { points: await day() } }, live) };
     }
   };
-  return (method, path, body, password) => (routes[`${method} ${path}`] ? routes[`${method} ${path}`](body) : ask(method, path, body, password));
+  const go = (method, path, body, password) => (routes[`${method} ${path}`] ? routes[`${method} ${path}`](body, password) : ask(method, path, body, password));
+  return Object.assign(go, { signIn: ask.signIn, signOut: ask.signOut, keep: ask.keep });
 }
