@@ -10,10 +10,11 @@ export const proxy = (address) => (req, res, body) => {
   const { pathname } = new URL(req.url, 'http://localhost'), api = pathname.startsWith('/api/'), [hostname, port = 80] = address.split(':');
   const fail = (status, error) => (res.headersSent ? res.destroy() : res.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error })));
   if (!api && pathname !== '/update') return files(req, res);
-  const up = request({ hostname, port, path: req.url, method: req.method, headers: { ...pick(req.headers), ...(body && { 'content-length': body.length }) }, timeout: 15000 }, (r) => {
+  const up = request({ hostname, port, path: req.url, method: req.method, headers: { ...(['GET', 'HEAD'].includes(req.method) ? pick({ authorization: req.headers.authorization }) : pick(req.headers)), ...(body && { 'content-length': body.length }) }, timeout: 15000 }, (r) => {
     // Our own content type: whatever answers at that address cannot put a page on this origin.
     res.writeHead(r.statusCode, { ...pick(r.headers), 'content-type': api ? 'application/json' : 'text/plain' }); r.pipe(res);
   });
   up.on('timeout', () => up.destroy(new Error('timeout'))).on('error', () => fail(502, 'the lamp does not answer'));
-  if (body) up.end(body); else req.pipe(up);
+  // What comes with a GET is not passed on: without its length the lamp could take it for another request.
+  if (body) up.end(body); else if (['GET', 'HEAD'].includes(req.method)) { req.resume(); up.end(); } else req.pipe(up);
 };

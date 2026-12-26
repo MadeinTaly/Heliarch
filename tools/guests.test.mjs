@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { BlockList } from 'node:net';
+import { BlockList, connect, createServer as tcp } from 'node:net';
 import { tmpdir } from 'node:os';
 import { cookie, createAccess, GUEST } from '../commander/access.mjs';
 import { createCommander } from '../commander/server.mjs';
@@ -47,9 +47,25 @@ test('the owner enters once, and everything opens', async (t) => {
   for (const Cookie of ['commander=', 'commander=x', 'commander=undefined', 'x=commander=1']) assert.equal((await ask('PUT', '/api/lamps/strip', { name: 'X' }, { Cookie })).status, 401, Cookie);
 });
 test('the cookie cannot be read by a page nor sent by another site', () => { for (const word of ['HttpOnly', 'SameSite=Strict', 'Path=/']) assert.ok(cookie('x').includes(word)); assert.match(cookie(), /Max-Age=0/); });
-test('the app of a lamp enters through the same door', async (t) => {
-  const { ask, got } = await house(t, { access: 'look', password: WORD }); got.length = 0; const r = await ask('POST', '/lamps/esp/api/login', { password: WORD });
-  assert.equal(r.status, 200); assert.ok(r.cookie.startsWith('commander=') && !got.some(([, url]) => url === '/api/login'), 'the password of Commander is not sent to the lamp'); await ask('POST', '/lamps/esp/api/login', { password: 'of-the-lamp' }, { Cookie: r.cookie }); assert.deepEqual(got.at(-1).slice(1, 3), ['/api/login', { password: 'of-the-lamp' }]);
+test('each password goes where it was asked', async (t) => {
+  const { ask, got } = await house(t, { access: 'look', password: WORD }), refused = await ask('POST', '/lamps/esp/api/config', {}); assert.deepEqual([refused.body.whose, refused.body.door], ['Commander', '/api/login']);
+  got.length = 0; const r = await ask('POST', '/lamps/esp/api/login', { password: WORD }); assert.equal(r.cookie, undefined, 'what is typed for the lamp does not open Commander'); assert.deepEqual(got.at(-1).slice(0, 3), ['POST', '/api/login', { password: WORD }]);
+  got.length = 0; assert.ok((await ask('POST', '/api/login', { password: WORD })).cookie); assert.ok(!got.some(([, url]) => url === '/api/login'), 'nor the other way round');
+});
+test('the query of a guest does not reach the lamp', async (t) => {
+  const { ask, got } = await house(t, { access: 'light', password: WORD }); got.length = 0;
+  for (const path of ['color', 'effect', 'auto']) assert.equal((await ask('POST', `/lamps/esp/api/${path}?plain=${encodeURIComponent('{"B":100,"hold_min":0}')}`, { B: 1 })).status, 200);
+  assert.deepEqual(got.filter(([m]) => m === 'POST' ).map(([, url]) => url).filter((u) => u.startsWith('/api/')), ['/api/color', '/api/effect', '/api/auto']);
+});
+test('nothing travels behind a GET', async (t) => {
+  const dir = mkdtempSync(`${tmpdir()}/commander-`); let raw = ''; const lamp = tcp((k) => { k.on('error', () => {}); k.on('data', (b) => { raw += b; k.end('HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{}'); }); }); t.after(() => lamp.close()); const at = await new Promise((ok) => lamp.listen(0, '127.0.0.1', () => ok(`127.0.0.1:${lamp.address().port}`)));
+  const c = await createCommander({ dir, home: loopback, access: { access: 'look', password: WORD }, log() {}, imported: [{ id: 'esp', driver: 'heliarch', address: at }] }), front = await listen(t, c.handler), [host, port] = front.split(':'); t.after(() => c.close());
+  const hidden = 'POST /api/config HTTP/1.1\r\nHost: x\r\nContent-Length: 2\r\n\r\n{}'; await new Promise((ok) => { const k = connect({ host, port }); k.on('data', () => k.end()).on('close', ok); k.write(`GET /lamps/esp/api/state HTTP/1.1\r\nHost: ${front}\r\nTransfer-Encoding: chunked\r\n\r\n${hidden.length.toString(16)}\r\n${hidden}\r\n0\r\n\r\n`); });
+  await new Promise((ok) => setTimeout(ok, 100)); assert.ok(raw.startsWith('GET /api/state')); assert.ok(!raw.includes('/api/config'), raw);
+});
+test('a hundred attempts together count as one', async (t) => {
+  const { ask, enter } = await house(t, { access: 'look', password: WORD }), all = await Promise.all(Array.from({ length: 100 }, (_, i) => ask('POST', '/api/login', { password: `wrong-word-${i}` })));
+  assert.equal(all.filter((r) => r.status === 403).length, 1); assert.equal(all.filter((r) => r.status === 429).length, 99); await later(); assert.ok((await enter()).Cookie);
 });
 test('from the page: protect, change the password, open again', async (t) => {
   const { ask, dir } = await house(t); assert.equal((await ask('PUT', '/api/access', { access: 'look' })).status, 400); assert.equal((await ask('PUT', '/api/access', { access: 'look', password: 'short' })).status, 400); assert.equal((await ask('PUT', '/api/access', { access: 'none' })).status, 400);
@@ -64,10 +80,10 @@ test('it outlives a restart, and the YAML does not put the old one back', async 
   const { dir } = await house(t, { access: 'look', password: WORD }), again = await house(t, { access: 'open', password: 'from-the-yaml' }, dir); assert.equal((await again.ask('GET', '/api/lamps')).body.access, 'look'); assert.ok(again.said.some((x) => x.includes('chosen already'))); assert.ok((await again.enter()).Cookie);
 });
 test('wrong choices stop at once instead of leaving the door open', async () => {
-  const store = { read: () => undefined, write() {} }; for (const first of [{ access: 'look' }, { access: 'look', password: 'short' }, { access: 'closed', password: WORD }]) await assert.rejects(createAccess({ store, first }));
+  const store = { read: () => undefined, write() {} }; for (const first of [{ access: 'look' }, { access: 'look', password: 'short' }, { access: 'closed', password: WORD }, { access: 'open', password: 'short' }]) await assert.rejects(createAccess({ store, first }));
   await assert.rejects(createAccess({ store: { read: () => ({ access: 'x' }), write() {} } }), /damaged/); const dir = mkdtempSync(`${tmpdir()}/commander-`); writeFileSync(`${dir}/_access.json`, '{'); await assert.rejects(createCommander({ dir, log() {} }));
 });
 test('what a guest sends is cut down', () => {
-  assert.deepEqual([GUEST['/api/color']({ B: 1 }), GUEST['/api/color']({ hold_min: 30 }), GUEST['/api/effect']({ name: 'storm', duration_s: 0 }), GUEST['/api/effect']({ duration_s: 'x' })], [{ B: 1, hold_min: 120 }, { hold_min: 30 }, { name: 'storm', duration_s: 7200 }, { duration_s: 7200 }]);
+  assert.deepEqual([GUEST['/api/color']({ B: 1 }), GUEST['/api/color']({ hold_min: 30 }), GUEST['/api/effect']({ name: 'storm', duration_s: 0 }), GUEST['/api/effect']({ duration_s: 'x' }), GUEST['/api/effect']({ duration_s: 0.5 })], [{ B: 1, hold_min: 120 }, { hold_min: 30 }, { name: 'storm', duration_s: 7200 }, { duration_s: 7200 }, { duration_s: 7200 }]);
   assert.throws(() => GUEST['/api/fields']({ values: { cycle: 'x' } }, ['white'])); assert.throws(() => GUEST['/api/fields']({ values: color }, undefined));
 });

@@ -62,4 +62,5 @@ input, select { width: 100%; min-height: 2.9rem; padding: 0 .85rem; border: 1px 
 .said:empty { display: none; }
 .visitor { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .visitor[hidden] { display: none; }
+.visitor button { flex: none; padding: .5rem 1rem; border: 0; border-radius: 999px; background: #202e69; color: inherit; font: inherit; cursor: pointer; }
 .keys { justify-self: start; margin-top: 1rem; padding: .5rem 0; border: 0; background: none; color: var(--muted); font: inherit; text-decoration: underline; cursor: pointer; }

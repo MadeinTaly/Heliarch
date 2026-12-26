@@ -14,6 +14,7 @@ export async function createAccess({ store, first = {}, now = Date.now, log = co
   const good = (p) => typeof p === 'string' && p.length >= 8 && p.length <= 200;
   async function choose(password) { const salt = randomBytes(16).toString('hex'); return { salt, hash: await digest(password, salt), token: randomBytes(24).toString('hex') }; }
   if (first.access !== undefined && !WAYS.includes(first.access)) throw new Error('access: open, light or look');
+  if (first.password !== undefined && !good(first.password)) throw new Error('the password takes 8 characters at least');
   if (kept && !WAYS.includes(kept.access)) throw new Error('the file of the access is damaged: delete it to start again without password');
   if (!kept) {
     if ((first.access ?? 'open') !== 'open' && !good(first.password)) throw new Error('access needs a password, of 8 characters at least');
@@ -21,11 +22,12 @@ export async function createAccess({ store, first = {}, now = Date.now, log = co
     if (first.access !== undefined || first.password !== undefined) store.write(kept);
   } else if (first.access !== undefined || first.password !== undefined) log('the access was chosen already: that of the file or of the environment is not read again');
 
-  // One wrong password a second from each address.
+  // One attempt a second from each address, and few at once: written down before the answer is known, or many together would all pass.
+  let busy = 0;
   async function check(password, from) {
-    if (now() - (wrong.get(from) ?? -Infinity) < 1000) throw oops(429, 'Too many attempts, wait a moment.');
-    if (kept.hash && good(password) && same(await digest(password, kept.salt), kept.hash)) return;
-    if (wrong.size > 1000) wrong.clear(); wrong.set(from, now());
+    if (busy > 3 || now() - (wrong.get(from) ?? -Infinity) < 1000) throw oops(429, 'Too many attempts, wait a moment.');
+    if (wrong.size > 1000) wrong.clear(); wrong.set(from, now()); busy++;
+    try { if (kept.hash && good(password) && same(await digest(password, kept.salt), kept.hash)) { wrong.delete(from); return; } } finally { busy--; }
     throw oops(403, 'Wrong password.');
   }
   return {
@@ -45,7 +47,7 @@ export async function createAccess({ store, first = {}, now = Date.now, log = co
 }
 export const cookie = (token) => `commander=${token ?? ''}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${token ? 31536000 : 0}`;
 
-const least = (v, most) => (Number.isFinite(v) && v > 0 && v < most ? v : most);
+const least = (v, most) => (Number.isInteger(v) && v > 0 && v < most ? v : most);
 // What a guest may send to a lamp when the access is `light`: { path: body -> body }. Whatever is not here belongs to the owner.
 export const GUEST = {
   '/api/auto': () => ({}),

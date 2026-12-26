@@ -51,7 +51,7 @@ As soon as a lamp without Heliarch is added, Commander takes over its light and 
 | `DRIVERS` | `drivers` in `DATA` | your own drivers |
 | `HOSTS` | | other names it is reached by, separated by commas, for example behind a tunnel with login |
 | `ACCESS`, `PASSWORD` | `open` | [who can change things](#who-can-change-things), the first time only |
-| `BLUETOOTH_KEY` | | the same word here and where `npm run bluetooth` runs: then the adapter serves only who has it |
+| `BLUETOOTH_KEY` | | the same word here and where `npm run bluetooth` runs: then the adapter serves only who has it. It is sent to every adapter a lamp names: protect Commander too |
 | `TZ` | the one of the computer | the day follows this time zone |
 
 A list of lamps can also be given the first time, as in [lamps.example.yaml](lamps.example.yaml): `npm run commander -- my-lamps.yaml`.

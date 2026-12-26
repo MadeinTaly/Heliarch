@@ -132,11 +132,12 @@ export async function createCommander({ dir, access: first, imported = [], hosts
         if (['GET', 'HEAD'].includes(req.method)) return await x.handler(req, res);
         const path = req.url.split('?')[0];
         if (access.owner(req)) return await x.handler(req, res);
-        // The app of the lamp asks for the password at its own address: this door comes before that of the lamp.
-        if (path === '/api/login') { const token = await access.enter((await bodyOf(req)).password, from(req)); res.setHeader('Set-Cookie', cookie(token)); return json(200, { token: 'commander' }); }
+        // A password typed for the lamp goes to the lamp. That of Commander is asked at /api/login, which `door` in the refusal names.
+        if (path === '/api/login' && !x.lamp) return await x.handler(req, res);
         if (access.access !== 'light' || !Object.hasOwn(GUEST, path)) throw refused();
         const body = GUEST[path](await bodyOf(req), x.lamp?.outputs);
         if (x.lamp) return json(200, x.lamp.request('POST', path, body));
+        req.url = path; // an ESP32 would believe the query before the body
         return await x.handler(req, res, Buffer.from(JSON.stringify(body)));
       }
       if (pathname === '/api/login' && req.method === 'POST') { const token = await access.enter((await bodyOf(req)).password, from(req)); res.setHeader('Set-Cookie', cookie(token)); return json(200, { ok: true }); }
@@ -150,7 +151,7 @@ export async function createCommander({ dir, access: first, imported = [], hosts
       if (req.method === 'GET' && PAGE[pathname]) return res.writeHead(200, { 'Content-Type': PAGE[pathname][1] }).end(await readFile(new URL(`../dist/commander/${PAGE[pathname][0]}`, import.meta.url)));
       if (req.method === 'GET' && /^\/(fonts\/[\w-]+\.woff2|[\w-]+\.(svg|png))$/.test(pathname)) return await appServer(null)(req, res);
       throw oops(404, 'not found');
-    } catch (e) { if (res.headersSent) res.destroy(); else json(e.status ?? 500, { error: e.message, args: e.args, whose: e.whose }); }
+    } catch (e) { if (res.headersSent) res.destroy(); else json(e.status ?? 500, { error: e.message, args: e.args, whose: e.whose, door: e.whose && '/api/login' }); }
   }
 
   const list = read(listFile);

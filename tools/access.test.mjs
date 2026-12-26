@@ -63,10 +63,11 @@ test('a changed password closes the old browsers', async () => {
   d.token = 'T2'; assert.equal((await e.go('/api/color', post)).status, 200); assert.deepEqual([type.asked, e.s.m.get('token /')], [1, 'T2']);
   e.signOut(); assert.deepEqual([e.inside(), e.s.m.size], [false, 0]);
 });
-test('two doors one behind the other are both asked, by name, and no more than twice', async () => {
-  const d = device(); let outer = false; const names = [], both = async (path, o) => (path.endsWith('login') && !outer ? (outer = true, new Response('{"token":"C"}')) : !outer && o?.method === 'POST' ? new Response('{"error":"x","whose":"Commander"}', { status: 401 }) : d.fetch(path, o));
-  const e = door({ t: (x) => x, ask: both, key: 'k', store: store(), type: async ({ enter, whose }) => { names.push(whose); await enter('my-own-password'); return true; } });
-  assert.equal((await e.go('api/color', post)).status, 200); assert.deepEqual(names, ['Commander', undefined]);
+test('two doors one behind the other are both asked, by name, each password at its own address', async () => {
+  const d = device(), s = store({ k: 'OLD' }); let outer = false; const names = [], typed = [], both = async (path, o) => { if (path === '/api/login') { typed.push(['commander', JSON.parse(o.body).password]); outer = true; return new Response('{"ok":true}'); } if (path === 'api/login') typed.push(['lamp', JSON.parse(o.body).password]); return !outer && o?.method === 'POST' ? new Response('{"error":"x","whose":"Commander","door":"/api/login"}', { status: 401 }) : d.fetch(path, o); };
+  const words = ['of-commander', 'my-own-password'], e = door({ t: (x) => x, ask: both, key: 'k', store: s, type: async ({ enter, whose }) => { names.push(whose); if (whose) assert.equal(s.m.get('k'), 'OLD', 'the token of the lamp is not touched'); await enter(words.shift()); return true; } });
+  assert.equal((await e.go('api/color', post)).status, 200); assert.deepEqual([names, typed, s.m.get('k')], [['Commander', undefined], [['commander', 'of-commander'], ['lamp', 'my-own-password']], 'T1']);
+  const away = []; const evil = door({ t: (x) => x, ask: async (p) => { away.push(p); return p.includes('login') ? new Response('{"token":"x"}') : new Response('{"door":"//evil.example/x"}', { status: 401 }); }, key: 'z', store: store(), type: async ({ enter }) => { await enter('w'); return true; } }); await evil.go('api/color', post); assert.ok(away.every((p) => p.startsWith('api/')), 'never to another site');
   let n = 0; const never = door({ t: (x) => x, ask: async (p) => (p.endsWith('login') ? new Response('{"token":"x"}') : new Response('{}', { status: 401 })), key: 'k', store: store(), type: async ({ enter }) => { n++; await enter('x'); return true; } }); assert.equal((await never.go('api/color', post)).status, 401); assert.equal(n, 2);
 });
 test('each device has its own token', async () => {
