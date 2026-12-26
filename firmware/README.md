@@ -139,7 +139,8 @@ EcoTech Marine.
 
 ## What it supports today
 
-ESP32, S2, S3, C3 and C6; 1 to 8 PWM lights, no more than the channels of the chip (6 on C3 and C6); optionally one TCN75A
+ESP32, S3 and C3, with images in the releases: a profile can name an S2 or a C6, but there is no image for them yet. 1 to 8 PWM
+lights, no more than the channels of the chip (6 on C3); optionally one TCN75A
 sensor with a TC664 fan, thermal protection and cooling model; up to 4 buttons; schedule, effects, moon, one acclimation cycle
 and blackout treatments; Home Assistant over MQTT. The generator refuses a profile that asks for more: relays, controls,
 seasons and expanders come next. The HTTP and MQTT interfaces are still those of the original lamp, not yet the ones
