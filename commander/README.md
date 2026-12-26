@@ -35,7 +35,11 @@ it received, except those over Bluetooth. A lamp with the Heliarch firmware does
 
 Node.js 20.10 or later.
 
+Commander is on the branch `commander`, not on `main`:
+
 ```
+git clone -b commander https://github.com/MadeinTaly/Heliarch.git
+cd Heliarch
 npm ci
 npm run commander
 ```
@@ -56,7 +60,14 @@ As soon as a lamp without Heliarch is added, Commander takes over its light and 
 
 A list of lamps can also be given the first time, as in [lamps.example.yaml](lamps.example.yaml): `npm run commander -- my-lamps.yaml`.
 
-With Docker: `docker compose -f commander/compose.yaml up -d --build`.
+With Docker, from the same folder. Write your own time zone, the day follows it: without one it does not start.
+
+```
+echo "TZ=America/New_York" > commander/.env
+docker compose -f commander/compose.yaml up -d --build
+```
+
+It answers on port 8790 to the whole home network, and it is open until you [set a password](#who-can-change-things). Do not expose it to the internet.
 
 `npm run discover` looks for lamps on the home network, and only reads. The skill [heliarch-commander](../skills/heliarch-commander/SKILL.md) helps to install,
 find and add them.
@@ -103,7 +114,7 @@ adapter, that is root or the capabilities `NET_RAW` and `NET_ADMIN`: better an a
 | in another computer of the house | `192.168.1.20/405F`, after `npm run bluetooth` on that computer, which answers on port 8791 |
 
 `405F` is the Mobius tank. Leave it out and press **Test the connection**: it lists those in range. It is asked on purpose, the only one around could be a neighbour's.
-In Docker the adapter usually stays with the host: run `npm run bluetooth` there, and give its address.
+In Docker `usb/` does not work, the adapter stays with the host: run `npm run bluetooth` there, outside Docker, and give the address of the host.
 
 - **The levels are of the full power of the lamp.** The general brightness set in the Mobius app does not count while Commander holds the light: if yours is dimmed there, start from a low day.
 - Close the Mobius app: a lamp accepts one connection at a time.

@@ -1,10 +1,10 @@
-# From the root of the repository: docker compose -f commander/compose.yaml up -d --build
+# From the root of the repository, with TZ in commander/.env: docker compose -f commander/compose.yaml up -d --build
 services:
   commander:
     build: {context: .., dockerfile: commander/Dockerfile}
     image: heliarch-commander
     restart: unless-stopped
     ports: ["8790:8790"]
-    environment: {TZ: "${TZ:-Europe/Rome}", HOSTS: "${HOSTS:-}"}
+    environment: {TZ: "${TZ:?write your time zone in commander/.env, for example TZ=America/New_York}", HOSTS: "${HOSTS:-}"}
     volumes: ["commander-data:/data"]   # lamps, days, and your own drivers in /data/drivers
 volumes: {commander-data: {}}

@@ -5,3 +5,4 @@ firmware/heliarch/profile.h
 lamp-ui/site/
 commander/data/
 my-lamps.yaml
+commander/.env

@@ -196,6 +196,9 @@ the device keeps its own configuration:
 
 ## Every device exposes its fields
 
+This is the contract of [SPEC.md](SPEC.md), and today's firmware does not follow it yet: its HTTP and MQTT interfaces are fixed, with
+Home Assistant discovery for the light, its effects and its sensors. See [what it supports today](firmware/README.md#what-it-supports-today).
+
 Each output, sensor and adjustable threshold becomes a **field** with an id, type, unit, limits and access mode.
 Fields are listed at `GET /api/device` and published over MQTT, so a central system can discover a device it has
 never seen, draw its controls and command it without device-specific code. Home Assistant discovery is derived
@@ -207,11 +210,13 @@ from the same list.
 
 ## Status
 
-Version 0.1, a draft. The behaviour comes from a lamp controller in daily use on a reef tank, generalised to other
-devices. The checker, app and simulator are tested. The original lamp runs firmware 1.6.0, which reads its
-configuration at run time. Importing a profile, updating from the app and every other board **have not been tried on
-hardware yet**: keep a serial cable at hand. Expect the contract to
-change before 1.0.
+The specification is version 0.1, a draft: expect the contract to change before 1.0. The firmware has its own versions, in the
+[releases](https://github.com/MadeinTaly/Heliarch/releases), all marked untested.
+
+- **In use on real tanks, with images up to 1.8.0:** the author's reef lamp, on an ESP32-C3, and a white strip on an ESP32
+  controller [that ran WLED before](references/from-wled.md).
+- **Tested on a computer only:** 1.9.0, the Bluetooth gateway, the ESP32-S3 and every other board. Keep a serial cable at hand.
+- **Not there yet:** heaters, pumps and the other controls of the specification. The firmware drives lights.
 
 ## Working on the app and the simulator
 

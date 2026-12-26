@@ -3,3 +3,4 @@ dist
 .git
 commander/data
 my-lamps.yaml
+commander/.env
