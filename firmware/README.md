@@ -50,7 +50,7 @@ Then:
 
 1. Press RESET and wait 30 s. Join the Wi-Fi network `Heliarch`, password `heliarch`, and open `http://192.168.4.1`: choose your own network, 2.4 GHz only.
 2. Back on your network open `http://heliarch.local`, or the address your router gave it. Import the profile, with password `heliarch`.
-3. From then on its name is the `id` of the profile: `http://ecotech-radion.local`. The log is at `/log`: that is what to send if something is wrong.
+3. From then on its name is the `id` of the profile: for example `http://radion-demo.local`. The log is at `/log`: that is what to send if something is wrong.
 
 The chip is what counts, not the brand. M5Stack: Basic, Fire, Core2, Atom Lite, Atom Matrix and StickC are `esp32`; CoreS3, AtomS3, StampS3, Cardputer and Dial
 are `esp32s3`; Stamp C3 is `esp32c3`. NanoC6 and Tab5 have other chips, without an image yet.
@@ -160,7 +160,7 @@ The image is too large to be installed over WLED.
 ### `ecotech-radion`
 
 **Experimental: it compiles and passes the tests against a simulated lamp, nobody has tried it on a real one.** First try without animals under it.
-Sample: [ecotech-radion.yaml](../profiles/ecotech-radion.yaml).
+Samples: [ecotech-radion.yaml](../profiles/ecotech-radion.yaml), and [radion-demo.yaml](../profiles/radion-demo.yaml) for the first try.
 
 - Set the lamp up in the Mobius app first, with a schedule of its own, then close the app. Every command lasts 15 minutes, `hold_min` in `ble_gateway`, and is renewed at a third of that:
   **if the ESP32 dies, the lamp goes back to that schedule by itself.** Without the time the ESP32 sends nothing.

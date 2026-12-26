@@ -111,6 +111,7 @@ wiring, your species and your equipment.
 |---|---|---|---|
 | <img src="docs/habitats/reef.jpg" width="260" alt="Reef tank"> | **Reef, simple**: three light channels, no sensor | yes | [reef-simple.yaml](https://madeintaly.github.io/Heliarch/profiles/reef-simple.yaml) |
 | | **EcoTech Radion** over Bluetooth, eight channels, nothing to wire | yes, untested | [ecotech-radion.yaml](https://madeintaly.github.io/Heliarch/profiles/ecotech-radion.yaml) |
+| | **Radion demo**, for a first try with the light off the tank: never above 10 % | yes, untested | [radion-demo.yaml](https://madeintaly.github.io/Heliarch/profiles/radion-demo.yaml) |
 | | **Reef lamp**: three channels, I²C temperature probe and fan, thermal protection | yes, in daily use | [lamp-tc664.yaml](https://madeintaly.github.io/Heliarch/profiles/lamp-tc664.yaml) |
 | | **Reef light**: three channels, heatsink fan, water temperature | not yet | [marine.yaml](https://madeintaly.github.io/Heliarch/profiles/marine.yaml) |
 | | **Reef, eight channels**: PWM expander, dosing, top-off, leak detection | not yet | [reef-8ch.yaml](https://madeintaly.github.io/Heliarch/profiles/reef-8ch.yaml) |
@@ -209,9 +210,9 @@ from the same list.
 The specification is version 0.1, a draft: expect the contract to change before 1.0. The firmware has its own versions, in the
 [releases](https://github.com/MadeinTaly/Heliarch/releases), all marked untested.
 
-- **In use on real tanks, with images up to 1.8.0:** the author's reef lamp, on an ESP32-C3, and a white strip on an ESP32
+- **In use on real tanks:** the author's reef lamp, on an ESP32-C3 with 1.8.0, and a white strip with 1.9.1, on an ESP32
   controller [that ran WLED before](references/from-wled.md).
-- **Tested on a computer only:** 1.9.0 and later, the Bluetooth gateway, the ESP32-S3 and every other board. Keep a serial cable at hand.
+- **Tested on a computer only:** the Bluetooth gateway, the ESP32-S3 and every other board. Keep a serial cable at hand.
 - **Not there yet:** heaters, pumps and the other controls of the specification. The firmware drives lights.
 
 ## Working on the app and the simulator

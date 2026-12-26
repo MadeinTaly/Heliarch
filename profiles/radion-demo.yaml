@@ -1,0 +1,42 @@
+# yaml-language-server: $schema=../profile.schema.json
+# Bench demo: an ESP32, for example an M5Stack, as a Bluetooth gateway to EcoTech Radion lights (written with the XR15 G6 in mind).
+# EXPERIMENTAL, never tried on a real lamp: use it with the light OFF the tank. Levels stay at 10 % or below.
+# Flash the image of your chip that ends in -usb. Nothing is wired: USB power, a couple of metres from the light.
+# Set the light up in the Mobius app first, with a schedule of its own, then close the app: a light takes one connection at a time.
+# When it runs, the log at http://radion-demo.local/log says which model and channels it found, and what goes wrong.
+heliarch: 1
+id: radion-demo
+name: Radion demo
+kind: marine
+
+# The first setup page puts here the chip it finds. What you choose by hand is the image to flash, by the chip inside your M5Stack:
+#   esp32     Basic, Fire, Core2, Atom Lite, Atom Matrix, M5StickC, StickC Plus, StickC Plus2
+#   esp32s3   CoreS3, AtomS3, AtomS3 Lite, AtomS3R, StampS3, Cardputer, Dial
+#   esp32c3   Stamp C3, Stamp C3U
+# NanoC6 and Tab5: other chips, no image yet.
+board: {chip: esp32}
+
+# This block makes the board a Bluetooth gateway. Without it, the same firmware would drive LED drivers on its pins.
+ble_gateway:
+  device: ecotech-radion
+  hold_min: 5         # unplug the ESP32: within 5 minutes the light must go back to its own Mobius schedule
+  # tank: "405F"      # only if the log lists more than one Mobius tank: write yours
+
+# One slider for each colour. Those your model lacks are ignored, and the app names them.
+channels:
+  - {ble: uv, color: 400nm, name: UV}
+  - {ble: violet, color: violet}
+  - {ble: royal_blue, color: royal blue}
+  - {ble: blue, color: blue}
+  - {ble: green, color: green}
+  - {ble: red, color: red}
+  - {ble: [cool_white, warm_white, neutral_white], color: white}
+  - {ble: [moonlight, moonlight_white, moonlight_blue], color: 470nm, name: Moon}
+
+# Never fully dark, so that there is something to see at any hour.
+schedule:
+  points:
+    - {at: "07:00", name: Blue, values: {uv: 5, violet: 5, royal_blue: 10, blue: 10, green: 0, red: 0, white: 0, moon: 0}, ramp_min: 30}
+    - {at: "12:00", name: White, values: {uv: 5, violet: 5, royal_blue: 10, blue: 10, green: 3, red: 3, white: 8, moon: 0}, ramp_min: 30}
+    - {at: "17:00", name: Blue again, values: {uv: 5, violet: 5, royal_blue: 10, blue: 10, green: 0, red: 0, white: 0, moon: 0}, ramp_min: 30}
+    - {at: "22:00", name: Night, values: {uv: 0, violet: 0, royal_blue: 2, blue: 2, green: 0, red: 0, white: 0, moon: 5}, ramp_min: 30}
