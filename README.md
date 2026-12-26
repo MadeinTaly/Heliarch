@@ -39,7 +39,7 @@ All components are optional: any number of light channels, or none, with or with
 | **AI Prime HD, Hydra 26 HD, Hydra 52 HD** | Commander | experimental, tried on simulated lamps |
 | **A lamp its maker abandoned** | a small driver for Commander: there is a [guide](https://github.com/MadeinTaly/Heliarch/blob/commander/skills/heliarch-driver/SKILL.md) | the next one can be yours |
 
-Commander is one page for all the lamps of a house, also those without Heliarch. It is a first experimental version, on the branch `commander`: not over
+Commander is one page for all the lamps of a house, also those without Heliarch: [here it moves the colours of a real reef](https://madeintaly.github.io/Heliarch/commander-reef.mp4). It is a first experimental version, on the branch `commander`: not over
 animals yet.
 
 ## With Claude Code
