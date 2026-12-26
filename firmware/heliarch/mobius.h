@@ -146,8 +146,12 @@ struct Radio : Port {
 };
 enum State { WAITING, CHOOSE_TANK, WORKING, FAILED };
 static const char *const STATES[] = {"waiting", "choose_tank", "ok", "fault"};
-// One failed attempt is not a fault yet: the lamp still holds what it was told.
-inline bool faulty(bool wanted, State s, uint32_t sinceMs, bool worked, uint32_t renew) { return wanted && s != WORKING && sinceMs > 60000 + (worked ? renew : 0); }
+// One failed attempt is not a fault yet: the lamp still holds what it was told. Overdue is one whatever the state says: a radio that hangs reports nothing.
+inline bool faulty(bool wanted, State s, uint32_t sinceMs, bool worked, uint32_t renew) {
+  return wanted && ((s != WORKING && sinceMs > 60000 + (worked ? renew : 0)) || (worked && sinceMs > 120000 + renew));
+}
+// By now the lamp is back on its own schedule: a restart frees a radio that hangs. Only once, because then it has not worked yet.
+inline bool hopeless(bool wanted, uint32_t sinceMs, bool worked, uint32_t renew) { return wanted && worked && sinceMs > 600000 + 3 * renew; }
 
 // From the levels of the day to the lamp: finds it, tells it, tells it again before it forgets.
 struct Gateway {
@@ -155,7 +159,7 @@ struct Gateway {
   static const uint32_t LET_GO_MS = 8000;  // then the connection is closed: a lamp takes one at a time, and the Mobius app may want it
   Radio &radio; Light lamp; int n = 0, holdMin = 15; uint8_t colours[MAX][JOINED] = {};
   uint16_t tank = 0, model = 0;  // tank: 0 = the only one around, then that one for good
-  State state = WAITING; char error[64] = "", found[96] = ""; uint8_t missing = 0;  // missing: bit i = this lamp has none of the colours of light i
+  State state = WAITING; char error[64] = "", found[160] = ""; uint8_t missing = 0;  // missing: bit i = this lamp has none of the colours of light i
   uint32_t okAt = 0; bool worked = false;
   explicit Gateway(Radio &r) : radio(r), lamp(r) {}
 
@@ -191,7 +195,10 @@ struct Gateway {
       if (std::find(others.begin(), others.end(), s.id) != others.end()) continue;
       bool other = false; lamp.error = "the lamp does not accept the connection";
       if (radio.open(s.id) && lamp.meet(other)) {
-        if (!known) snprintf(found, sizeof found, "lamp found: tank %04X, model %u, %u channels", s.tank, s.model, (unsigned)lamp.channels.size());
+        if (!known) {
+          size_t at = snprintf(found, sizeof found, "lamp found: tank %04X, model %u, channels", s.tank, s.model);
+          for (uint8_t c : lamp.channels) if (at + 5 < sizeof found) at += snprintf(found + at, sizeof found - at, " %u", c);
+        }
         known = s.id; tank = s.tank; model = s.model; missing = 0;
         for (int i = 0; i < n; i++) { bool has = false; for (uint8_t c : colours[i]) has |= c && std::find(lamp.channels.begin(), lamp.channels.end(), c) != lamp.channels.end(); if (!has) missing |= 1 << i; }
         return ready = true;

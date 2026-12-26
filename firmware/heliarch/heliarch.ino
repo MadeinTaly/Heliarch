@@ -34,7 +34,7 @@ void setup() {
   if (expCfg.trType >= max(cfg.nTr, 1) || expCfg.accWeeks < 1 || expCfg.accWeeks > 26 || expCfg.accStartPct < 5 || expCfg.accStartPct > 100) { expReset(); logf("invalid saved experimental, reset"); }
   expUpdate();
   const int bits = pwmScale();
-  if (!GATEWAY) for (int i = 0; i < cfg.n; i++) { if (!ledcAttach(cfg.light[i].pin, live.pwm_hz, bits)) logf("PWM %s: %d Hz refused", cfg.light[i].key, live.pwm_hz); ledcWrite(cfg.light[i].pin, 0); }
+  if (!gateway()) for (int i = 0; i < cfg.n; i++) { if (!ledcAttach(cfg.light[i].pin, live.pwm_hz, bits)) logf("PWM %s: %d Hz refused", cfg.light[i].key, live.pwm_hz); ledcWrite(cfg.light[i].pin, 0); }
   out = Color{};
   loadManual();
   startBlend(BOOT_RAMP_MS);  // ALWAYS from dark: full colour in 1 minute

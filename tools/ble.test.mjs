@@ -8,7 +8,7 @@ import { firmware } from '../app/firmware.mjs';
 import { check } from '../profile/check.mjs';
 import { compile, header } from '../profile/compile.mjs';
 import { describe } from '../profile/describe.mjs';
-import { BLE, can } from '../profile/ble.mjs';
+import { BLE, can, fits, forChip } from '../profile/ble.mjs';
 import { BOARDS } from '../profile/read.mjs';
 import { fromYaml, toYaml } from '../profile/yaml.mjs';
 import { createDevice } from '../tools/device.mjs';
@@ -24,6 +24,17 @@ test('a Radion is a profile without pins, imported like the others', () => {
   assert.deepEqual(config.lights.map((l) => l.ble), [[21], [23], [18], [17], [19], [20], [16, 22], [30, 31, 32]]);
   assert.deepEqual(config.ble, { device: 'ecotech-radion', hold_min: 15 }); assert.equal(config.day.reduce((n, s) => n + s[1], 0), 86400);
   assert.match(header(radion()).text, /#define P_CONFIG .*esp32-ble/);
+});
+test('on the first setup the sample fits the chip it is on, and never a device on wires', () => {
+  for (const chip of ['esp32-ble', 'esp32s3-ble', 'esp32c3-ble']) assert.equal(fromYaml(forChip(text, chip)).body.config.chip, chip);
+  const reef = readFileSync(new URL('../profiles/reef-simple.yaml', import.meta.url), 'utf8');
+  assert.equal(forChip(text, 'esp32s3'), text); for (const chip of ['esp32c3', 'esp32-ble']) assert.equal(forChip(reef, chip), reef);
+});
+test('the blocks of the profile decide what the complete image becomes', () => {
+  const chip = (file, board) => { const p = parse(readFileSync(new URL(`../profiles/${file}.yaml`, import.meta.url), 'utf8')); if (board) p.board = board; return compile(p).config.chip; };
+  assert.deepEqual([chip('ecotech-radion'), chip('reef-simple')], ['esp32-ble', 'esp32c3']);
+  assert.ok(fits(chip('reef-simple'), 'esp32c3-ble') && fits(chip('reef-simple'), 'esp32c3') && fits(chip('ecotech-radion'), 'esp32-ble'));
+  assert.ok(!fits(chip('ecotech-radion'), 'esp32') && !fits(chip('reef-simple'), 'esp32-ble') && !fits(chip('ecotech-radion'), 'esp32s3-ble'));
 });
 test('its tank travels in capitals, and the export gives the same configuration back', () => {
   const p = radion((x) => { Object.assign(x.ble_gateway, { tank: '405f', hold_min: 30 }); });

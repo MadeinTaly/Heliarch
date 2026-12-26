@@ -6,4 +6,8 @@ import devices from '../ble.json' with { type: 'json' };
 export const BLE = devices;
 // Can the device of this profile do it? One on wires can.
 export const can = (p, what) => !BLE[p.ble_gateway?.device]?.without.includes(what);
+// What a profile asks for against what a device says it is: "esp32-ble" is the complete image, which also drives pins.
+export const fits = (wanted, image) => wanted === image || `${wanted}-ble` === image;
+// Nothing is wired, so the sample of a gateway fits whatever chip it is imported on.
+export const forChip = (yaml, chip) => (chip.endsWith('-ble') && /^ble_gateway:/m.test(yaml) ? yaml.replace(/^board: .*$/m, `board: {chip: ${chip.slice(0, -4)}}`) : yaml);
 export const bleList = (o) => [o.ble].flat();

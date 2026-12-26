@@ -30,9 +30,45 @@ Wi-Fi, so one that is rolled back leaves nothing behind.
 | `heliarch.ino` | start and loop |
 | `light.ino` | the day, cycles, effects, manual, the last step before the pins |
 | `settings.ino`, `memory.ino` | settings in use; what survives a restart, import and export |
-| `ble.ino`, `mobius.h` | only in the image of the Bluetooth gateway: the radio, and all the rest for the Radion: messages, search, when to send. The second is tested on a computer over whole simulated days |
+| `ble.ino`, `mobius.h` | the Bluetooth gateway, not in the small image: the radio, and all the rest for the Radion: messages, search, when to send. The second is tested on a computer over whole simulated days |
 | `cooling.ino`, `panel.ino` | temperature, fan and failsafe; buttons and watched pins |
 | `api.ino`, `mqtt.ino`, `history.ino`, `wifi.ino`, `clock.ino`, `log.ino` | HTTP, broker and Home Assistant, charts, network, time, log |
+
+## A new board, over USB
+
+From the [releases](https://github.com/MadeinTaly/Heliarch/releases) take the image of your chip that ends in `-usb`: it also holds the bootloader and the
+partitions, without which a new board does not start. There is one for each chip, whatever the device will be: [the profile decides](#the-profile-decides). It erases everything on the board. With Chrome or Edge open
+[esptool-js](https://espressif.github.io/esptool-js/), connect, and write it at address `0x0`. Or:
+
+```
+pip install esptool
+esptool write-flash 0x0 heliarch-<version>-esp32-usb.bin
+```
+
+If it does not connect, put the board in download mode: hold BOOT while you press RESET. On an M5Stack AtomS3 hold the side button until the green light comes on.
+Then:
+
+1. Press RESET and wait 30 s. Join the Wi-Fi network `Heliarch`, password `heliarch`, and open `http://192.168.4.1`: choose your own network, 2.4 GHz only.
+2. Back on your network open `http://heliarch.local`, or the address your router gave it. Import the profile, with password `heliarch`.
+3. From then on its name is the `id` of the profile: `http://ecotech-radion.local`. The log is at `/log`: that is what to send if something is wrong.
+
+The chip is what counts, not the brand. M5Stack: Basic, Fire, Core2, Atom Lite, Atom Matrix and StickC are `esp32`; CoreS3, AtomS3, StampS3, Cardputer and Dial
+are `esp32s3`; Stamp C3 is `esp32c3`. NanoC6 and Tab5 have other chips, without an image yet.
+
+## The profile decides
+
+The same image becomes a different device according to the blocks it finds in the YAML:
+
+| In the profile | The device |
+|---|---|
+| `channels` with `pin` | drives LED drivers with PWM |
+| `ble_gateway`, and `channels` with `ble` | drives no pin: it carries the light over Bluetooth |
+| `sensors`, `cooling`, `protections` | reads the temperature, runs the fan, switches off when too hot. Not with `ble_gateway` |
+| `buttons`, `board.led`, `lamp.relay` | uses those pins. Without the block it leaves them alone |
+| `cycles`, `effects`, `firmware.mqtt` | offers them in the app, and speaks to Home Assistant |
+
+To change its nature import another profile: nothing to flash again. The one exception is the image without `-ble` in its name, made small to fit over WLED:
+it has no Bluetooth and refuses a `ble_gateway`, saying so. To have it, update the device with the `-ble` image of its chip.
 
 ## Changing it later
 
@@ -107,14 +143,14 @@ channels:
 
 The devices and their colours are in [ble.json](../ble.json). It takes an ESP32, S3 or C3, with its USB power and nothing else, a few metres from the lamp.
 
-1. Flash the image that ends in `-ble`, from the [releases](https://github.com/MadeinTaly/Heliarch/releases), for your chip. Or build it, after
+1. Flash the image of your chip that ends in `-usb`, [over USB](#a-new-board-over-usb). Or build it, after
    `arduino-cli lib install NimBLE-Arduino@2.6.1`:
    ```
    arduino-cli compile --fqbn esp32:esp32:esp32:FlashMode=dio,PartitionScheme=min_spiffs --build-property compiler.cpp.extra_flags=-DBLE_GATEWAY --output-dir build firmware/heliarch
    ```
 2. As with any other device: the access point `Heliarch`, the Wi-Fi, then import the profile. Or compile it in, as `profile.h`.
 
-The two kinds of image do not mix: each refuses the profiles and the updates of the other. Up to 8 channels.
+Up to 8 channels.
 
 **Not every lamp can do everything.** The day, manual levels and cycles run in the ESP32, so all of them have those. What a lamp cannot do is written in
 ble.json, `without`: the profile refuses it, the app and Home Assistant do not offer it. For the Radion that is effects, too fast for Bluetooth. The colours a

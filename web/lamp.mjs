@@ -46,7 +46,7 @@ export function createLamp({ request, plan, clock, seed = () => null }) {
     const minute = d.getHours() * 60 + d.getMinutes(), pct = Math.round(v.fan ?? 0), hot = Boolean(v.overheat_fault), planned = plan(minute);
     const base = manual ? v : Object.fromEntries(Object.values(NAMES).map((id) => [id, (planned[id] * factor()) / 100]));
     return {
-      fw: '1.9.0', mode: manual ? 'MANUAL' : 'AUTO', time: d.toTimeString().slice(0, 8), time_ok: true, base: letters(base), out: letters(v), masterPower: own.masterPower,
+      fw: '1.9.1', mode: manual ? 'MANUAL' : 'AUTO', time: d.toTimeString().slice(0, 8), time_ok: true, base: letters(base), out: letters(v), masterPower: own.masterPower,
       effect: effect && { ...effect, remaining_s: effect.ends ? Math.max(Math.round((effect.ends - d) / 1000), 0) : -1, source: 'manual', stopping: false },
       temp: v.heatsink_temp == null ? null : r1(v.heatsink_temp), thermal: { trip: hot, lock: false, sensor_lost: v.heatsink_temp == null, crit: 60, ok: 45 },
       cooling: { calibrated: true, k: { 0: 48, 35: 21, 50: 17.5, 75: 16, 100: 14.5 }, target: fan.target, t_amb: 22, k_live: null, quality: 100 },

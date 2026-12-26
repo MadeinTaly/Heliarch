@@ -16,7 +16,7 @@ void mqttDiscovery() {
   };
   const String st = "\"stat_t\":\"" + id + "/state\",\"val_tpl\":\"{{ ", cmd = "\"cmd_t\":\"" + id;
   mqttPub(("homeassistant/light/" + id + "/config").c_str(), String("{\"name\":\"") + cfg.names[N_LIGHT] + "\",\"uniq_id\":\"" + id + "_light\",\"schema\":\"json\"," + cmd + "/light/set\",\"stat_t\":\"" + id + "/light/state\",\"brightness\":true," +
-    (GATEWAY ? "" : "\"effect\":true,\"effect_list\":[\"none\",\"clouds\",\"rain\",\"lightning\",\"storm\",\"ripple\",\"fog\"],") + dev, true);
+    (gateway() ? "" : "\"effect\":true,\"effect_list\":[\"none\",\"clouds\",\"rain\",\"lightning\",\"storm\",\"ripple\",\"fog\"],") + dev, true);
   auto sensor = [&](const char *leaf, const char *name, const char *key, const char *unit, const char *dc) {
     String c = st + "value_json." + key + " }}\"";
     if (*unit) c += String(",\"unit_of_meas\":\"") + unit + "\",\"stat_cla\":\"measurement\"";
@@ -29,8 +29,8 @@ void mqttDiscovery() {
   if (cfg.hasFan) sensor("cooling", cfg.names[N_COOLING], "cooling", "%", "");
   sensor("rssi", cfg.names[N_RSSI], "rssi", "dBm", "signal_strength");
   sensor("mode", cfg.names[N_MODE], "mode", "", "");
-  if (!GATEWAY) sensor("effect", cfg.names[N_EFFECT], "effect", "", "");
-  if (GATEWAY) pub("binary_sensor", "ble", "Bluetooth", "\"dev_cla\":\"connectivity\"," + st + "'ON' if value_json.ble else 'OFF' }}\"");
+  if (!gateway()) sensor("effect", cfg.names[N_EFFECT], "effect", "", "");
+  if (gateway()) pub("binary_sensor", "ble", "Bluetooth", "\"dev_cla\":\"connectivity\"," + st + "'ON' if value_json.ble else 'OFF' }}\"");
   sensor("light", cfg.names[N_OUTPUT], "light", "%", "");
   for (int i = 0; i < cfg.n; i++) { const Light &l = cfg.light[i]; String leaf = l.key; leaf.toLowerCase(); sensor(leaf.c_str(), l.label, l.key, "%", ""); }
   pub("sensor", "log", cfg.names[N_LOG], "\"stat_t\":\"" + id + "/log\"");
@@ -52,7 +52,7 @@ void mqttState() {
     jnum(tempC, 1).c_str(), fanPct(), fanRpm, fanMode == FAN_MARGIN ? "margin" : "auto", fanMargin, coolQ >= 0 ? String(coolQ).c_str() : "null",
     tf(thermTrip), tf(thermLock), tf(sensorLost), WiFi.RSSI(), millis() / 1000);
   String all = b;
-  if (GATEWAY) { all.remove(all.length() - 1); all += String(",\"ble\":") + tf(!bleFault()) + "}"; }
+  if (gateway()) { all.remove(all.length() - 1); all += String(",\"ble\":") + tf(!bleFault()) + "}"; }
   mqttPub(topic("/state").c_str(), all, true);
   snprintf(b, sizeof b, "{\"state\":\"%s\",\"brightness\":%d,\"effect\":\"%s\"}", manualIsOff() ? "OFF" : "ON", (int)roundf(live.masterPower * 2.55f), fxName);
   mqttPub(topic("/light/state").c_str(), b, true);

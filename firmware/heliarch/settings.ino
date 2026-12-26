@@ -44,7 +44,7 @@ void applySettings(const Settings &next) {
     logf("time zone %s (%s)", live.tz_name, live.tz);
   }
   if (strcmp(live.mqtt, was.mqtt)) mqttStart();
-  if (!GATEWAY && live.pwm_hz != was.pwm_hz) {
+  if (!gateway() && live.pwm_hz != was.pwm_hz) {
     const int bits = pwmScale();
     for (int k = 0; k < cfg.n; k++) ledcWrite(cfg.light[k].pin, 0);
     delay(11);  // one period at 100 Hz: the old duty on a coarser scale would be a flash

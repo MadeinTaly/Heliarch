@@ -26,12 +26,14 @@ jobs:
       - run: |
           rm -f firmware/heliarch/profile.h firmware/heliarch/secrets.h
           mkdir -p out
-          for t in esp32:FlashMode=dio, esp32s3: esp32c3:CDCOnBoot=cdc,; do
+          for t in esp32:FlashMode=dio, esp32s3:CDCOnBoot=cdc, esp32c3:CDCOnBoot=cdc,; do
             chip=${t%%:*}
             arduino-cli compile --fqbn "esp32:esp32:$chip:${t#*:}PartitionScheme=min_spiffs" --output-dir "build/$chip" firmware/heliarch
             cp "build/$chip/heliarch.ino.bin" "out/heliarch-${GITHUB_REF_NAME#v}-$chip.bin"
             arduino-cli compile --fqbn "esp32:esp32:$chip:${t#*:}PartitionScheme=min_spiffs" --build-property compiler.cpp.extra_flags=-DBLE_GATEWAY --output-dir "build/$chip-ble" firmware/heliarch
             cp "build/$chip-ble/heliarch.ino.bin" "out/heliarch-${GITHUB_REF_NAME#v}-$chip-ble.bin"
+            # The complete image with bootloader and partitions: a new board does not start without them.
+            cp "build/$chip-ble/heliarch.ino.merged.bin" "out/heliarch-${GITHUB_REF_NAME#v}-$chip-usb.bin"
           done
           # WLED gives each image 1.5 MB on a 4 MB ESP32: above that it could not be installed over it.
           test "$(stat -c %s out/*-esp32.bin)" -lt 1572864

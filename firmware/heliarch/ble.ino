@@ -1,22 +1,41 @@
-// The Bluetooth gateway: instead of pins, a lamp that speaks only Bluetooth. The day, manual levels and cycles are those of every
+// The Bluetooth gateway, when the profile has a ble_gateway: instead of pins, a lamp that speaks only Bluetooth. The day, manual levels and cycles are those of every
 // other device. Here is only the radio, which blocks for seconds at a time and so has a task of its own; what is said and when is
 // in mobius.h, for the one device of today, the EcoTech Radion. A second one brings its own file, chosen by cfg.bleDevice.
 #ifdef BLE_GATEWAY
 #include <NimBLEDevice.h>
+#include <esp_bt.h>
 #include "mobius.h"
 
 // Between the loop and the task.
-struct GatewayView { int level[MAXCH]; bool wanted, worked; uint32_t wantedAt, okAt; mobius::State state; uint16_t tank, model; uint8_t missing; char error[64], said[96]; };
+struct GatewayView { int level[MAXCH]; bool wanted, worked; uint32_t wantedAt, okAt; mobius::State state; uint16_t tank, model; uint8_t missing; char error[64], said[160]; };
 GatewayView gw = {};
 portMUX_TYPE bleMux = portMUX_INITIALIZER_UNLOCKED;
 QueueHandle_t bleIn;  // whole messages from the lamp
+// Not functions: the prototypes Arduino writes for them would come before the type.
+const auto bleNow = [] { portENTER_CRITICAL(&bleMux); const GatewayView v = gw; portEXIT_CRITICAL(&bleMux); return v; };
+const auto silentFor = [](const GatewayView &v) { const uint32_t now = millis(), asked = now - v.wantedAt; return v.worked ? min(asked, uint32_t(now - v.okAt)) : asked; };
 
+struct Ear : NimBLEScanCallbacks {
+  NimBLEAddress from; volatile bool heard = false;
+  void onResult(const NimBLEAdvertisedDevice *d) override { if (d->getAddress() == from && d->haveManufacturerData()) heard = true; }
+};
 struct Bluetooth : mobius::Radio {
+  Ear ear;
   NimBLEClient *client = nullptr; NimBLERemoteCharacteristic *more = nullptr, *final = nullptr; mobius::Bytes coming;
   void clear() { mobius::Bytes *m; while (xQueueReceive(bleIn, &m, 0)) delete m; coming.clear(); }
-  std::vector<mobius::Seen> search() override {
-    std::vector<mobius::Seen> seen; NimBLEScan *scan = NimBLEDevice::getScan();
+  NimBLEScan *scanner() {
+    NimBLEScan *scan = NimBLEDevice::getScan(); scan->setScanCallbacks(&ear);
     scan->setActiveScan(true); scan->setInterval(160); scan->setWindow(60);  // the rest of the time is for the Wi-Fi
+    return scan;
+  }
+  // Lamps of this family may refuse whoever has not just asked them who they are (seen by github.com/roygabriel/hydrabridge-esp32).
+  void greet(const NimBLEAddress &lamp) {
+    NimBLEScan *scan = scanner(); ear.from = lamp; ear.heard = false;
+    if (scan->start(3000)) for (int i = 0; i < 60 && !ear.heard; i++) delay(50);
+    scan->stop(); delay(50); scan->clearResults();  // the other core may still be writing the last result
+  }
+  std::vector<mobius::Seen> search() override {
+    std::vector<mobius::Seen> seen; NimBLEScan *scan = scanner();
     const NimBLEScanResults all = scan->getResults(6000, false);
     for (int i = 0; i < all.getCount(); i++) {
       const NimBLEAdvertisedDevice *d = all.getDevice(i); mobius::Advert a; const NimBLEAddress &at = d->getAddress();
@@ -26,9 +45,12 @@ struct Bluetooth : mobius::Radio {
     return seen;
   }
   bool open(uint64_t id) override {
-    if (!client) { client = NimBLEDevice::createClient(); if (!client) return false; client->setConnectTimeout(8000); }
-    clear();
-    if (!client->connect(NimBLEAddress(id & 0xFFFFFFFFFFFFULL, uint8_t(id >> 48)))) return false;
+    if (!client) { client = NimBLEDevice::createClient(); if (!client) return false; client->setConnectTimeout(8000); client->setConnectRetries(5); }
+    if (client->getConnHandle() != BLE_HS_CONN_HANDLE_NONE) return false;  // the goodbye is not over: its messages may still arrive
+    const NimBLEAddress lamp(id & 0xFFFFFFFFFFFFULL, uint8_t(id >> 48));
+    clear(); greet(lamp);
+    if (!client->connect(lamp)) return false;
+    for (int i = 0; i < 20 && up() && client->getMTU() <= 23; i++) delay(50);  // the same project: asked for its services before the MTU is agreed, a lamp hangs up
     NimBLERemoteService *s = client->getService(mobius::SERVICE);
     NimBLERemoteCharacteristic *a = s ? s->getCharacteristic(mobius::RX_DATA) : nullptr, *b = s ? s->getCharacteristic(mobius::RX_FINAL) : nullptr;
     more = s ? s->getCharacteristic(mobius::TX_DATA) : nullptr; final = s ? s->getCharacteristic(mobius::TX_FINAL) : nullptr;
@@ -41,8 +63,9 @@ struct Bluetooth : mobius::Radio {
            });
   }
   bool up() override { return client && client->isConnected(); }
-  // isConnected() is false as soon as the goodbye is sent: only the handle says when the link is really gone, and until then no other opens.
-  void close() override { if (up()) client->disconnect(); for (int i = 0; i < 60 && client && client->getConnHandle() != BLE_HS_CONN_HANDLE_NONE; i++) delay(50); }
+  // Not client->disconnect(): in NimBLE-Arduino 2.6.1 it can leave the client disconnecting for ever, and the lamp lost (its issue 1237).
+  // The handle says when the link is really gone: until then no other opens.
+  void close() override { if (up()) ble_gap_terminate(client->getConnHandle(), BLE_ERR_REM_USER_CONN_TERM); for (int i = 0; i < 60 && client && client->getConnHandle() != BLE_HS_CONN_HANDLE_NONE; i++) delay(50); }
   uint32_t now() override { return millis(); }
   void pause(uint32_t ms) override { delay(ms); }
   size_t piece() override { return max(20, client->getMTU() - 3); }
@@ -72,7 +95,7 @@ void bleTask(void *) {
 }
 
 void bleBegin() {
-  if (!cfg.n) return;
+  if (!gateway()) { esp_bt_controller_mem_release(ESP_BT_MODE_BTDM); return; }  // on wires, or not configured yet: the memory goes back to the rest
   // The first tank found is remembered: after a restart next to the lamp of someone else, that one is not taken.
   gw.tank = *cfg.tank ? strtoul(cfg.tank, nullptr, 16) : prefs.getUShort("tank", 0);
   bleIn = xQueueCreate(8, sizeof(mobius::Bytes *));
@@ -81,6 +104,7 @@ void bleBegin() {
 
 // From the loop: what the light should be. Without the time nothing is sent, and the lamp stays on its own schedule.
 void bleTick() {
+  if (!gateway()) return;
   static uint32_t last; const uint32_t now = millis();
   if (now - last < 200) return;
   last = now;
@@ -92,6 +116,8 @@ void bleTick() {
   const bool working = gw.state == mobius::WORKING; const uint16_t tank = gw.tank; const uint8_t missing = gw.missing;
   portEXIT_CRITICAL(&bleMux);
   if (*said) logf("bluetooth: %s", said);
+  const GatewayView v = bleNow();
+  if (mobius::hopeless(v.wanted, silentFor(v), v.worked, mobius::renewMs(cfg.holdMin))) { logf("bluetooth: silent for too long, restarting"); delay(300); ESP.restart(); }
   static bool kept;
   if (kept || !working) return;
   kept = true;
@@ -99,10 +125,9 @@ void bleTick() {
   for (int i = 0; i < cfg.n; i++) if (missing >> i & 1) logf("bluetooth: this lamp has no %s", cfg.light[i].label);
 }
 
-// Not a function: the prototype Arduino writes for it would come before the type.
-const auto bleNow = [] { portENTER_CRITICAL(&bleMux); const GatewayView v = gw; portEXIT_CRITICAL(&bleMux); return v; };
-bool bleFault() { const GatewayView v = bleNow(); return mobius::faulty(v.wanted, v.state, millis() - (v.worked ? v.okAt : v.wantedAt), v.worked, mobius::renewMs(cfg.holdMin)); }
+bool bleFault() { if (!gateway()) return false; const GatewayView v = bleNow(); return mobius::faulty(v.wanted, v.state, silentFor(v), v.worked, mobius::renewMs(cfg.holdMin)); }
 String bleJson() {
+  if (!gateway()) return "";
   const GatewayView v = bleNow(); String missing; char tank[6]; snprintf(tank, sizeof tank, "%04X", v.tank);
   for (int i = 0; i < cfg.n; i++) if (v.missing >> i & 1) missing += String(missing.length() ? ",\"" : "\"") + cfg.light[i].key + "\"";
   return String(",\"ble\":{\"device\":\"") + cfg.bleDevice + "\",\"state\":\"" + mobius::STATES[v.state] + "\",\"fault\":" + tf(bleFault()) + ",\"tank\":\"" + (v.tank ? tank : "") + "\",\"model\":" + v.model + ",\"missing\":[" + missing + "],\"error\":\"" + v.error + "\"}";

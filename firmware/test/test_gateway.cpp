@@ -21,7 +21,7 @@ struct World : Radio {
   std::vector<Seen> search() override { t += 6000; searches++; std::vector<Seen> s; for (Device &d : all) if (d.there && !d.busy) s.push_back({d.id, d.tank, 195, d.rssi}); return s; }
   bool open(uint64_t id) override {
     assert(!on);  // one at a time
-    for (Device &d : all) if (d.id == id) { if (!d.there || d.busy || bad()) { t += 8000; return false; } t += 700; on = &d; d.opened++; linkedAt = t; in.clear(); out.clear(); return true; }
+    for (Device &d : all) if (d.id == id) { if (!d.there || d.busy || bad()) { t += 11000; return false; } t += 2000; on = &d; d.opened++; linkedAt = t; in.clear(); out.clear(); return true; }
     t += 8000; return false;
   }
   bool up() override { return on && on->there; }
@@ -95,6 +95,12 @@ int main() {
     r.go(3600); assert(r.fault() && *r.g.error); r.lampNo(0).there = true; r.go(90); assert(!r.fault() && r.holds()); }
   { Run r; r.lampNo(0).there = false; r.go(30); assert(!r.fault()); r.go(120); assert(r.fault() && !r.g.worked); }
   { Run r; r.set(300); r.go(310); r.lampNo(0).busy = true; r.set(600); r.go(480, [&] { assert(r.holds()); }); r.lampNo(0).busy = false; r.go(80); assert(r.lampNo(0).told[18] == 600); }  // the Mobius app takes the lamp for 8 minutes
+  { Run r; r.set(300); r.go(60); const uint32_t ok = r.g.okAt, renew = renewMs(15);  // a radio that hangs says nothing, not even that it failed
+    assert(r.g.state == WORKING && !faulty(true, WORKING, renew + 60000, true, renew) && faulty(true, WORKING, renew + 121000, true, renew) && !faulty(false, WORKING, 9 * renew, true, renew));
+    assert(!hopeless(true, 15 * 60000, true, renew) && hopeless(true, 26 * 60000, true, renew) && !hopeless(true, 26 * 60000, false, renew) && !hopeless(false, 26 * 60000, true, renew));  // restarts once, not for ever
+    r.go(86400, [&] { assert(!hopeless(true, r.w.now() - r.g.okAt, true, renew) && !r.fault()); }); assert(r.g.okAt != ok); }
+  { Run r; r.go(60); assert(strstr(r.g.found, "model 195") && strstr(r.g.found, "1 16 17 18 19 20 21 22 23 31 32 100 101")); }  // what an unknown model has, for whoever reads the log
+  { Run r; r.lampNo(0).channels.assign(77, 40); r.lampNo(0).channels[0] = 1; r.go(60); assert(r.holds()); assert(strlen(r.g.found) < sizeof r.g.found); }
   { Run r; r.lampNo(0).obeys = false; r.go(300); assert(r.fault() && strstr(r.g.error, "own schedule")); }
   { Run r; r.set(300); r.go(60); r.lampNo(0).id = 9; r.go(600); assert(r.holds() && r.lampNo(0).told[18] == 300 && r.g.state == WORKING); }  // replaced by another of the same tank
 

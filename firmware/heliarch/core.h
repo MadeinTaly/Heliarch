@@ -77,6 +77,7 @@ inline bool pinInUse(const Config &c, int pin) {
   return pin == c.led || pin == c.relay || (c.hasTemp && (pin == c.sda || pin == c.scl));
 }
 inline Config cfg;  // never changes after boot: a new one is saved and applies at the restart
+inline bool gateway() { return *cfg.bleDevice; }  // the profile has a ble_gateway: the light goes over Bluetooth, not to pins
 
 // Linear ramp per channel.
 inline Color lerpStep(const Step &s, float t) {
@@ -175,10 +176,11 @@ static constexpr ChipPins CHIPS[] = {
   {"esp32c3", 21, 6, pinSet({11, 12, 13, 14, 15, 16, 17, 18, 19}), pinSet({2, 8, 9}), 0},
   {"esp32c6", 30, 6, pinSet({12, 13, 24, 25, 26, 27, 28, 29, 30}), pinSet({4, 5, 8, 9, 15}), 0},
 };
-// The image of the Bluetooth gateway calls its chip "esp32-ble": configurations and updates of the two kinds never mix.
+// "esp32-ble" is the complete image, and a profile that needs its Bluetooth. A profile for wires runs on both images.
 inline bool isGateway(const char *chip) { const char *p = strchr(chip, '-'); return p && !strcmp(p, "-ble"); }
 static const char *const BLE_DEVICES[] = {"ecotech-radion"};  // those of ble.json
 inline bool bleKnown(const char *name) { for (const char *d : BLE_DEVICES) if (!strcmp(d, name)) return true; return false; }
+inline bool fits(const char *wanted, const char *image) { const size_t n = strlen(wanted); return !strncmp(image, wanted, n) && (!image[n] || !strcmp(image + n, "-ble")); }
 inline const ChipPins *chipPins(const char *name) {
   const size_t n = isGateway(name) ? strcspn(name, "-") : strlen(name);
   for (const ChipPins &c : CHIPS) if (strlen(c.name) == n && !strncmp(c.name, name, n)) return &c;
@@ -268,7 +270,7 @@ inline const char *settingsError(const Settings &s) {
 inline const char *configError(const Config &c, const char *chip) {
   const ChipPins *p = chipPins(chip);
   if (!p) return "chip: not supported";
-  if (strcmp(c.chip, chip)) return "chip: this configuration is for another chip";
+  if (!fits(c.chip, chip)) return isGateway(c.chip) && !isGateway(chip) ? "chip: ble_gateway needs the image with -ble in its name" : "chip: this configuration is for another chip";
   if (!wordOk(c.id, false, "_-")) return "id: lower case letters, digits, _ and -";
   if (!wordOk(c.host, false, "-")) return "host: lower case letters, digits and -";
   if (!labelOk(c.name) || !labelOk(c.title) || !labelOk(c.maker) || !labelOk(c.ap)) return "name, title, maker, ap: required, without quotes, backslashes or <>";
@@ -281,8 +283,8 @@ inline const char *configError(const Config &c, const char *chip) {
 
   uint64_t used = 0;
   auto taken = [&](int pin) { const bool t = used >> pin & 1; used |= 1ULL << pin; return t; };
-  const bool gateway = isGateway(chip); uint8_t told[256] = {};
-  if (gateway ? !bleKnown(c.bleDevice) : *c.bleDevice != 0) return "ble: a device this gateway knows, and only in its image";
+  const bool gateway = isGateway(c.chip); uint8_t told[256] = {};
+  if (gateway ? !bleKnown(c.bleDevice) : *c.bleDevice != 0) return "ble: a device this gateway knows";
   if (gateway && (c.relay != -1 || c.hasTemp)) return "ble: no relay and no temperature sensor";
   if (!within(c.holdMin, 5, 180)) return "ble: hold_min 5..180";
   if (*c.tank && (!gateway || strlen(c.tank) != 4 || strspn(c.tank, "0123456789ABCDEF") != 4)) return "tank: four hexadecimal digits, only for a Bluetooth gateway";

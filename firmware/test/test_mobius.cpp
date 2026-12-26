@@ -40,6 +40,12 @@ int main() {
     assert(l.sent == hex("02de180700f8004400970100013f01000000010084030000000000000000000000000000000001e80310370011c8001290011300001400001500001637001700001f00002000006400006500009fc1"));
     assert(x.obeys()); }
 
+  // and as captured from a real lamp of the same family, an Aqua Illumination Hydra 64HD: docs/ble-protocol-reference.md of github.com/roygabriel/hydrabridge-esp32 (MIT)
+  assert(decode(hex("02df17460000000f0000850300090101101119171513121e5441"), f) && find(f.payload, CHANNELS) == (Bytes{1, 16, 17, 25, 23, 21, 19, 18, 30}));
+  assert(decode(hex("02df1850000000030000ffff59e6"), f) && f.op == SET && f.id == 0x50 && !f.payload[0]);
+  { Lamp l; Light x(l); x.channels = {1, 16, 17, 25, 23, 21, 19, 18, 30}; x.next = 0x50; assert(x.show([](uint8_t) { return 1000; }, 60));
+    assert(l.sent == hex("02de1850000000380097010001330100000001003c000000000000000000000000000000000001e80310e80311e80319e80317e80315e80313e80312e8031ee803ac80")); }
+
   // damaged messages are not read, wherever the damage is
   const Bytes good = hex(ANSWER_901);
   for (size_t i = 0; i < good.size(); i++) { Bytes b = good; b[i] ^= 0x40; assert(!decode(b, f)); b = good; b.resize(i); assert(!decode(b, f)); }

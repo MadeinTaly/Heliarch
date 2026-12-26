@@ -199,7 +199,7 @@ int main() {
     c.hasTemp = c.hasFan = false; assert(!pinInUse(c, sda));
     c.nButtons = 1; c.buttons[0] = 10; assert(pinInUse(c, 10));
   }
-  {  // the Bluetooth gateway: channels instead of pins, more lights than a C3 has PWM, and never taken for the other kind
+  {  // the Bluetooth gateway: channels instead of pins, more lights than a C3 has PWM, and only in the image that has the radio
     Config c = plain(8, {-1, -1, -1, -1, -1, -1, -1, -1}); strcpy(c.chip, "esp32c3-ble"); strcpy(c.bleDevice, "ecotech-radion"); for (int i = 0; i < 8; i++) c.light[i].ble[0] = 16 + i;
     auto why = [&](const char *chip = "esp32c3-ble") { const char *e = configError(c, chip); return std::string(e ? e : ""); };
     assert(why() == "" && why("esp32c3") != "" && why("esp32-ble") != "");
@@ -208,6 +208,10 @@ int main() {
     c.light[2].pin = 4; assert(why() != ""); c.light[2].pin = -1; c.light[2].ble[0] = 0; assert(why() != ""); c.light[2].ble[0] = 18;
     c.relay = 12; assert(why() != ""); c.relay = -1; for (int m : {4, 181}) { c.holdMin = m; assert(why() != ""); } c.holdMin = 180; assert(why() == ""); strcpy(c.bleDevice, "other"); assert(why() != ""); strcpy(c.bleDevice, "ecotech-radion"); assert(why() == "");
     c.nButtons = 1; c.buttons[0] = 10; assert(why() == "");
+    // the profile decides what the complete image becomes: a lamp on wires runs on it as well
+    Config wires = plain(2, {4, 16}); const std::string bare = wires.chip; assert(!configError(wires, bare.c_str()) && !configError(wires, (bare + "-ble").c_str()) && configError(wires, "esp32s3-ble"));
+    strcpy(wires.bleDevice, "ecotech-radion"); assert(configError(wires, (bare + "-ble").c_str())); *wires.bleDevice = 0; strcat(wires.chip, "-ble"); assert(configError(wires, wires.chip));
+    assert(why("esp32c3").find("-ble") != std::string::npos);
     assert(!chipPins("esp32-other") && !chipPins("esp32c3-") && chipPins("esp32-ble") == chipPins("esp32"));
   }
   refused("Bluetooth", [](Config &c) { c.light[0].ble[0] = 18; });

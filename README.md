@@ -211,7 +211,7 @@ The specification is version 0.1, a draft: expect the contract to change before 
 
 - **In use on real tanks, with images up to 1.8.0:** the author's reef lamp, on an ESP32-C3, and a white strip on an ESP32
   controller [that ran WLED before](references/from-wled.md).
-- **Tested on a computer only:** 1.9.0, the Bluetooth gateway, the ESP32-S3 and every other board. Keep a serial cable at hand.
+- **Tested on a computer only:** 1.9.0 and later, the Bluetooth gateway, the ESP32-S3 and every other board. Keep a serial cable at hand.
 - **Not there yet:** heaters, pumps and the other controls of the specification. The firmware drives lights.
 
 ## Working on the app and the simulator

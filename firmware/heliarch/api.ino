@@ -38,7 +38,7 @@ void apiEffect() {
   JsonDocument d; if (!body(d)) return;
   int id = fxId(d["name"] | ""), in = d["intensity"] | 50, sp = d["speed"] | 50;
   long dur = d["duration_s"] | (id == FX_STORM ? 1200L : 0L);
-  if (GATEWAY) return bad("this lamp cannot do effects");
+  if (gateway()) return bad("this lamp cannot do effects");
   if (id < 0 || id == FX_MOON) return bad("name: clouds|rain|lightning|storm|ripple|fog");
   if (in < 0 || in > 100 || sp < 0 || sp > 100) return bad("intensity/speed 0..100");
   if (dur < 0 || dur > 7 * 86400L) return bad("duration_s 0..604800");
@@ -307,7 +307,7 @@ void apiConfigPost() {
 
 // Only for a configured device.
 void lampRoutes() {
-  server.on("/mini", [] { String p = PAGE; p.replace("%TITLE%", pageTitle()); p.replace("%KEYS%", keysJson()); p.replace("%FX%", GATEWAY ? " hidden" : ""); server.send(200, "text/html", p); });
+  server.on("/mini", [] { String p = PAGE; p.replace("%TITLE%", pageTitle()); p.replace("%KEYS%", keysJson()); p.replace("%FX%", gateway() ? " hidden" : ""); server.send(200, "text/html", p); });
   // Saved days: opaque JSON for the ESP (the interface manages it), only the size is limited.
   server.on("/api/days", HTTP_GET, [] { sendJson(200, prefs.getString("days", "{\"days\":[]}")); });
   server.on("/api/days", HTTP_POST, [] {

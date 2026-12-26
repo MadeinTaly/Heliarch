@@ -36,12 +36,10 @@
 #define AP_PASS ""
 #endif
 
-#define FW "1.9.0"  // MAJOR.MINOR.PATCH
-#ifdef BLE_GATEWAY  // an image of its own: no pins, the light goes to a lamp over Bluetooth (ble.ino)
-const bool GATEWAY = true;
+#define FW "1.9.1"  // MAJOR.MINOR.PATCH
+#ifdef BLE_GATEWAY  // the complete image, with the radio of ble.ino. Without it the image is small enough to be installed over WLED
 const char *const CHIP = CONFIG_IDF_TARGET "-ble";
 #else
-const bool GATEWAY = false;
 const char *const CHIP = CONFIG_IDF_TARGET;
 #endif
 const char *const DEFAULT_PASS = "heliarch";  // the password until one is given
