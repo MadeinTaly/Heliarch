@@ -62,7 +62,7 @@ export async function planted(k) {
   l.group.add(blades(U, { count: 300, tall: 1.35, wide: 0.055, wet: true, sway: 0.16, colours: [0x5f9a2c, 0x7fb83a, 0x4a8428], place: (i) => spread(i, -W / 2 + 0.15, -0.55, -D / 2 + 0.15, -0.1) }), blades(U, { count: 160, tall: 0.95, wide: 0.07, wet: true, sway: 0.13, colours: [0xa8443a, 0xc0604a, 0x8a3030], place: (i) => spread(i, -0.7, 0.1, -D / 2 + 0.15, -0.35) }),
     blades(U, { count: 1500, tall: 0.12, wide: 0.022, wet: true, sway: 0.02, colours: [0x6fae30, 0x8cc83e, 0x5a9426], place: (i) => spread(i, -W / 2 + 0.1, W / 2 - 0.1, -0.1, D / 2 - 0.1) }));
   const fish = makeFish(U, [{ kind: 'tetra', count: 18, home: [-0.2, 1.05, 0.2], range: [1.2, 0.22, 0.3], pace: 0.9 }], k.chance); l.group.add(fish.group); fish.group.traverse((o) => { o.userData.shade = false; });
-  return { ...l, step: fish.swim };
+  return { ...l, step: fish.swim, touch: fish.touch };
 }
 export async function greenhouse(k) {
   const { U, W, D } = k, bed = (x, z) => 0.34 + 0.02 * Math.sin(x * 6) * Math.cos(z * 5), l = await landscape(k, { set: 'forest', soil: 'litter', height: bed, repeat: 0.8, soilPaint: 'diffuseColor.rgb = diffuseColor.rgb * vec3(.5, .4, .32);', solids: [],

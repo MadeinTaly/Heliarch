@@ -65,6 +65,6 @@ export async function reef({ U, models, base, W, D, chance }) {
 
   const fish = makeFish(U, reefFish(chance), chance);
   group.add(fish.group); fish.group.traverse((o) => { o.userData.shade = false; });
-  return { group, wet: true, step: fish.swim };
+  return { group, wet: true, step: fish.swim, touch: fish.touch };
 }
 const vec = (c) => `vec3(${hex(c).toArray().map((v) => v.toFixed(3)).join()})`;

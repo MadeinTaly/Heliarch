@@ -8,7 +8,8 @@ export const FISH = [
   kind('copperband', 'Copperband', '#f0a030', 14), kind('foxface', 'Foxface', '#ffcf1a', 16), kind('chromis', 'Chromis', '#5fd0c0', 6, 6), kind('anthias', 'Anthias', '#ff7a90', 8, 5), kind('cardinal', 'Cardinalfish', '#c8c8c0', 6, 3),
   kind('gramma', 'Royal gramma', '#a03cc8', 7), kind('sixline', 'Sixline wrasse', '#b04a80', 7), kind('firefish', 'Firefish', '#f0603c', 7, 2), kind('tetra', 'Neon tetra', '#28b4ff', 4, 12),
   own('Red discus', 'disc', 16, 2, ['#ff6a2c', '#e8431a', '#ffb27a'], { eye: '#ffd23c' }), own('Blue discus', 'disc', 16, 2, ['#5fa8d8', '#3a70b0'], { marks: [{ type: 'bars', color: '#2a4668', count: 7 }] }), own('Angelfish', 'angel', 12, 2, ['#d8d8d0'], { marks: [{ type: 'bars', color: '#20242c', count: 3 }] }),
-  own('Goldfish', 'fancy', 14, 1, ['#ff8a2c', '#f0641c', '#ffd8a8']), own('Corydoras', 'cory', 6, 5, ['#b89a78', '#6a5440'], { level: 'bottom' })
+  own('Goldfish', 'fancy', 14, 1, ['#ff8a2c', '#f0641c', '#ffd8a8']), own('Corydoras', 'cory', 6, 5, ['#b89a78', '#6a5440'], { level: 'bottom' }),
+  kind('pigeon', 'Orange discus', '#ff8a26', 16, 2), kind('cobalt', 'Cobalt discus', '#4cb4dc', 16, 2), kind('ruby', 'Ruby discus', '#f2461c', 16, 2), kind('scalare', 'Scalare', '#e8ecee', 13, 2), kind('rummy', 'Rummy-nose tetra', '#e8201c', 5, 10), kind('silver', 'Silver tetra', '#9fb8c8', 5, 10)
 ];
 export const DECOR = [
   ['Live rock', 'live-rock', 34], ['Stone', 'stone', 22], ['Boulder', 'boulder', 26], ['Slab', 'slab', 24], ['Branch', 'branch', 50], ['Log', 'log', 50], ['Grass', 'grass', 40], ['Carpet', 'carpet', 5], ['Broad leaves', 'broadleaf', 24], ['Large leaves', 'leafy', 26], ['Fern', 'fern', 20], ['Pot', 'pot', 16],

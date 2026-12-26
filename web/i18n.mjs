@@ -65,7 +65,7 @@ const IT = {
   'Sixline wrasse': 'Labride sei linee',
   'Firefish': 'Pesce fuoco nano',
   'Neon tetra': 'Neon',
-  'Red discus': 'Discus rosso',
+  'Red discus': 'Discus rosso', 'Orange discus': 'Discus arancio', 'Cobalt discus': 'Discus cobalto', 'Ruby discus': 'Discus rubino', Scalare: 'Scalare', 'Rummy-nose tetra': 'Petitella', 'Silver tetra': 'Tetra argento',
   'Blue discus': 'Discus blu',
   'Angelfish': 'Scalare',
   'Live rock': 'Roccia viva',

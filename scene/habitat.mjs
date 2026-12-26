@@ -10,12 +10,13 @@ import { own } from './own.mjs';
 import { reef } from './reef.mjs';
 
 export { mix };
+export { portrait } from './fish.mjs';
 export const W = 4.4, H = 2.15, D = 1.9, LEVEL = 1.98;
 const BUILD = { none: async () => ({ group: new THREE.Group(), wet: false }), reef, planted, desert, gecko, rainforest, crested, greenhouse };
 // Water by colour: clear, green with algae, or stained by leaves and wood as in the Amazon.
 const WATER = { clear: [0.012, 0.075, 0.17], green: [0.02, 0.1, 0.06], tea: [0.07, 0.036, 0.011] };
 
-export function createHabitat(canvas, { base = 'scene/', still = false, compact = false, chance = Math.random, room: paper = '#0a1230' } = {}) {
+export function createHabitat(canvas, { base = 'scene/', still = false, compact = false, chance = Math.random, inside = false, drift = false, room: paper = '#0a1230' } = {}) {
   const ROOM = new THREE.Color(paper), stand = { value: new THREE.Color() }, back = { value: new THREE.Vector4() };
   const U = uniforms(), net = causticNet(U), renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' });
   renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.3;
@@ -65,7 +66,7 @@ export function createHabitat(canvas, { base = 'scene/', still = false, compact 
     gl_FragColor = vec4(c, a);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
-    }`, ...o }), clear = pane({ transparent: true, depthWrite: false, side: THREE.DoubleSide });
+    }`, ...o }), clear = pane({ transparent: true, depthWrite: false, side: THREE.DoubleSide }), solid = pane({ side: THREE.DoubleSide });
   const panes = [mesh(new THREE.PlaneGeometry(W, LEVEL), pane({}), 0, LEVEL / 2, -D / 2 + 0.004), ...[-1, 1].map((k) => { const m = mesh(new THREE.PlaneGeometry(D, LEVEL), clear, k * (W / 2 - 0.004), LEVEL / 2, 0); m.rotation.y = Math.PI / 2; return m; })];
 
   // Water: the surface seen from below, shafts of light, specks that give it depth.
@@ -137,7 +138,7 @@ export function createHabitat(canvas, { base = 'scene/', still = false, compact 
     if (next !== name) return; // another habitat was chosen while this one loaded
     if (life) { scene.remove(life.group); life.group.traverse((o) => { if (o.isInstancedMesh) o.dispose(); o.geometry?.dispose(); for (const m of [o.material].flat()) { m?.map?.dispose(); m?.dispose?.(); } }); }
     life = set; stand.value.set(set.stand ?? '#eceef6'); back.value.set(...new THREE.Color(set.back ?? '#000000').toArray(), set.back ? 1 : 0); scene.add(life.group); life.group.traverse((o) => { if (o.isMesh && o.userData.shade !== false) o.castShadow = o.receiveShadow = true; });
-    cabinet.visible = name !== 'none'; water.visible = life.wet; air.visible = !life.wet && cabinet.visible; dome.visible = heat.visible = ['desert', 'gecko'].includes(name); for (const p of panes) p.visible = life.wet; U.uBox.value.set(W / 2, H / 2, D / 2); renderer.shadowMap.needsUpdate = true; dirty = true; seenState = ''; if (state) set3(state);
+    cabinet.visible = name !== 'none'; water.visible = life.wet; air.visible = !life.wet && cabinet.visible; dome.visible = heat.visible = ['desert', 'gecko'].includes(name); for (const p of panes) p.visible = life.wet; U.uBox.value.set(W / 2, H / 2, D / 2); renderer.shadowMap.needsUpdate = true; dirty = true; seenState = ''; if (state) set3(state); frame(); mark();
   }
 
   const tint = new THREE.Color(), pure = new THREE.Color();
@@ -161,18 +162,49 @@ export function createHabitat(canvas, { base = 'scene/', still = false, compact 
 
   // `right`: the strip on the right that something else covers, so the tank stays centred in what is left.
   function resize(right = 0) { cover = right; fit(); }
+  // Seen from inside: the water fills the screen and the eye slides along it. A terrarium has no such view.
+  const LENS = Math.tan((36 * Math.PI) / 360); let within = false, slack = 0, pan = 0, page = null, clock = 0;
+  function frame() {
+    const now = inside && Boolean(life?.wet); if (now !== within) { within = now; orbit.enabled = !now; camera.fov = now ? 36 : 27; if (!now) { camera.up.set(0, 1, 0); orbit.target.copy(aim); camera.position.set(-1.1, aim.y + 0.42, 10); } }
+    cabinet.visible = name !== 'none' && !within; lamp.visible = halo.visible = leds.length > 0 && !within; panes[1].material = panes[2].material = within ? solid : clear; fit();
+  }
+  function glide(time) {
+    const dt = Math.min(Math.max(time - clock, 0), 0.1), to = page === null ? Math.sin(time * 0.045) : (page * 2 - 1) * 0.85 + Math.sin(time * 0.12) * 0.1; clock = time;
+    pan += (to - pan) * (1 - Math.exp(-dt * 2.5)); camera.position.set(pan * slack, camera.position.y, camera.position.z); camera.position.y = 1.06 + (still ? 0 : Math.sin(time * 0.17) * 0.025); camera.rotation.set(0, 0, 0);
+  }
+  // Fingers: what is under a point of the page, and moving it.
+  const ray = new THREE.Raycaster(), flat = new THREE.Plane(new THREE.Vector3(0, 0, 1), -0.15), outline = new THREE.Box3Helper(new THREE.Box3(), 0xffc46a); let chosen = -1; outline.visible = false; scene.add(outline);
+  const point = (x, y) => { const r = canvas.getBoundingClientRect(); camera.updateMatrixWorld(); ray.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, 1 - ((y - r.top) / r.height) * 2), camera); return ray; };
+  const parts = (i) => life?.group.children.filter((m) => m.userData.decor === i) ?? [];
+  function mark() { outline.box.makeEmpty(); for (const m of parts(chosen)) outline.box.expandByObject(m, true); outline.visible = !outline.box.isEmpty(); dirty = true; }
+  function touch(x, y) { const spot = point(x, y).ray.intersectPlane(flat, new THREE.Vector3()); return spot && Math.abs(spot.x) < W / 2 && spot.y > 0 && spot.y < H ? life?.touch?.(ray.ray, spot) ?? null : null; }
+  function pick(x, y) { return point(x, y).intersectObjects(life?.group.children.filter((m) => m.userData.decor !== undefined) ?? [], false)[0]?.object.userData.decor ?? -1; }
+  // `at` is a place of the tank, -1 to 1; the answer is where the thing went, after as many pixels.
+  function move(i, at, dx, dy) {
+    const half = [W / 2 - 0.12, D / 2 - 0.12], per = (2 * Math.tan((camera.fov * Math.PI) / 360) * (camera.position.z - at[1] * half[1])) / canvas.clientHeight, near = (v) => Math.round(THREE.MathUtils.clamp(v, -1, 1) * 100) / 100;
+    const to = [near(at[0] + (dx * per) / half[0]), near(at[1] + (dy * per * 3) / half[1])];
+    for (const m of parts(i)) { m.userData.home ??= m.position.clone(); m.position.set(m.userData.home.x + (to[0] - at[0]) * half[0], m.userData.home.y, m.userData.home.z + (to[1] - at[1]) * half[1]); m.updateMatrixWorld(); }
+    renderer.shadowMap.needsUpdate = true; mark(); return to;
+  }
   function fit() {
     const right = cover;
     const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
     dirty = true; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.6) * scale); renderer.setSize(w, h, false); camera.aspect = (w - right) / h; camera.setViewOffset(w - right, h, 0, 0, w, h);
+    if (within) {
+      const front = Math.min(1.7, (W - 0.3) / camera.aspect); slack = Math.max(0, (W - front * camera.aspect) / 2 - 0.12); // the glass in front is the frame: no corner of the room can be seen
+      camera.position.z = D / 2 + front / 2 / LENS; camera.updateProjectionMatrix(); return;
+    }
     // Step back until the tank fits both ways, with the lamp unless the view is compact.
     const half = Math.tan((camera.fov * Math.PI) / 360), away = Math.max((compact ? 2.5 : 3.55) / 2 / half, (W + 0.55) / 2 / (half * camera.aspect)) + D / 2;
     camera.position.sub(orbit.target).setLength(away).add(orbit.target); camera.updateProjectionMatrix();
   }
   return {
-    setLamps(lamps) { setLamps(lamps); seenState = ''; if (state) set3(state); }, setHabitat, resize, set: set3,
+    setLamps(lamps) { setLamps(lamps); frame(); seenState = ''; if (state) set3(state); }, setHabitat, resize, set: set3, touch, pick, move,
+    choose(i) { chosen = i; mark(); }, setInside(on) { inside = on; frame(); }, turning(on) { orbit.enabled = on && !within; },
+    // Where the home screen of a phone has been swiped to, 0 to 1; null lets the eye wander.
+    look(x) { page = x; },
     render(time) {
-      orbit.update();
+      if (within) { if (!still || dirty) glide(time); } else { orbit.autoRotate = drift && !still; orbit.autoRotateSpeed = 0.5 * Math.cos(time * 0.13); orbit.update(); }
       const now = performance.now(); if (now < rest || (still && !dirty)) return;
       // A slow device gets fewer pixels, then fewer frames: the page around must stay quick. Pauses we chose do not count.
       if (!still) {
