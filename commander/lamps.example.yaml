@@ -8,3 +8,4 @@ lamps:
   - {id: kessil, name: Kessil AP700, driver: kessil, address: 192.168.1.53}
   - {id: reefled, name: ReefLED, driver: reefled, address: 192.168.1.54}
   - {id: ai, name: AI Prime HD, driver: ai-hd, address: 192.168.1.55}
+  - {id: radion, name: Radion, driver: ecotech-radion, address: usb/405F}   # Bluetooth adapter / Mobius tank

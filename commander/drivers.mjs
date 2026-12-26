@@ -6,6 +6,7 @@
 //     frame(values)         from the levels of the day, 0-100 per channel, to what the lamp wants; sends nothing
 //     send(address, frame, memory)   memory is an object kept for that lamp
 //     test(address)         reads only, says what answered
+//     bluetooth, without    for a lamp behind a Bluetooth adapter: the RegExp of its addresses (adapter.mjs), and what it cannot do
 //     find: { port, name(address) }   optional, for the search: GET or an equally harmless question
 //   })
 import { readdirSync } from 'node:fs';

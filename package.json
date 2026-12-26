@@ -18,7 +18,8 @@
     "site": "node web/build.mjs",
     "device": "npm run -s site && node tools/serve.mjs",
     "commander": "npm run -s site && node commander/commander.mjs",
-    "discover": "node commander/discover.mjs"
+    "discover": "node commander/discover.mjs",
+    "bluetooth": "node commander/bluetooth.mjs"
   },
   "devDependencies": {
     "ajv": "^8.17.1",

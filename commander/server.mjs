@@ -11,10 +11,10 @@ import { proxy } from './proxy.mjs';
 const HOME = new BlockList();
 for (const [net, bits] of [['10.0.0.0', 8], ['172.16.0.0', 12], ['192.168.0.0', 16], ['169.254.0.0', 16]]) HOME.addSubnet(net, bits);
 const PAGE = { '/commander.svg': ['commander.svg', 'image/svg+xml'], '/': ['index.html', 'text/html; charset=utf-8'], '/shell.js': ['shell.js', 'text/javascript'], '/shell.css': ['shell.css', 'text/css'] };
-const oops = (status, message) => Object.assign(new Error(message), { status });
+const oops = (status, message, args) => Object.assign(new Error(message), { status, args });
 
 export function createCommander({ dir, imported = [], hosts = [], home = HOME, now, log = console.log }) {
-  const TYPES = [{ id: 'heliarch', label: 'ESP32 with Heliarch', it: 'ESP32 con Heliarch' }, ...Object.entries(DRIVERS).map(([id, { label, it, art }]) => ({ id, label, it, art }))];
+  const TYPES = [{ id: 'heliarch', label: 'ESP32 with Heliarch', it: 'ESP32 con Heliarch' }, ...Object.entries(DRIVERS).map(([id, { label, it, art, bluetooth }]) => ({ id, label, it, art, bluetooth: Boolean(bluetooth) }))];
   const listFile = `${dir}/_lamps.json`, dayFile = (id) => `${dir}/${id}.json`, lamps = new Map();
   mkdirSync(dir, { recursive: true });
   // Written aside and renamed: a power cut never leaves half a file.
@@ -48,10 +48,16 @@ export function createCommander({ dir, imported = [], hosts = [], home = HOME, n
   const shown = (x) => ({ id: x.config.id, name: x.config.name, driver: x.config.driver, address: x.config.address, state: x.lamp?.status() ?? x.state, error: x.error });
 
   const nameOf = (v) => { const name = typeof v === 'string' ? v.trim() : ''; if (!name || name.length > 40) throw oops(400, 'Give it a name of up to 40 characters.'); return name; };
-  function addressOf(v, but) {
-    const address = typeof v === 'string' ? v.trim() : '', [ip, port, more] = address.split(':');
+  function addressOf(v, driver, but) {
+    const whole = typeof v === 'string' ? v.trim() : '', place = DRIVERS[driver]?.bluetooth, parts = place && whole.match(place);
+    if (place && !parts) throw oops(400, 'Write usb for the adapter of this computer, or the address of another one, then the tank: usb/405F.');
+    const address = parts ? [parts[1].toLowerCase(), parts[2]?.toUpperCase()].filter(Boolean).join('/') : whole, [ip, port, more] = (parts ? parts[1] : whole).split(':');
+    if (parts && ip.toLowerCase() === 'usb') return free(address, but);
     if (!isIPv4(ip) || more !== undefined || (port !== undefined && !(/^\d{1,5}$/.test(port) && port > 0 && port < 65536))) throw oops(400, 'Write the address as four numbers, for example 192.168.1.50.');
     if (!home.check(ip)) throw oops(400, 'Only addresses of the home network are accepted.');
+    return free(address, but);
+  }
+  function free(address, but) {
     if ([...lamps.values()].some((x) => x.config.id !== but && x.config.address === address)) throw oops(409, 'Another lamp already has this address.');
     return address;
   }
@@ -62,12 +68,12 @@ export function createCommander({ dir, imported = [], hosts = [], home = HOME, n
   const api = {
     'GET lamps': () => { for (const x of lamps.values()) if (x.config.driver === 'heliarch') look(x); return { types: TYPES, lamps: [...lamps.values()].map(shown) }; },
     'POST lamps': ({ name, driver, address }) => {
-      const config = { id: `l${randomBytes(4).toString('hex')}`, name: nameOf(name), driver: typeOf(driver), address: addressOf(address) };
+      const config = { id: `l${randomBytes(4).toString('hex')}`, name: nameOf(name), driver: typeOf(driver), address: addressOf(address, driver) };
       keep([...configs(), config]); mount(config);
       return { id: config.id };
     },
     'PUT lamps': ({ name, address }, id) => {
-      const x = find(id), next = { ...x.config, name: nameOf(name), address: address === x.config.address ? address : addressOf(address, id) }, moved = next.address !== x.config.address;
+      const x = find(id), next = { ...x.config, name: nameOf(name), address: address === x.config.address ? address : addressOf(address, x.config.driver, id) }, moved = next.address !== x.config.address;
       keep(configs().map((c) => (c.id === id ? next : c)));
       // Restarted only for a new address: a new name must not lose the levels set by hand.
       if (moved) { const order = configs().map((c) => (c.id === id ? next : c)); unmount(id); mount(next); const all = new Map(lamps); lamps.clear(); for (const c of order) lamps.set(c.id, all.get(c.id)); } else Object.assign(x.config, next);
@@ -78,13 +84,13 @@ export function createCommander({ dir, imported = [], hosts = [], home = HOME, n
     'POST test': async ({ driver, address }) => {
       const known = [...lamps.values()].find((x) => x.lamp && x.config.address === address?.trim?.() && x.config.driver === driver);
       if (known) { if (known.lamp.status() === 'offline') throw oops(502, 'It does not answer.'); return { found: known.config.name }; }
-      typeOf(driver); const at = addressOf(address, [...lamps.values()].find((x) => x.config.address === address?.trim?.())?.config.id);
+      typeOf(driver); const at = addressOf(address, driver, [...lamps.values()].find((x) => x.config.address === address?.trim?.())?.config.id);
       try {
         if (driver !== 'heliarch') return { found: await DRIVERS[driver].test(at) };
         const s = await esp(at);
         return s.configured === false ? { found: `Heliarch ${s.fw}`, warning: 'It has no configuration yet.' } : { found: `Heliarch ${s.fw}` };
       } catch (e) { // a whole sentence comes from the driver, the rest from the network
-        throw oops(502, !e.code && /^[A-Z].*\.$/.test(e.message) ? e.message : 'It does not answer.');
+        throw oops(502, !e.code && /^[A-Z].*\.$/.test(e.message) ? e.message : 'It does not answer.', e.args);
       }
     }
   };
@@ -121,7 +127,7 @@ export function createCommander({ dir, imported = [], hosts = [], home = HOME, n
       if (req.method === 'GET' && PAGE[pathname]) return res.writeHead(200, { 'Content-Type': PAGE[pathname][1] }).end(await readFile(new URL(`../dist/commander/${PAGE[pathname][0]}`, import.meta.url)));
       if (req.method === 'GET' && /^\/(fonts\/[\w-]+\.woff2|[\w-]+\.(svg|png))$/.test(pathname)) return await appServer(null)(req, res);
       throw oops(404, 'not found');
-    } catch (e) { if (res.headersSent) res.destroy(); else json(e.status ?? 500, { error: e.message }); }
+    } catch (e) { if (res.headersSent) res.destroy(); else json(e.status ?? 500, { error: e.message, args: e.args }); }
   }
 
   const list = read(listFile);

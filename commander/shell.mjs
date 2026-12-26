@@ -26,7 +26,7 @@ const recall = { get: () => { try { return localStorage.getItem('lamp'); } catch
 
 async function ask(method, path, body) {
   const r = await fetch(path, method === 'GET' ? {} : { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) }), data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.error ?? `HTTP ${r.status}`);
+  if (!r.ok) throw Object.assign(new Error(data.error ?? `HTTP ${r.status}`), { args: data.args ?? [] });
   return data;
 }
 
@@ -81,10 +81,10 @@ function edit(lamp) {
   const said = el('p', { className: 'said' }), field = (label, input) => el('label', {}, t(label), input); said.setAttribute('role', 'status');
   const type = el('select', { disabled: Boolean(lamp) }, ...types.map((x) => el('option', { value: x.id, textContent: labelOf(x) }))), name = el('input', { required: true, maxLength: 40, value: lamp?.name ?? '', autocomplete: 'off' });
   const address = el('input', { required: true, value: lamp?.address ?? '', placeholder: '192.168.1.50', autocomplete: 'off', spellcheck: false }), warn = el('p', { className: 'hint' });
-  const form = el('form'), box = el('dialog', { ariaLabel: lamp ? t('Edit {0}', lamp.name) : t('Add a lamp') }, form), tell = () => { warn.textContent = t(type.value === 'heliarch' ? 'It keeps its own day: Commander only opens it.' : 'As soon as it is added, Commander takes over its light and starts a gentle default day.'); };
+  const form = el('form'), box = el('dialog', { ariaLabel: lamp ? t('Edit {0}', lamp.name) : t('Add a lamp') }, form), tell = () => { const near = typeOf(type.value).bluetooth; address.placeholder = near ? 'usb/405F' : '192.168.1.50'; warn.textContent = [...(near ? [t('The adapter of this computer is usb; for one on another computer, its address. Test the connection to find the tank.')] : []), t(type.value === 'heliarch' ? 'It keeps its own day: Commander only opens it.' : 'As soon as it is added, Commander takes over its light and starts a gentle default day.')].join(' '); };
   if (lamp) type.value = lamp.driver;
   type.onchange = tell; tell();
-  const work = async (button, job) => { button.disabled = true; said.textContent = t('One moment'); try { await job(); } catch (e) { said.textContent = t(e.message); } finally { button.disabled = false; } };
+  const work = async (button, job) => { button.disabled = true; said.textContent = t('One moment'); try { await job(); } catch (e) { said.textContent = t(e.message, ...(e.args ?? [])); } finally { button.disabled = false; } };
   const test = el('button', { type: 'button', textContent: t('Test the connection'), onclick: () => work(test, async () => { const r = await ask('POST', '/api/test', { driver: type.value, address: address.value }); said.textContent = `${t('Found: {0}.', r.found)} ${r.warning ? t(r.warning) : ''}`; }) });
   const save = el('button', { className: 'main', textContent: t(lamp ? 'Save' : 'Add') }), body = () => ({ name: name.value, driver: type.value, address: address.value });
   form.onsubmit = (e) => { e.preventDefault(); work(save, async () => {

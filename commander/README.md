@@ -18,6 +18,7 @@ These are simulated lamps.
 | WLED, colour strip | WLED on an RGB strip | in Commander | no |
 | Xaqua, original firmware | Xaqua Utopya, Smart Connector | in Commander | its commands, for months, by an earlier program; the day run by Commander, no |
 | Kessil AP700 | Kessil AP700 | in Commander | **no, experimental** |
+| EcoTech Radion | the Radions of a Mobius tank, [over Bluetooth](#bluetooth-lamps) | in Commander | **no, experimental** |
 | Red Sea ReefLED | RSLED50, 90, 160 and 60, 115, 170 | in Commander | **no, experimental** |
 | AI Prime HD, Hydra HD | AI Prime HD, Hydra 26 HD, Hydra 52 HD, with the Wi-Fi firmware of the myAI app | in Commander | **no, experimental** |
 
@@ -28,7 +29,7 @@ The app is the same one the ESP32 devices use, not a copy: a change to it reache
 
 **On a lamp without Heliarch the experience is limited, because commands are translated for it.** The app says so. And **when the
 day runs in Commander, it stops with Commander**: if the computer is off, or the network is down, the lamp stays at the last level
-it received. A lamp with the Heliarch firmware does not have this limit.
+it received, except those over Bluetooth. A lamp with the Heliarch firmware does not have this limit.
 
 ## Start
 
@@ -60,6 +61,31 @@ find and add them.
 
 **There is no login: whoever is on your network can change the light. Never expose it to the internet without one in front.**
 It refuses requests that come from other sites, and addresses outside the home network.
+
+## Bluetooth lamps
+
+Some lamps speak only Bluetooth. There are two ways to them, choose one:
+
+- an ESP32 near the lamp, as a [Bluetooth gateway](../firmware/README.md#bluetooth-gateway): it runs the day by itself, and Commander only opens it, like any ESP32 with Heliarch;
+- **a Bluetooth adapter**, for example a USB one: Commander runs the day and speaks to the lamp through it. It can be in the computer of Commander or in another one, near the lamp.
+
+For the adapter, on the computer that has it, install the library once: `npm install --no-save @stoprocent/noble`. On Linux it needs direct access to the
+adapter, that is root or the capabilities `NET_RAW` and `NET_ADMIN`: better an adapter only for this. Then add the lamp, type **EcoTech Radion**, with this address:
+
+| Where the adapter is | Address |
+|---|---|
+| in the computer of Commander | `usb/405F`. Commander starts what is needed by itself |
+| in another computer of the house | `192.168.1.20/405F`, after `npm run bluetooth` on that computer, which answers on port 8791 |
+
+`405F` is the Mobius tank. Leave it out and press **Test the connection**: it lists those in range. It is asked on purpose, the only one around could be a neighbour's.
+In Docker the adapter usually stays with the host: run `npm run bluetooth` there, and give its address.
+
+- Close the Mobius app: a lamp accepts one connection at a time.
+- It commands all the lights of that tank of the same model together. No effects. Colours the lamp does not have are named in the app.
+- **If Commander stops, within 15 minutes the lamps go back to the schedule of the Mobius app by themselves.**
+- `npm run bluetooth` has no login, like Commander: it answers only to the home network, and can only list the tanks in range and hold a light.
+
+The protocol is the work of [home-assistant-ecotech-mobius](https://github.com/denov/home-assistant-ecotech-mobius) (AGPL-3.0-or-later). Not affiliated with EcoTech Marine.
 
 ## Your lamp was abandoned by its maker?
 
