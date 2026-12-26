@@ -36,7 +36,7 @@
 #define AP_PASS ""
 #endif
 
-#define FW "1.8.0"  // MAJOR.MINOR.PATCH
+#define FW "1.9.0"  // MAJOR.MINOR.PATCH
 #ifdef BLE_GATEWAY  // an image of its own: no pins, the light goes to a lamp over Bluetooth (ble.ino)
 const bool GATEWAY = true;
 const char *const CHIP = CONFIG_IDF_TARGET "-ble";

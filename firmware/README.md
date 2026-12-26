@@ -107,7 +107,8 @@ channels:
 
 The devices and their colours are in [ble.json](../ble.json). It takes an ESP32, S3 or C3, with its USB power and nothing else, a few metres from the lamp.
 
-1. Flash the image that ends in `-ble`. Until a release has it, build it, after `arduino-cli lib install NimBLE-Arduino@2.6.1`:
+1. Flash the image that ends in `-ble`, from the [releases](https://github.com/MadeinTaly/Heliarch/releases), for your chip. Or build it, after
+   `arduino-cli lib install NimBLE-Arduino@2.6.1`:
    ```
    arduino-cli compile --fqbn esp32:esp32:esp32:FlashMode=dio,PartitionScheme=min_spiffs --build-property compiler.cpp.extra_flags=-DBLE_GATEWAY --output-dir build firmware/heliarch
    ```
