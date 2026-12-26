@@ -161,21 +161,25 @@ export async function start(root, request, speak = (l) => { setLang(l); location
     updates.push((s) => { const { rgb } = mix(lamps, s.fields); glow.style.setProperty('--light', lamps.length ? css(rgb.map((v, i) => v * 0.85 + [0.004, 0.01, 0.05][i])) : 'rgb(60 74 140)'); });
     return [glow, el('div', { className: 'shade' })];
   }
-  // The habitat in 3D, under the light and the effect of this moment. It loads only when this page is open.
+  // The habitat in 3D, under the light and the effect of this moment. It loads the first time this page opens, then waits, still, for the next.
+  let kept = null;
   function habitat() {
-    const canvas = el('canvas', { role: 'img', ariaLabel: t('Live preview'), title: t('Touch a fish, or the surface to feed them') }), look = el('button', { className: 'look' }), ready = lookButton(look, t), box = el('div', { className: 'habitat' }, canvas, look), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const tank = tankOf(), room = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(), key = JSON.stringify([tank, room]);
+    if (kept?.key === key) return kept.box;
+    const canvas = el('canvas', { role: 'img', ariaLabel: t('Live preview'), title: t('Touch a fish, or the surface to feed them') }), look = el('button', { className: 'look' }), ready = lookButton(look, t), box = el('div', { className: 'habitat' }, canvas, look), still = matchMedia('(prefers-reduced-motion: reduce)').matches, mine = kept = { key, box };
+    canvas.addEventListener('webglcontextlost', () => { mine.key = null; }); // the next visit builds it again
     import(`${scenes}habitat.js`).then(({ createHabitat }) => {
-      if (!box.isConnected) return;
-      const view = createHabitat(canvas, { base: scenes, still, compact: true, lively: true, room: getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() }), size = new ResizeObserver(() => view.resize()); let last = 0;
-      view.setLamps(lamps); view.setHabitat(tankOf()).then(() => ready(view)).catch(() => { box.hidden = true; }); size.observe(canvas);
+      if (kept !== mine) return;
+      const view = createHabitat(canvas, { base: scenes, still, compact: true, lively: true, room }), size = new ResizeObserver(() => { if (box.isConnected) view.resize(); }); let last = 0;
+      view.setLamps(lamps); view.setHabitat(tank).then(() => ready(view)).catch(() => { mine.key = null; box.hidden = true; }); size.observe(canvas);
       const draw = (now) => {
-        if (!box.isConnected || box.hidden) { size.disconnect(); view.dispose(); return; }
+        if (kept !== mine || box.hidden) { size.disconnect(); view.dispose(); return; }
         requestAnimationFrame(draw);
-        if (document.hidden || now - last < 32) return;
+        if (!box.isConnected || document.hidden || now - last < 32) return;
         last = now; view.set(habitatState(outputs, state?.fields ?? {}, { flashes: effects.includes('lightning') })); view.render(now / 1000);
       };
       requestAnimationFrame(draw);
-    }).catch(() => { box.hidden = true; });
+    }).catch(() => { mine.key = null; box.hidden = true; });
     return box;
   }
   function tankStudio() {
