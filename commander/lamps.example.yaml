@@ -6,3 +6,5 @@ lamps:
   - {id: colours, name: Colour strip, driver: wled-rgb, address: 192.168.1.51}
   - {id: xaqua, name: Xaqua, driver: xaqua, address: 192.168.1.52}
   - {id: kessil, name: Kessil AP700, driver: kessil, address: 192.168.1.53}
+  - {id: reefled, name: ReefLED, driver: reefled, address: 192.168.1.54}
+  - {id: ai, name: AI Prime HD, driver: ai-hd, address: 192.168.1.55}

@@ -160,3 +160,57 @@ test('one file is all a type of lamp needs', async (t) => {
   for (const x of types) assert.ok(x.label && x.it && (x.art || x.id === 'heliarch'), x.id);
   for (const f of ['shell.mjs', 'server.mjs', 'lamp.mjs', 'discover.mjs']) assert.doesNotMatch(readFileSync(new URL(`../commander/${f}`, import.meta.url), 'utf8'), /wled|xaqua|kessil/i, `${f} names a brand`);
 });
+
+// A lamp that answers as described: `reply` gives the JSON for a method and path, or nothing for a 404.
+async function fake(t, reply) {
+  const got = [], s = createServer(async (req, res) => { let b = ''; for await (const x of req) b += x; got.push([req.method, req.url, b && JSON.parse(b)]); const a = reply(req.method, req.url, b && JSON.parse(b)); res.writeHead(a ? 200 : 404).end(JSON.stringify(a ?? {})); });
+  t.after(() => { s.close(); s.closeAllConnections(); });
+  return { got, address: await listen(s) };
+}
+test('Xaqua: the first connection after a pause may be dropped, the second is not', async (t) => {
+  let n = 0, got = '';
+  const s = tcp((k) => { k.on('error', () => {}); if (!n++) return k.destroy(); k.on('data', (b) => { got += b; if (/\}\}$/.test(got)) k.end('HTTP/1.1 200 OK\nContent-Length: 2\n\n{}'); }); }); t.after(() => s.close());
+  await DRIVERS.xaqua.send(await listen(s), DRIVERS.xaqua.frame({ amber: 1, blue: 2, white: 3 }));
+  assert.equal(n, 2); assert.match(got, /"Amber":1,"Blue":2,"White":3,"Power":100/);
+  n = -9; const dead = tcp((k) => { n++; k.on('error', () => {}); k.destroy(); }); t.after(() => dead.close());
+  await assert.rejects(DRIVERS.xaqua.send(await listen(dead), {})); assert.equal(n, -7, 'two attempts, not more');
+});
+test('ReefLED: the first generation takes white and blue, the second temperature and intensity', async (t) => {
+  const { frame, send, test: ask } = DRIVERS.reefled, levels = { white: 16.4, blue: 22, moon: 3 };
+  for (const [model, body] of [['RSLED90', { white: 16, blue: 22, moon: 3 }], ['RSLED115', { kelvin: 14500, intensity: 22, moon: 3 }]]) {
+    const { got, address } = await fake(t, (m, url) => (url === '/device-info' ? { hw_model: model, name: `${model}-1` } : url === '/manual' && {})), memory = {};
+    assert.equal(await ask(address), `${model}-1`); assert.ok(got.every(([m]) => m === 'GET'));
+    await send(address, frame(levels), memory); await send(address, frame(levels), memory);
+    assert.deepEqual(got.slice(1), [['GET', '/device-info', ''], ['POST', '/manual', body], ['POST', '/manual', body]]);
+  }
+  const g2 = (white, blue) => { const { kelvin, intensity } = frame({ white, blue, moon: 0 }).g2; return [kelvin, intensity]; };
+  assert.deepEqual([g2(100, 0), g2(0, 100), g2(100, 100), g2(0, 0)[1]], [[8000, 100], [23000, 100], [13500, 100], 0]);
+  for (let b = 0; b <= 100; b++) { const [k] = g2(100 - b, b); assert.equal(k % (k < 10000 ? 200 : 500), 0); }
+  const pump = await fake(t, (m, url) => url === '/device-info' && { hw_model: 'RSWAVE45' });
+  await assert.rejects(ask(pump.address), /not a ReefLED/); await assert.rejects(send(pump.address, frame(levels), {}), /not a ReefLED/);
+  assert.ok(pump.got.every(([m]) => m === 'GET'), 'another Red Sea device gets no command');
+});
+test('AI HD: its schedule is stopped only when it runs, and full is never above 100 %', async (t) => {
+  const { frame, send, test: ask, channels } = DRIVERS['ai-hd'], all = (v) => Object.fromEntries(['uv', 'violet', 'royal_blue', 'blue', 'green', 'deep_red', 'white'].map((k) => [k, v]));
+  const lamp = async (more = {}, colours = Object.keys(frame(all(0)))) => { let enable = true; return fake(t, (m, url, b) => ({ '/api/identity': { response_code: 0, product: 'Prime HD', firmware: '2.2.0', parent: '', ...more }, '/api/colors': { ...Object.fromEntries(colours.map((c) => [c, 0])), response_code: more.refuse && m === 'POST' ? 4 : 0 }, '/api/schedule/enable': { enable: m === 'PUT' ? (enable = b.enable) : enable, response_code: 0 } })[url]); };
+  assert.equal(channels.length, 7);
+  assert.deepEqual(frame({ ...all(100), deep_red: 12.34 }), { uv: 1000, violet: 1000, royal: 1000, blue: 1000, green: 1000, deep_red: 123, cool_white: 1000 });
+  const { got, address } = await lamp();
+  assert.equal(await ask(address), 'Prime HD 2.2.0'); assert.ok(got.every(([m]) => m === 'GET')); got.length = 0;
+  await send(address, frame(all(5))); await send(address, frame(all(5)));
+  assert.deepEqual(got.map(([m, url]) => `${m} ${url}`), ['GET /api/schedule/enable', 'PUT /api/schedule/enable', 'POST /api/colors', 'GET /api/schedule/enable', 'POST /api/colors']);
+  assert.deepEqual(got[1][2], { enable: false });
+  await assert.rejects(ask((await lamp({ parent: 'hydra26-1' })).address), /main lamp/);
+  await assert.rejects(ask((await lamp({}, ['white', 'blue'])).address), /other channels/);
+  await assert.rejects(send((await lamp({ refuse: true })).address, frame(all(5))), /refused/);
+});
+test('ReefLED and AI HD are recognised on the network', async (t) => {
+  const at = async (reply) => Number((await fake(t, reply)).address.split(':')[1]), one = async (reply) => (await identify('127.0.0.1', { 80: await at(reply), 8899: 1 })).driver;
+  assert.equal(await one((m, url) => url === '/device-info' && { hw_model: 'RSLED160', name: 'Reef' }), 'reefled');
+  const seven = Object.fromEntries(['uv', 'violet', 'royal', 'blue', 'green', 'deep_red', 'cool_white'].map((c) => [c, 0]));
+  assert.equal(await one((m, url) => ({ '/api/identity': { response_code: 0, product: 'Prime HD', firmware: '2.2.0', parent: '' }, '/api/colors': { ...seven, response_code: 0 } })[url]), 'ai-hd');
+});
+test('every sentence of a driver is translated', () => {
+  const text = readFileSync(new URL('../web/i18n.mjs', import.meta.url), 'utf8');
+  for (const f of ['reefled', 'ai-hd', 'xaqua']) for (const [, said] of readFileSync(new URL(`../commander/drivers/${f}.mjs`, import.meta.url), 'utf8').matchAll(/Error\('([A-Z][^']*\.)'\)/g)) assert.ok(text.includes(`'${said}':`), said);
+});

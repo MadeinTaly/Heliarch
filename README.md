@@ -35,10 +35,12 @@ All components are optional: any number of light channels, or none, with or with
 |---|---|---|
 | **Xaqua Utopya**, with a new controller | ESP32-C3 with the Heliarch firmware, inside the lamp | in use every day over the author's reef |
 | **Your own LED lamp** | ESP32, C3 or S3 with the Heliarch firmware | yes, one PWM pin for each channel: see the [boards](#compatible-boards-and-controllers) |
-| **Xaqua Utopya**, with its original firmware | [Commander](commander/README.md) | experimental, tried on simulated lamps |
+| **Xaqua Utopya**, with its original firmware | [Commander](commander/README.md) | experimental: its commands were used for months on the author's lamp, by an earlier program; the day run by Commander was not |
 | **WLED**, white strips with adjustable temperature | Commander | experimental, tried on simulated lamps |
 | **WLED**, RGB strips | Commander | experimental, tried on simulated lamps |
 | **Kessil AP700** | Commander | experimental, tried on simulated lamps |
+| **Red Sea ReefLED** 50, 90, 160, 60, 115, 170 | Commander | experimental, tried on simulated lamps |
+| **AI Prime HD, Hydra 26 HD, Hydra 52 HD** | Commander | experimental, tried on simulated lamps |
 | **A lamp its maker abandoned** | a small driver for Commander: there is a [guide](skills/heliarch-driver/SKILL.md) | the next one can be yours |
 
 Commander is one page for all the lamps of a house, also those without Heliarch. It is a first experimental version: not over animals yet.

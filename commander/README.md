@@ -16,10 +16,12 @@ These are simulated lamps.
 | ESP32 with Heliarch | an ESP32 with the [Heliarch firmware](../firmware/README.md) | **in the lamp** | an early version, reading only |
 | WLED, adjustable white | WLED on a white strip with adjustable temperature | in Commander | no |
 | WLED, colour strip | WLED on an RGB strip | in Commander | no |
-| Xaqua, original firmware | Xaqua Utopya, Smart Connector | in Commander | no |
+| Xaqua, original firmware | Xaqua Utopya, Smart Connector | in Commander | its commands, for months, by an earlier program; the day run by Commander, no |
 | Kessil AP700 | Kessil AP700 | in Commander | **no, experimental** |
+| Red Sea ReefLED | RSLED50, 90, 160 and 60, 115, 170 | in Commander | **no, experimental** |
+| AI Prime HD, Hydra HD | AI Prime HD, Hydra 26 HD, Hydra 52 HD, with the Wi-Fi firmware of the myAI app | in Commander | **no, experimental** |
 
-**First experimental version: do not use it over animals yet.** It has never controlled a real lamp, only simulated ones. If you try it on a bench, tell how it
+**First experimental version: do not use it over animals yet.** Commander itself has never controlled a real lamp, only simulated ones. If you try it on a bench, tell how it
 went.
 
 The app is the same one the ESP32 devices use, not a copy: a change to it reaches both.
@@ -74,6 +76,9 @@ Made one? Send it: the next person with the same dead lamp only has to choose it
 
 - Channels are those the lamp understands. On WLED with adjustable white and on the AP700 there are two, White and Blue: brightness
   is their sum, up to 100, and the colour their ratio. The white of an AP700 here is the whitest of its blues.
+- On the ReefLED 60, 115 and 170, which take a colour temperature, the strongest of White and Blue is the intensity and their ratio the colour.
+- On the AI lamps 100 is the normal maximum: the "HD" boost of a single colour is not used. Commander turns off the lamp's own schedule: turn it on again if you remove it.
+- A ReefLED stays in manual mode when you remove it: set it to automatic again in its app.
 - No temperature, fan or protections: Commander does not read them from the lamp. Its own protections stay in charge.
 - A level set by hand, and lights turned off by hand, are forgotten when Commander restarts: the day starts again.
 - No acclimation and no lightning.
