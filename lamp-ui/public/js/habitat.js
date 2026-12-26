@@ -17,7 +17,7 @@
     const io = new IntersectionObserver((e) => { seen = e[e.length - 1].isIntersecting; });
     view.setLamps(LAMPS);
     try { await view.setHabitat(chosen); } catch (e) { view.dispose(); throw e; }
-    lookButton(button, (k) => WORDS[k])(view);
+    lookButton?.(button, (k) => WORDS[k])(view);   // manca se il browser ha ancora in cache la scena di prima
     size.observe(canvas); io.observe(canvas);
     requestAnimationFrame(function draw(t) {
       if (!canvas.isConnected) { size.disconnect(); io.disconnect(); view.dispose(); return; }
