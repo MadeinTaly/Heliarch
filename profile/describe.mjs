@@ -1,4 +1,5 @@
 // The descriptor of a device, served at GET /api/device: what it is and every field it exposes.
+import { BLE } from './ble.mjs';
 import { expand } from './read.mjs';
 
 export function describe(source) {
@@ -17,9 +18,10 @@ export function describe(source) {
     ...controls.flatMap((c) => ['low', 'high'].map((k) => ({ id: `${c.id}_${k}`, label: `${c.label}, ${k}`, type: 'number', access: 'rw', role: 'threshold', unit: unitOf(c.sensor), ...c.limits, step: 0.1 }))),
     ...controls.filter((c) => c.night?.low !== undefined).flatMap((c) => ['low', 'high'].map((k) => ({ id: `${c.id}_night_${k}`, label: `${c.label}, night ${k}`, type: 'number', access: 'rw', role: 'threshold', unit: unitOf(c.sensor), ...c.limits, step: 0.1 }))),
     ...protections.map((x) => ({ id: `${x.id}_fault`, label: x.label, type: 'boolean', access: 'r', role: 'fault' })),
+    ...(p.ble_gateway ? [{ id: 'ble_fault', label: 'Lamp not reachable over Bluetooth', type: 'boolean', access: 'r', role: 'fault' }] : []),
     ...(outputs.some((o) => o.max_w) ? [{ id: 'est_power', label: 'Estimated power', type: 'number', access: 'r', role: 'power', unit: 'W' }] : []),
     { id: 'rssi', label: 'Wi-Fi signal', type: 'number', access: 'r', role: 'signal', unit: 'dBm' },
     { id: 'uptime', label: 'Uptime', type: 'number', access: 'r', role: 'duration', unit: 's' }
   ];
-  return { heliarch: p.heliarch, id: p.id, name: p.name, nickname: p.nickname ?? '', kind: p.kind, theme: p.theme ?? '', ...(p.tank && { tank: p.tank }), ...(p.habitat && { habitat: p.habitat }), ...(p.features && { features }), fw: '0.0.0', fields };
+  return { heliarch: p.heliarch, id: p.id, name: p.name, nickname: p.nickname ?? '', kind: p.kind, theme: p.theme ?? '', ...(p.tank && { tank: p.tank }), ...(p.habitat && { habitat: p.habitat }), ...(p.features && { features }), ...(p.ble_gateway && { gateway: { device: BLE[p.ble_gateway.device].name, without: BLE[p.ble_gateway.device].without } }), fw: '0.0.0', fields };
 }

@@ -34,7 +34,7 @@ void setup() {
   if (expCfg.trType >= max(cfg.nTr, 1) || expCfg.accWeeks < 1 || expCfg.accWeeks > 26 || expCfg.accStartPct < 5 || expCfg.accStartPct > 100) { expReset(); logf("invalid saved experimental, reset"); }
   expUpdate();
   const int bits = pwmScale();
-  for (int i = 0; i < cfg.n; i++) { if (!ledcAttach(cfg.light[i].pin, live.pwm_hz, bits)) logf("PWM %s: %d Hz refused", cfg.light[i].key, live.pwm_hz); ledcWrite(cfg.light[i].pin, 0); }
+  if (!GATEWAY) for (int i = 0; i < cfg.n; i++) { if (!ledcAttach(cfg.light[i].pin, live.pwm_hz, bits)) logf("PWM %s: %d Hz refused", cfg.light[i].key, live.pwm_hz); ledcWrite(cfg.light[i].pin, 0); }
   out = Color{};
   loadManual();
   startBlend(BOOT_RAMP_MS);  // ALWAYS from dark: full colour in 1 minute
@@ -149,6 +149,7 @@ void setup() {
   esp_task_wdt_config_t wdt{30000, 0, true};  // loop stuck for 30 s = restart
   esp_task_wdt_reconfigure(&wdt);
   enableLoopWDT();
+  bleBegin();
 }
 
 void loop() {
@@ -156,7 +157,7 @@ void loop() {
   static bool wasUp = false, netStarted = false, firstEmpty = true;
   uint32_t now = millis();
 
-  if (now - lastRender >= 5) { lastRender = now; fxTick(); render(); }
+  if (now - lastRender >= 5) { lastRender = now; fxTick(); render(); bleTick(); }
 
   bool up = WiFi.status() == WL_CONNECTED;
   if (up != wasUp) {

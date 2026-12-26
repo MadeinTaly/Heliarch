@@ -83,6 +83,13 @@ export async function start(root, request, speak = (l) => { setLang(l); location
     if (['lightning', 'storm'].includes(id) && !confirm(t('This effect can flash the lights. Avoid it near people sensitive to flashing light, or animals that startle.'))) return null;
     return write({ effect: id }, minutesOn);
   }
+  // What the lamp behind a gateway does differently, and the colours it turned out not to have.
+  function lacks() {
+    if (!device.gateway) return [];
+    const none = el('p', { className: 'note' });
+    updates.push((s) => { none.textContent = s.missing ? t('This lamp does not have: {0}.', s.missing.map(name).join(', ')) : ''; });
+    return [el('p', { className: 'note', textContent: [t('Commanded over Bluetooth: a change takes a few seconds to arrive.'), ...(device.gateway.without.includes('effects') ? [t('It has no effects.')] : [])].join(' ') }), none];
+  }
   const photo = () => write(Object.fromEntries(dimmers.map((f) => [f.id, f.cct_k ? 90 : f.peak_nm < 500 ? 25 : 40])), 3);
 
   function control(f) {
@@ -207,7 +214,7 @@ export async function start(root, request, speak = (l) => { setLang(l); location
     colour: () => [
       el('h1', { className: 'page', textContent: t(lamps.length ? 'Colour' : 'Outputs') }),
       ...(lamps.length ? [...(tankOf() === 'none' || !has('preview') ? [] : [habitat()]), el('section', { className: 'tank low' }, el('div', {}, ...lamps.map(control)))] : []),
-      back(),
+      back(), ...lacks(),
       ...(effects.length ? [el('section', {}, el('h2', { textContent: t('Effects') }), el('div', { className: 'tiles' }, ...effects.map((e) => tile(e, word(e), '', () => effect(e, 30)))))] : []),
       ...part(t('Other outputs'), others, control)
     ],
@@ -268,7 +275,7 @@ export async function start(root, request, speak = (l) => { setLang(l); location
     },
     device: () => [
       el('h1', { className: 'page', textContent: t(device.name) }),
-      ...part(t('Readings'), readings, vital, 'vitals'), ...part(t('Protections'), faults, vital, 'vitals'), ...part(t('Thresholds'), limits, control), ...part(t('State'), system, vital, 'vitals')
+      ...lacks(), ...part(t('Readings'), readings, vital, 'vitals'), ...part(t('Protections'), faults, vital, 'vitals'), ...part(t('Thresholds'), limits, control), ...part(t('State'), system, vital, 'vitals')
     ],
     options() {
       const choose = el('select', { id: 'lang', ariaLabel: t('Language'), onchange: () => speak(choose.value) }, el('option', { value: 'it', textContent: 'Italiano' }), el('option', { value: 'en', textContent: 'English' }));
@@ -299,7 +306,8 @@ export async function start(root, request, speak = (l) => { setLang(l); location
   function refresh() {
     if (!state) return;
     fault.hidden = !state.faults.length;
-    const alarm = state.faults.map((x) => t(x.id === 'offline' ? '{0}. The light stays as it was.' : '{0}. The device has put its outputs in a safe state.', name(`${x.id}_fault`))).join(' ');
+    const says = { offline: '{0}. The light stays as it was.', ble: '{0}. It goes back to its own schedule by itself. Is its own app open?' };
+    const alarm = state.faults.map((x) => t(says[x.id] ?? '{0}. The device has put its outputs in a safe state.', name(`${x.id}_fault`))).join(' ');
     if (fault.textContent !== alarm) fault.textContent = alarm;
     for (const u of updates) u(state);
   }

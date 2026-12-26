@@ -1,0 +1,42 @@
+# yaml-language-server: $schema=../profile.schema.json
+# An ESP32 as a Bluetooth gateway to an EcoTech Radion of the Mobius app. Nothing is wired: put it near the lamp, on USB power.
+# It needs the firmware image that ends in -ble. EXPERIMENTAL: never tried on a real lamp.
+heliarch: 1
+id: ecotech-radion
+name: EcoTech Radion
+kind: marine
+board: {model: esp32-devkitc}   # or an ESP32-S3 or C3
+
+ble_gateway:
+  device: ecotech-radion
+  hold_min: 15        # if the ESP32 dies, after these minutes the lamp goes back to its own schedule (5 to 180)
+  # tank: "405F"      # needed when more than one Mobius tank is in range, for example a neighbour's: the log lists them
+
+# `ble` is a colour of the lamp, or up to 4 moved together: up to 8 channels. Colours a model lacks are ignored.
+channels:
+  - {ble: uv, color: 400nm, name: UV}
+  - {ble: violet, color: violet}
+  - {ble: royal_blue, color: royal blue}
+  - {ble: blue, color: blue}
+  - {ble: green, color: green}
+  - {ble: red, color: red}
+  - {ble: [cool_white, warm_white], color: white}
+  - {ble: [moonlight, moonlight_white, moonlight_blue], color: 470nm, name: Moon}
+
+schedule:
+  points:
+    - {at: "10:00", name: Sunrise, values: {uv: 5, violet: 5, royal_blue: 10, blue: 10, green: 0, red: 0, white: 0, moon: 0}, ramp_min: 60}
+    - {at: "13:00", name: Daylight, values: {uv: 30, violet: 30, royal_blue: 30, blue: 30, green: 3, red: 3, white: 8, moon: 0}, ramp_min: 120}
+    - {at: "18:00", name: Afternoon, values: {uv: 30, violet: 30, royal_blue: 30, blue: 30, green: 3, red: 3, white: 8, moon: 0}}
+    - {at: "20:30", name: Sunset, values: {uv: 3, violet: 3, royal_blue: 5, blue: 5, green: 0, red: 0, white: 0, moon: 5}, ramp_min: 120}
+    - {at: "22:00", name: Night, values: {uv: 0, violet: 0, royal_blue: 0, blue: 0, green: 0, red: 0, white: 0, moon: 0}, ramp_min: 30}
+cycles:
+  - {id: acclimation, label: Coral acclimation, steps: [{days: 28, from: 40, to: 100}]}
+  - {id: blackout, label: Algae blackout, steps: [{days: 3, from: 0, to: 0}, {days: 7, from: 40, to: 100}]}
+
+# All optional: they can also be set later from the app and the Wi-Fi page.
+# firmware:
+#   mqtt: mqtt://192.168.1.10:1883                                    # Home Assistant finds the lamp by itself
+#   timezone: {rule: "CET-1CEST,M3.5.0,M10.5.0/3", name: Europe/Rome}   # if missing, that of the browser that imports this
+#   password: change-me-please                                        # access point and updates; never publish it
+#   wifi: {ssid: My network, password: my-password}                   # never publish it

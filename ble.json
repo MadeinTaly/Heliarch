@@ -1,0 +1,7 @@
+{
+  "ecotech-radion": {
+    "name": "EcoTech Radion, of the Mobius app",
+    "without": ["effects"],
+    "channels": {"cool_white": 16, "blue": 17, "royal_blue": 18, "green": 19, "red": 20, "uv": 21, "warm_white": 22, "violet": 23, "deep_blue": 24, "deep_red": 25, "neutral_white": 26, "yellow": 27, "amber": 28, "far_red": 29, "moonlight": 30, "moonlight_white": 31, "moonlight_blue": 32, "cyan": 33, "lime": 34}
+  }
+}

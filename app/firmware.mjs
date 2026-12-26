@@ -42,9 +42,9 @@ export async function firmware(ask) {
     }
     for (const o of lights) v[o.id] = s.out[key(o)];
     if (fan) v[fan.id] = s.fan.pct < 0 ? null : s.fan.pct;
-    if (probe) v[probe.id] = s.temp; if (hot) v[`${hot.id}_fault`] = trip;
+    if (probe) v[probe.id] = s.temp; if (hot) v[`${hot.id}_fault`] = trip; if (s.ble) v.ble_fault = s.ble.fault;
     v.est_power = Math.round(p.outputs.reduce((a, o) => a + (o.max_w ?? 0) * ((Number(v[o.id]) || 0) / 100) ** (o.role === 'light' ? look.gamma ?? 1 : 1), 0) * 10) / 10; v.cycle = cycle; v.mode = off ? 'off' : manual ? 'manual' : 'auto';
-    return { id: device.id, fw: s.fw, time, time_ok: s.time_ok, mode: v.mode, fields: Object.fromEntries(device.fields.map((f) => [f.id, v[f.id] ?? null])), manual: manual ? Object.fromEntries(lights.map((o) => [o.id, s.manual_left_s ? time + s.manual_left_s : 0])) : {}, faults: trip ? [{ id: hot.id, since: time, latched: Boolean(s.thermal.lock) }] : [] };
+    return { ...(s.ble?.missing?.length && { missing: lights.filter((o) => s.ble.missing.includes(key(o))).map((o) => o.id) }), id: device.id, fw: s.fw, time, time_ok: s.time_ok, mode: v.mode, fields: Object.fromEntries(device.fields.map((f) => [f.id, v[f.id] ?? null])), manual: manual ? Object.fromEntries(lights.map((o) => [o.id, s.manual_left_s ? time + s.manual_left_s : 0])) : {}, faults: [...(trip ? [{ id: hot.id, since: time, latched: Boolean(s.thermal.lock) }] : []), ...(s.ble?.fault ? [{ id: 'ble', since: time, latched: false }] : [])] };
   }
   async function write({ values, hold_min = 0 }) {
     const color = Object.fromEntries(Object.entries(values).filter(([id]) => id in channel).map(([id, x]) => [channel[id], x]));

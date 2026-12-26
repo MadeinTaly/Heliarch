@@ -2,6 +2,7 @@
 import Ajv from 'ajv';
 import schema from '../profile.schema.json' with { type: 'json' };
 import { describe } from './describe.mjs';
+import { BLE, bleList, can } from './ble.mjs';
 import { BOARDS, CHIPS, expand, resolve } from './read.mjs';
 
 const ajv = new Ajv({ allErrors: true, allowUnionTypes: true }), valid = ajv.compile(schema), drawn = ajv.compile(schema.properties.tank);
@@ -44,8 +45,19 @@ export function check(profile) {
     usePin(x.oe, x.id, { output: true });
     if ([...expanders.filter((y) => y !== x), ...sensors].some((y) => y.address && Number(y.address) === Number(x.address))) err.push(`${x.id}: address ${x.address} is already used`);
   }
+  // A lamp over Bluetooth: no pins, and nothing that needs them moves its light.
+  if (p.ble_gateway) {
+    const { device } = p.ble_gateway, known = BLE[device].channels, told = outputs.filter((o) => o.ble !== undefined).flatMap(bleList);
+    if (['esp8266', 'esp32s2'].includes(p.board.chip)) err.push(`board: ${p.board.chip} has no Bluetooth, the gateway needs it`);
+    if (outputs.some((o) => o.ble === undefined || o.role !== 'light' || o.type !== 'pwm' || o.safe)) err.push('outputs: through the gateway every output is a light of the lamp, with ble instead of pin, off when safe');
+    for (const c of told) if (!Object.hasOwn(known, c)) err.push(`ble: ${device} has no "${c}", use ${Object.keys(known).join(', ')}`);
+    if (new Set(told).size !== told.length) err.push('ble: the same colour is in two channels');
+    if (p.lamp || outputs.some((o) => ['freq_hz', 'gamma', 'max_duty', 'min_duty'].some((k) => o[k] !== undefined))) err.push('lamp: a lamp over Bluetooth has its own LED drivers, leave out frequency, curve and relay');
+    if (effects?.length && !can(p, 'effects')) err.push(`effects: ${device} cannot do them, leave them out`);
+  } else if (outputs.some((o) => o.ble !== undefined)) err.push('ble: say which lamp, in ble_gateway.device');
   for (const o of outputs) {
     checkValue(o.id, o.safe, `${o.id}.safe`);
+    if (o.ble !== undefined) continue;
     if (o.pin !== undefined) {
       usePin(o.pin, o.id, { output: true });
       // GPIO16 is high while an esp8266 boots.

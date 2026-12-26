@@ -66,7 +66,7 @@ export function createDevice(source, { now = () => new Date(), day = () => null 
   }
 
   function state() {
-    const v = values(), all = { ...set, ...thresholds, ...v, rssi: -58, uptime: Math.floor((Date.now() - started) / 1000) };
+    const v = values(), all = { ...set, ...thresholds, ...v, rssi: -58, ble_fault: false, uptime: Math.floor((Date.now() - started) / 1000) };
     all.est_power = Math.round(outputs.reduce((a, o) => a + (o.max_w ?? 0) * (v[o.id] === true ? 1 : Number(v[o.id]) / 100), 0) * 10) / 10;
     return {
       id: device.id, fw: device.fw, time: Math.floor(now() / 1000), time_ok: true, mode: set.mode,

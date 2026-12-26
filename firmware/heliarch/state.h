@@ -37,7 +37,14 @@
 #endif
 
 #define FW "1.8.0"  // MAJOR.MINOR.PATCH
-const char *const CHIP = CONFIG_IDF_TARGET, *const DEFAULT_PASS = "heliarch";  // the password until one is given
+#ifdef BLE_GATEWAY  // an image of its own: no pins, the light goes to a lamp over Bluetooth (ble.ino)
+const bool GATEWAY = true;
+const char *const CHIP = CONFIG_IDF_TARGET "-ble";
+#else
+const bool GATEWAY = false;
+const char *const CHIP = CONFIG_IDF_TARGET;
+#endif
+const char *const DEFAULT_PASS = "heliarch";  // the password until one is given
 #ifdef SOC_LEDC_SUPPORT_XTAL_CLOCK
 const uint32_t PWM_CLOCK = 40000000;  // the core prefers the crystal where LEDC can use it: C3, S2, S3
 #else
@@ -172,3 +179,7 @@ String jnum(float v, int dec = 2);
 void fxStart(int id, int in, int sp, uint32_t durMs, bool man, uint32_t elapsedMs = 0, uint32_t seed = 0);
 void saveLast(bool force, const Color *src = nullptr);
 void persistManual(int holdMin, bool keepExp = false);
+void bleBegin();
+void bleTick();
+bool bleFault();
+String bleJson();
