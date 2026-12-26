@@ -140,13 +140,14 @@ void seedMemory() {
   w.end();
 }
 
-bool adminOk() { if (server.authenticate("admin", apPass.c_str())) return true; server.requestAuthentication(); return false; }
+bool adminOk() { if (passwordOk(nullptr)) return true; server.requestAuthentication(); return false; }
 
 void apiProfileGet() {
   String p = cfg.n && !seeded ? readFile(PROFILE_FILE) : String();
 #ifdef P_PROFILE
   if (seeded) p = P_PROFILE;
 #endif
+  if (p.length() && guest()) { JsonDocument d; if (!deserializeJson(d, p)) { d["firmware"].remove("mqtt"); p = ""; serializeJson(d, p); } else p = ""; }
   sendJson(200, String("{\"configured\":") + tf(cfg.n) + ",\"fw\":\"" FW "\",\"chip\":\"" + CHIP + "\",\"revert\":" + tf(Update.canRollBack()) + ",\"profile\":" + (p.length() ? p : String("null")) + "}");
 }
 
@@ -180,6 +181,8 @@ void apiProfilePost() {
   if (pass.length() && (!ssid.length() || pass.length() < 8 || pass.length() > 63)) return bad("secrets.pass: 8 to 63 characters, with its ssid");
   if (!sec["password"].isNull() && (password.length() < 8 || password.length() > 63)) return bad("secrets.password: 8 to 63 characters");
 
+  if (strcmp(c->set.access, "open") && !ownPassword(password.length() ? password : apPass)) return bad(NO_PASSWORD);
+
   auto text = [&](const char *k, String &s) { return d[k].isNull() || (serializeJson(d[k], s) && s.length() == measureJson(d[k])); };  // short = no memory left
   String config, profile, days;
   const bool whole = text("config", config) && text("profile", profile) && text("days", days);
@@ -191,7 +194,7 @@ void apiProfilePost() {
   if (days.length() && !p.putString("days", days)) logf("days: NVS save failed");
   p.end();
   if (ssid.length()) { Preferences w; w.begin("wifi", false); w.putString("ssid", ssid); w.putString("pass", pass); w.end(); }
-  if (password.length()) sys.putString("appass", password);
+  if (password.length()) setPassword(password);
   savePins(*c);
   logf("new configuration %s, restarting", c->id);
   sendJson(200, "{\"ok\":true,\"restart\":true}");

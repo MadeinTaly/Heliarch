@@ -5,6 +5,7 @@ void apiTime() {
   JsonDocument d; if (!body(d)) return;
   long long e = d["epoch"] | 0LL;
   if (e < EPOCH_MIN) return bad("invalid epoch");
+  if (guest() && timeOk) return sendJson(200, "{\"ok\":true,\"skipped\":true}");  // only the owner moves a clock that works
   if ((d["soft"] | false) && timeOk) { sendJson(200, "{\"ok\":true,\"skipped\":true}"); return; }  // the browser sends the time only if it is missing
   setClock(e);
   logf("time set by the browser/API (no NTP)");

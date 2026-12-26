@@ -107,7 +107,7 @@ void mqttStart() {
   mqtt = esp_mqtt_client_init(&c);
   esp_mqtt_client_register_event(mqtt, MQTT_EVENT_ANY, mqttEvent, nullptr);
   esp_mqtt_client_start(mqtt);
-  logf("MQTT to %s", live.mqtt);
+  char where[sizeof live.mqtt]; bareUrl(live.mqtt, where, sizeof where); logf("MQTT to %s", where);
 }
 
 void mqttCommand() {

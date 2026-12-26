@@ -43,6 +43,7 @@ void apiEffect() {
   if (in < 0 || in > 100 || sp < 0 || sp > 100) return bad("intensity/speed 0..100");
   if (dur < 0 || dur > 7 * 86400L) return bad("duration_s 0..604800");
   if (expActive()) { sendJson(409, "{\"error\":\"experimental active: no effects\"}"); return; }
+  if (guest()) dur = dur > 0 && dur < GUEST_HOLD_MIN * 60 ? dur : GUEST_HOLD_MIN * 60;
   fxStart(id, in, sp, dur * 1000UL, true);
   apiState();
 }
@@ -61,7 +62,7 @@ void apiState() {
              ",\"fan\":{\"pct\":" + fanPct() + ",\"rpm\":" + fanRpm + ",\"mode\":\"" + (fanMode == FAN_MARGIN ? "margin" : "auto") + "\",\"margin\":" + fanMargin + ",\"need\":" + fanNeed + (fanForced >= 0 ? ",\"forced\":" + String(fanForced) : String("")) + ",\"need_temp\":" + fanNeedT + ",\"need_light\":" + fanNeedL + ",\"need_model\":" + fanNeedM + ",\"t0\":" + fanT0 + ",\"t1\":" + fanT1 + ",\"boost\":" + stallBoost + "},\"schedule\":{\"steps\":" + nSteps + ",\"hash\":" + schedHash + "},\"uptime\":" + millis() / 1000 +
              ",\"rssi\":" + WiFi.RSSI() + ",\"heap\":" + ESP.getFreeHeap() + ",\"reset_reason\":" + (int)esp_reset_reason() +
              ",\"exp\":{\"active\":" + tf(expActive()) + ",\"factor\":" + String((int)roundf(expK * 100)) + ",\"cut_min\":" + expCut / 60 + "}" +
-             ",\"manual_left_s\":" + (manual && manualUntil ? (int32_t)(manualUntil - millis()) / 1000 : manual && manualExp && timeOk ? (int32_t)(manualExp - time(nullptr)) : 0) + bleJson() + ",\"configured\":" + tf(cfg.n) + ",\"chip\":\"" + CHIP + "\"}";
+             ",\"manual_left_s\":" + (manual && manualUntil ? (int32_t)(manualUntil - millis()) / 1000 : manual && manualExp && timeOk ? (int32_t)(manualExp - time(nullptr)) : 0) + bleJson() + ",\"access\":\"" + live.access + "\",\"owner\":" + tf(!guest()) + ",\"configured\":" + tf(cfg.n) + ",\"chip\":\"" + CHIP + "\"}";
   sendJson(200, s);
 }
 
@@ -144,9 +145,11 @@ void apiColor() {
   for (const char *k : {"fade_ms", "hold_min"}) if (!d[k].isNull() && !d[k].is<int>()) return bad("fade_ms and hold_min: integers");
   int fade = d["fade_ms"] | 800, hold = d["hold_min"] | 0;
   if (fade < 0 || fade > 600000 || hold < 0 || hold > 10080) return bad("fade_ms 0..600000, hold_min 0..10080");
+  const bool visitor = guest(); if (visitor) hold = guestHold(hold);
   manualTarget = c; manual = true;
   manualUntil = hold ? millis() + hold * 60000UL : 0;
-  persistManual(hold, d["keep_exp"] | false); saveLast(false, &manualTarget);
+  // Without the time the end cannot be written down: a guest's light is then forgotten at a restart, not kept for ever.
+  if (!visitor || timeOk) { persistManual(hold, d["keep_exp"] | false); saveLast(false, &manualTarget); }
   if (fade) startBlend(fade); else blendDur = 0;
   logf("manual %s fade %d ms hold %d min", chText(c).c_str(), fade, hold);
   apiState();
@@ -280,7 +283,11 @@ void apiScheduleGet() {
   sendJson(200, s + "]}");
 }
 
-void apiConfigGet() { sendJson(200, "{" + settingsJson() + "\"cal\":{" + chList(cal, 0) + "},\"mqtt_up\":" + tf(mqttUp) + "}"); }
+// The broker may carry a password in its address: that is for the owner.
+void apiConfigGet() {
+  String s = settingsJson(); if (guest()) s.replace(String("\"mqtt\":\"") + live.mqtt + "\"", "\"mqtt\":\"\"");
+  sendJson(200, "{" + s + "\"cal\":{" + chList(cal, 0) + "},\"mqtt_up\":" + tf(mqttUp) + "}");
+}
 
 void apiConfigPost() {
   JsonDocument d; if (!body(d)) return;
@@ -288,6 +295,7 @@ void apiConfigPost() {
   float c[MAXCH]; memcpy(c, cal, sizeof c);
   if (const char *e = readSettings(d, *next)) return bad(e);
   if (const char *e = settingsError(*next)) return bad(e);
+  if (strcmp(next->access, "open") && !ownPassword(apPass)) return bad(NO_PASSWORD);
   if (next->pwm_hz > pwmHzMax(cfg.set.pwm_hz)) return bad("pwm_hz: 100 to 4800, or to the freq_hz of the profile if higher");
   if (d["tz"].isNull() != d["tz_name"].isNull()) return bad("tz: POSIX rule with IANA tz_name");
   for (int i = 0; i < cfg.n; i++) if (!pct(d["cal"][cfg.light[i].key], c[i])) return bad("cal 0..100");
