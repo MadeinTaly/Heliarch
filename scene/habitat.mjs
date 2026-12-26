@@ -214,7 +214,7 @@ export function createHabitat(canvas, { base = 'scene/', still = false, compact 
   function fit() {
     const right = within ? 0 : cover; // the water goes on behind whatever covers it
     const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
-    dirty = true; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.6) * scale); renderer.setSize(w, h, false); camera.aspect = (w - right) / h; lens();
+    dirty = true; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, compact ? 1.6 : 2) * scale); renderer.setSize(w, h, false); camera.aspect = (w - right) / h; lens();
     if (within) {
       const front = Math.min(1.7, (W - 0.3) / camera.aspect); slack = Math.max(0, (W - front * camera.aspect) / 2 - 0.12); // the glass in front is the frame: no corner of the room can be seen
       camera.position.z = D / 2 + front / 2 / LENS; camera.updateProjectionMatrix(); return;

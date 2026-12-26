@@ -49,42 +49,51 @@ const SPECIES = {
   silver: { ...FORK, size: 0.17, iris: '#dfe9ee', shine: [0.7, 0.8, 0.9], paint(b) { b.body('#4d6f86', '#e6eef2', '#ffffff'); b.line([[0.08, 0.05], [0.76, 0.03]], '#ffffff', 0.012); } }
 };
 
-const SIZE = 512;
+// The profile goes through its points as a curve without corners, and never swells between two of them.
+function along(list, x) {
+  let i = 1; while (i < list.length - 1 && list[i][0] < x) i++;
+  const rise = (n) => (list[n] && list[n - 1] ? (list[n][1] - list[n - 1][1]) / (list[n][0] - list[n - 1][0]) : null), lean = (n) => { const a = rise(n), b = rise(n + 1); return a === null ? b : b === null ? a : a * b <= 0 ? 0 : (2 * a * b) / (a + b); };
+  const [a, b] = [list[i - 1], list[i]], w = b[0] - a[0], k = Math.min(Math.max((x - a[0]) / w, 0), 1), q = k * k, c = q * k;
+  return a[1] * (2 * c - 3 * q + 1) + b[1] * (3 * q - 2 * c) + w * (lean(i - 1) * (c - 2 * q + k) + lean(i) * (c - q));
+}
+// Around the body on the drawing: the back from nose to tail, then the belly.
+const around = ({ top, low }) => { const end = top.at(-1)[0], xs = Array.from({ length: 65 }, (_, i) => end * (i / 64) ** 1.5); return [...xs.map((x) => [x, along(top, x)]), ...xs.reverse().map((x) => [x, -along(low, x)])]; };
+
+const SIZE = 1024, PX = SIZE / 512; // strokes given in pixels were drawn for 512
 function brush(c, s, chance) {
-  const X = (x) => x * SIZE, Y = (y) => (0.5 - y) * SIZE, trace = (pts) => { const q = new THREE.SplineCurve(pts.map((p) => new THREE.Vector2(...p))).getPoints(pts.length * 6); c.beginPath(); q.forEach((p, i) => c[i ? 'lineTo' : 'moveTo'](X(p.x), Y(p.y))); };
-  const outline = () => { c.beginPath(); s.top.forEach(([x, y]) => c.lineTo(X(x), Y(y))); [...s.low].reverse().forEach(([x, y]) => c.lineTo(X(x), Y(-y))); c.closePath(); };
+  const rim = around(s), X = (x) => x * SIZE, Y = (y) => (0.5 - y) * SIZE, trace = (pts) => { const q = new THREE.SplineCurve(pts.map((p) => new THREE.Vector2(...p))).getPoints(pts.length * 6); c.beginPath(); q.forEach((p, i) => c[i ? 'lineTo' : 'moveTo'](X(p.x), Y(p.y))); };
+  const outline = () => { c.beginPath(); rim.forEach(([x, y]) => c.lineTo(X(x), Y(y))); c.closePath(); };
   const b = {
     body(dark, mid, pale) { const g = c.createLinearGradient(0, Y(0.26), 0, Y(-0.26)); g.addColorStop(0, dark); g.addColorStop(0.5, mid); g.addColorStop(1, pale); c.fillStyle = g; c.fillRect(0, 0, SIZE, SIZE); },
     bar(x, half, bulge, colour, reach = 1) { c.fillStyle = colour; c.beginPath(); c.moveTo(X(x - half), Y(0.5 * reach)); c.quadraticCurveTo(X(x - half - bulge), Y(0), X(x - half), Y(-0.5 * reach)); c.lineTo(X(x + half), Y(-0.5 * reach)); c.quadraticCurveTo(X(x + half + bulge), Y(0), X(x + half), Y(0.5 * reach)); c.fill(); },
     shape(colour, pts) { trace([...pts, pts[0]]); c.fillStyle = colour; c.fill(); }, line(pts, colour, w) { trace(pts); c.strokeStyle = colour; c.lineWidth = w * SIZE; c.lineCap = 'round'; c.stroke(); },
     tail(colour) { c.fillStyle = colour; c.beginPath(); c.moveTo(X(0.79), Y(0)); c.lineTo(X(0.9), Y(0.3)); c.lineTo(SIZE, Y(0.3)); c.lineTo(SIZE, Y(-0.3)); c.lineTo(X(0.9), Y(-0.3)); c.fill(); },
     fade(x0, x1, colour) { const g = c.createLinearGradient(X(x0), 0, X(x1), 0); g.addColorStop(0, `${colour}00`); g.addColorStop(1, colour); c.fillStyle = g; c.fillRect(X(x0), 0, SIZE, SIZE); },
-    dots(colour, a) { c.fillStyle = colour; c.globalAlpha = a; for (let i = 0; i < 260; i++) { c.beginPath(); c.arc(chance() * SIZE, chance() * SIZE, 1 + chance() * 2.4, 0, 7); c.fill(); } c.globalAlpha = 1; },
+    dots(colour, a) { c.fillStyle = colour; c.globalAlpha = a; for (let i = 0; i < 260; i++) { c.beginPath(); c.arc(chance() * SIZE, chance() * SIZE, (1 + chance() * 2.4) * PX, 0, 7); c.fill(); } c.globalAlpha = 1; },
     spot(x, y, r, colour, ring) { if (ring) { c.fillStyle = ring; c.beginPath(); c.arc(X(x), Y(y), r * 1.3 * SIZE, 0, 7); c.fill(); } c.fillStyle = colour; c.beginPath(); c.arc(X(x), Y(y), r * SIZE, 0, 7); c.fill(); },
     edge(colour) { c.strokeStyle = colour; c.lineWidth = 0.026 * SIZE; for (const f of s.fins) { trace([...f]); c.stroke(); } }, hem(colour) { c.strokeStyle = colour; c.lineWidth = 0.035 * SIZE; for (const f of s.fins.slice(0, 2)) { trace(f.slice(Math.floor(f.length / 2))); c.stroke(); } }
   };
   s.paint(b);
   // Fin rays, then the body over them: scales, gill cover, mouth and the shade under the belly.
-  c.save(); c.beginPath(); c.rect(0, 0, SIZE, SIZE); s.top.forEach(([x, y]) => c.lineTo(X(x), Y(y))); [...s.low].reverse().forEach(([x, y]) => c.lineTo(X(x), Y(-y))); c.clip('evenodd');
-  for (let i = 0; i < 90; i++) { const x = i / 90, tail = x > 0.8; c.strokeStyle = i % 2 ? 'rgba(0,0,0,.2)' : 'rgba(255,255,255,.2)'; c.lineWidth = 2; c.beginPath(); if (tail) { const y = ((i - 72) / 18 - 0.5) * 0.5; c.moveTo(X(0.8), Y(y * 0.2)); c.lineTo(SIZE, Y(y)); } else { c.moveTo(X(x), Y(0.02)); c.lineTo(X(x + 0.13), Y(0.5)); c.moveTo(X(x), Y(-0.02)); c.lineTo(X(x + 0.13), Y(-0.5)); } c.stroke(); }
+  c.save(); c.beginPath(); c.rect(0, 0, SIZE, SIZE); rim.forEach(([x, y]) => c.lineTo(X(x), Y(y))); c.clip('evenodd');
+  for (let i = 0; i < 90; i++) { const x = i / 90, tail = x > 0.8; c.strokeStyle = i % 2 ? 'rgba(0,0,0,.2)' : 'rgba(255,255,255,.2)'; c.lineWidth = 2 * PX; c.beginPath(); if (tail) { const y = ((i - 72) / 18 - 0.5) * 0.5; c.moveTo(X(0.8), Y(y * 0.2)); c.lineTo(SIZE, Y(y)); } else { c.moveTo(X(x), Y(0.02)); c.lineTo(X(x + 0.13), Y(0.5)); c.moveTo(X(x), Y(-0.02)); c.lineTo(X(x + 0.13), Y(-0.5)); } c.stroke(); }
   c.restore(); c.save(); outline(); c.clip();
-  const step = s.size < 0.2 ? 17 : 12; for (let row = 0, y = 0; y < SIZE; y += step * 0.5, row++) for (let x = (row % 2) * step * 0.5; x < SIZE * 0.86; x += step) { if (x < SIZE * 0.2) continue; c.strokeStyle = 'rgba(0,0,0,.13)'; c.lineWidth = 1.2; c.beginPath(); c.arc(x, y, step * 0.52, 1.9, 4.4); c.stroke(); c.strokeStyle = 'rgba(255,255,255,.13)'; c.beginPath(); c.arc(x + 1.5, y, step * 0.5, 1.9, 4.4); c.stroke(); }
-  const shade = c.createLinearGradient(0, Y(0.3), 0, Y(-0.3)); shade.addColorStop(0, 'rgba(0,0,20,.28)'); shade.addColorStop(0.35, 'rgba(0,0,0,0)'); shade.addColorStop(1, 'rgba(255,255,255,.1)'); c.fillStyle = shade; c.fillRect(0, 0, SIZE, SIZE);
-  const [ex, ey, er] = s.eye; c.strokeStyle = 'rgba(0,0,0,.32)'; c.lineWidth = 3; c.beginPath(); c.arc(X(ex + 0.02), Y(ey - 0.05), 0.115 * SIZE, -0.95, 1.05); c.stroke(); c.beginPath(); c.moveTo(X(0), Y(-0.004)); c.quadraticCurveTo(X(0.025), Y(-0.012), X(0.045), Y(-0.026)); c.stroke(); c.restore();
+  const step = (s.size < 0.2 ? 17 : 12) * PX; for (let row = 0, y = 0; y < SIZE; y += step * 0.5, row++) for (let x = (row % 2) * step * 0.5; x < SIZE * 0.86; x += step) { if (x < SIZE * 0.14) continue; c.globalAlpha = Math.min(1, (x / SIZE - 0.14) / 0.16, (0.86 - x / SIZE) / 0.12); c.strokeStyle = 'rgba(0,0,0,.13)'; c.lineWidth = 1.2 * PX; c.beginPath(); c.arc(x, y, step * 0.52, 1.9, 4.4); c.stroke(); c.strokeStyle = 'rgba(255,255,255,.13)'; c.beginPath(); c.arc(x + 1.5 * PX, y, step * 0.5, 1.9, 4.4); c.stroke(); }
+  c.globalAlpha = 1; const shade = c.createLinearGradient(0, Y(0.3), 0, Y(-0.3)); shade.addColorStop(0, 'rgba(0,0,20,.28)'); shade.addColorStop(0.35, 'rgba(0,0,0,0)'); shade.addColorStop(1, 'rgba(255,255,255,.1)'); c.fillStyle = shade; c.fillRect(0, 0, SIZE, SIZE);
+  const [ex, ey, er] = s.eye; c.strokeStyle = 'rgba(0,0,0,.32)'; c.lineWidth = 3 * PX; c.beginPath(); c.arc(X(ex + 0.02), Y(ey - 0.05), 0.115 * SIZE, -0.95, 1.05); c.stroke(); c.beginPath(); c.moveTo(X(0), Y(-0.004)); c.quadraticCurveTo(X(0.025), Y(-0.012), X(0.045), Y(-0.026)); c.stroke(); c.restore();
   const dot = (x, y, r, f) => { c.fillStyle = f; c.beginPath(); c.arc(X(x), Y(y), r * SIZE, 0, 7); c.fill(); };
   for (const [k, f] of [[1.55, 'rgba(0,0,0,.35)'], [1.35, s.iris], [0.8, '#040508']]) dot(ex, ey, er * k, f);
 }
 
-const along = (list, x) => { let i = 1; while (i < list.length - 1 && list[i][0] < x) i++; const [a, b] = [list[i - 1], list[i]], k = Math.min(Math.max((x - a[0]) / (b[0] - a[0]), 0), 1); return a[1] + (b[1] - a[1]) * (k * k * (3 - 2 * k) * 0.5 + k * 0.5); };
 function build({ top, low, thick, fins, eye: [ex, ey, er] }) {
-  const pos = [], uv = [], flap = [], idx = [], N = 26, M = 16, end = top.at(-1)[0], add = (x, y, z, f = 0) => { pos.push(0.5 - x, y, z); uv.push(x, 0.5 + y); flap.push(f); return pos.length / 3 - 1; };
+  const pos = [], uv = [], flap = [], idx = [], N = 48, M = 28, end = top.at(-1)[0], add = (x, y, z, f = 0) => { pos.push(0.5 - x, y, z); uv.push(x, 0.5 + y); flap.push(f); return pos.length / 3 - 1; };
   const girth = (x) => ((along(top, x) + along(low, x)) / 2) * thick * (1 + 0.55 * (1 - x));
   for (let i = 0; i <= N; i++) { const x = end * (i / N) ** 1.25, a = along(top, x), b = along(low, x), mid = (a - b) / 2, r = (a + b) / 2, z = girth(x); for (let j = 0; j <= M; j++) { const t = (j / M) * 2 * Math.PI; add(x, mid + r * Math.cos(t), z * Math.sin(t) * (0.82 + 0.18 * Math.abs(Math.sin(t)))); } }
   for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const a = i * (M + 1) + j, b = a + M + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
-  for (const f of fins) { const g = new THREE.ShapeGeometry(new THREE.Shape(new THREE.SplineCurve(f.map((p) => new THREE.Vector2(...p))).getPoints(f.length * 4))), s = pos.length / 3, p = g.attributes.position; for (let i = 0; i < p.count; i++) add(p.getX(i), p.getY(i), 0); for (const i of g.index.array) idx.push(s + i); }
+  for (const f of fins) { const g = new THREE.ShapeGeometry(new THREE.Shape(new THREE.SplineCurve(f.map((p) => new THREE.Vector2(...p))).getPoints(f.length * 9))), s = pos.length / 3, p = g.attributes.position; for (let i = 0; i < p.count; i++) add(p.getX(i), p.getY(i), 0); for (const i of g.index.array) idx.push(s + i); }
   for (const side of [1, -1]) {
     const z = girth(0.32) * 0.92, s = add(0.29, -0.04, side * z); add(0.4, 0.045, side * (z + 0.05), side); add(0.45, -0.03, side * (z + 0.085), side); add(0.41, -0.1, side * (z + 0.05), side); idx.push(s, s + 1, s + 2, s, s + 2, s + 3);
-    const ball = new THREE.SphereGeometry(er * 1.45, 12, 8), p = ball.attributes.position, e = pos.length / 3, w = girth(ex) * 0.86; for (let i = 0; i < p.count; i++) add(ex + p.getX(i), ey + p.getY(i), side * w + p.getZ(i) * 0.75); for (const i of ball.index.array) idx.push(e + i);
+    const ball = new THREE.SphereGeometry(er * 1.45, 20, 14), p = ball.attributes.position, e = pos.length / 3, w = girth(ex) * 0.86; for (let i = 0; i < p.count; i++) add(ex + p.getX(i), ey + p.getY(i), side * w + p.getZ(i) * 0.75); for (const i of ball.index.array) idx.push(e + i);
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aFlap', new THREE.Float32BufferAttribute(flap, 1)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
@@ -111,12 +120,12 @@ export function ownSpecies({ kind, shape, colors = ['#ff8a3c'], eye = '#e8c020',
 
 // The side view of a fish on a canvas of the page, to choose it by sight.
 export function portrait(f, canvas) {
-  const s = ownSpecies(f, 1), skin = document.createElement('canvas'), c = canvas.getContext('2d'), shape = new Path2D(), all = [s.top, [...s.low].reverse().map(([x, y]) => [x, -y])].flat(); let n = 0;
+  const s = ownSpecies(f, 1), skin = document.createElement('canvas'), c = canvas.getContext('2d'), shape = new Path2D(); let n = 0;
   skin.width = skin.height = SIZE; brush(skin.getContext('2d'), s, () => rnd(++n));
   const add = (pts) => { const p = new Path2D(); pts.forEach(([x, y], i) => p[i ? 'lineTo' : 'moveTo'](x * SIZE, (0.5 - y) * SIZE)); p.closePath(); shape.addPath(p); };
-  add(all); for (const fin of s.fins) { const pts = new THREE.SplineCurve(fin.map((p) => new THREE.Vector2(...p))).getPoints(fin.length * 5).map((p) => [p.x, p.y]); let area = 0; pts.forEach(([x, y], i) => { const q = pts[(i + 1) % pts.length]; area += x * q[1] - q[0] * y; }); add(area > 0 ? pts.reverse() : pts); } // one winding, or the overlaps turn into holes
+  add(around(s)); for (const fin of s.fins) { const pts = new THREE.SplineCurve(fin.map((p) => new THREE.Vector2(...p))).getPoints(fin.length * 5).map((p) => [p.x, p.y]); let area = 0; pts.forEach(([x, y], i) => { const q = pts[(i + 1) % pts.length]; area += x * q[1] - q[0] * y; }); add(area > 0 ? pts.reverse() : pts); } // one winding, or the overlaps turn into holes
   const tall = 2 * Math.max(...s.fins.flat().map(([, y]) => Math.abs(y))), k = Math.min(canvas.width * 0.94, (canvas.height * 0.94) / tall) / SIZE;
-  c.clearRect(0, 0, canvas.width, canvas.height); c.save(); c.translate((canvas.width - SIZE * k) / 2, (canvas.height - SIZE * k) / 2); c.scale(k, k); c.clip(shape); c.drawImage(skin, 0, 0); c.restore();
+  c.clearRect(0, 0, canvas.width, canvas.height); c.save(); c.translate((canvas.width - SIZE * k) / 2, (canvas.height - SIZE * k) / 2); c.scale(k, k); c.clip(shape); c.imageSmoothingQuality = 'high'; c.drawImage(skin, 0, 0); c.restore();
 }
 
 // Inside the glass, for fish that leave their route.
@@ -128,7 +137,7 @@ export function makeFish(U, list, chance = Math.random) {
   for (const { kind, species, count = 1, home, range, pace = 1, start = null, seed = null } of list) {
     let n = 0; const roll = seed === null ? chance : () => rnd(seed * 97 + ++n); // a keeper's fish stay the same when something else in the tank changes
     const s = species ?? SPECIES[kind], canvas = document.createElement('canvas'); canvas.width = canvas.height = SIZE; brush(canvas.getContext('2d'), s, roll);
-    const map = new THREE.CanvasTexture(canvas), g = build(s), [r, q, b] = s.shine ?? [0.5, 0.6, 0.9], many = count > 3; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
+    const map = new THREE.CanvasTexture(canvas), g = build(s), [r, q, b] = s.shine ?? [0.5, 0.6, 0.9], many = count > 3; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
     const each = Array.from({ length: count }, (_, i) => ({ at: many ? i * (0.1 + roll() * 0.12) : start === null ? roll() * 6.28 : start + (i * 6.28) / count, // apart from each other when the keeper has said who they are
       beat: roll() * 6.28, size: s.size * (0.84 + roll() * 0.32), pace: pace * (many ? 0.97 + roll() * 0.06 : 0.75 + roll() * 0.5), wide: 0.7 + roll() * 0.3, off: [roll() - 0.5, roll() - 0.5, roll() - 0.5], bob: 1.7 + roll() * 1.4, d: new THREE.Vector3(), v: new THREE.Vector3() }));
     g.setAttribute('aPhase', new THREE.InstancedBufferAttribute(new Float32Array(each.map((e) => e.beat)), 1));
