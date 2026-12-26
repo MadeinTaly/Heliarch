@@ -4,7 +4,8 @@
 
 uint32_t fnv(const uint8_t *p, size_t n) { uint32_t h = 2166136261u; while (n--) { h ^= *p++; h *= 16777619u; } return h; }
 
-void startBlend(uint32_t ms) { blendFrom = out; blendStart = millis(); blendDur = ms; }
+// A lamp over Bluetooth goes on as it was while the ESP32 restarts: starting again from the dark would be a step, not a gentle start.
+void startBlend(uint32_t ms) { if (GATEWAY && ms == BOOT_RAMP_MS) ms = 0; blendFrom = out; blendStart = millis(); blendDur = ms; }
 
 uint64_t uptimeMs() { return esp_timer_get_time() / 1000; }  // millis() wraps after 49.7 days
 uint32_t secOfDay() {
@@ -134,7 +135,7 @@ int pwmScale() {
   dutyMax = min(top * cfg.maxDuty / 100, SOC_LEDC_TIMER_BIT_WIDTH > bits ? top : top - 1);
   return bits;
 }
-void writeDuty(int c, int d) { if (d != lastDuty[c]) { ledcWrite(cfg.light[c].pin, d); lastDuty[c] = d; } }
+void writeDuty(int c, int d) { if (d != lastDuty[c]) { if (!GATEWAY) ledcWrite(cfg.light[c].pin, d); lastDuty[c] = d; } }
 
 void relayTick() {
   static uint32_t litAt;
@@ -199,6 +200,7 @@ void fadeToBlack() {
   if (!cfg.n) { delay(300); return; }  // nothing to fade: only the time for the answer to leave
   saveLast(true);
   prefs.putUInt("sod", secOfDay());
+  if (GATEWAY) { delay(300); return; }  // the lamp holds its level by itself
   Color f = scaled(out, thermK);
   for (int i = 20; i >= 0; i--) {
     Color c = scaled(f, i / 20.0f);

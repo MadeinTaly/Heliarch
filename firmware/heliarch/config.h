@@ -46,6 +46,9 @@ inline const char *readConfig(JsonVariantConst j, const char *chip, Config &c) {
   for (int i = 0; i < N_NAMES; i++) if (!readText(j["names"][NAME_KEYS[i]], c.names[i])) return "names: all required, up to 63 bytes";
   if (!readInt(j["led"], c.led) || !readWhole(j["max_duty"], c.maxDuty)) return "led, max_duty: numbers required";
 
+  JsonVariantConst ble = j["ble"];
+  if (!ble["hold_min"].isNull() && !readInt(ble["hold_min"], c.holdMin)) return "ble: hold_min in whole minutes";
+  if (!ble.isNull() && (!readText(ble["device"], c.bleDevice) || (!ble["tank"].isNull() && !readText(ble["tank"], c.tank)))) return "ble: device required, tank of four hexadecimal digits";
   if (!j["relay"].isNull() && (!readInt(j["relay"]["pin"], c.relay) || !j["relay"]["low"].is<bool>())) return "relay: pin and low required";
   c.relayLow = j["relay"]["low"] | false;
 
@@ -54,6 +57,9 @@ inline const char *readConfig(JsonVariantConst j, const char *chip, Config &c) {
   for (JsonVariantConst o : lights) {
     Light &l = c.light[c.n++];
     if (!readInt(o["pin"], l.pin) || !readText(o["key"], l.key) || !readText(o["id"], l.id) || !readText(o["label"], l.label)) return "lights: pin, key, id (31 characters) and label (63 bytes) required";
+    JsonArrayConst joined = o["ble"]; int m = 0;
+    if (joined.size() > MAX_JOINED) return "lights: at most 4 Bluetooth channels each";
+    for (size_t i = 0; i < joined.size(); i++) { if (!readInt(joined[i], m) || !within(m, 1, 255)) return "lights: ble takes channel numbers"; l.ble[i] = m; }
     if (!readNum(o["shade"], l.shade) || !readNum(o["ripple"], l.ripple) || !readNum(o["flash"], l.flash)) return "lights: shade, ripple, flash required";
   }
 

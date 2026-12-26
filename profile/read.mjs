@@ -1,5 +1,6 @@
 // Step 1. A profile as it was written becomes the full one: every light an output, every default filled in, every label a GPIO.
 import data from '../boards.json' with { type: 'json' };
+import { can } from './ble.mjs';
 
 // boards.json. avoid: flash, USB and strapping pins. adc: ADC1 only, because ADC2 does not work reliably with Wi-Fi on.
 // pwm: LEDC channels, or a sensible number of software ones on esp8266, where 17 stands for A0.
@@ -34,7 +35,7 @@ function channelsToOutputs(p) {
   const all = (v) => Object.fromEntries(lights.map((o) => [o.id, v]));
   return {
     schedule: { points: [{ at: '10:00', name: 'Sunrise', values: all(10), ramp_min: 30 }, { at: '12:00', name: 'Daylight', values: all(50), ramp_min: 120 }, { at: '18:00', name: 'Afternoon', values: all(50) }, { at: '20:00', name: 'Sunset', values: all(10), ramp_min: 120 }, { at: '21:00', name: 'Night', values: all(0), ramp_min: 45 }] },
-    effects: ['clouds', 'rain', 'lightning', 'storm', 'ripple', 'fog'],
+    ...(can(p, 'effects') && { effects: ['clouds', 'rain', 'lightning', 'storm', 'ripple', 'fog'] }),
     cycles: [{ id: 'acclimation', label: 'Acclimation', steps: [{ days: 28, from: 50, to: 100 }] }, { id: 'blackout', label: 'Algae blackout', steps: [{ days: 3, from: 0, to: 0 }, { days: 7, from: 30, to: 100 }] }],
     ...rest, outputs: [...lights, ...outputs]
   };

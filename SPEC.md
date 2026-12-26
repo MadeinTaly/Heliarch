@@ -26,7 +26,8 @@ The sections answer five questions, in this order. An export always writes them 
 | `features` | optional: `effects`, `cycles`, `preview`, `photo`, `updates`. All on; `false` takes one out of the app, and stops effects and cycles in the device too |
 | | **What is wired** |
 | `board` | `model`, one of [boards.json](boards.json), or just `chip` for a board not listed there. With a model, pins may be written as printed on the board: `pin: D5` |
-| `channels` | the lights, the short way: one `{pin, color}` for each PWM channel, as many as are wired. `color` is a name (`red`, `royal blue`, `warm white`…), a wavelength (`660nm`) or a white (`4000K`); `name` and `max_w` are optional. Each becomes an entry of `outputs`, and a missing schedule becomes a plain day to start from |
+| `channels` | the lights, the short way: one `{pin, color}` for each PWM channel, as many as are wired. `color` is a name (`red`, `royal blue`, `warm white`…), a wavelength (`660nm`) or a white (`4000K`); `name` and `max_w` are optional. Each becomes an entry of `outputs`, and a missing schedule becomes a plain day to start from. Behind a Bluetooth gateway each takes `ble`, a colour of the lamp or up to 4, in place of `pin` |
+| `ble_gateway` | optional: `{device}`, a lamp of [ble.json](ble.json) that speaks only Bluetooth, commanded without wires; `tank` picks one of several Mobius tanks. What the lamp cannot do, `without` in ble.json, is neither accepted in the profile nor offered by the app |
 | `outputs` | everything the device drives, the long way: `pwm` (0–100 %) or `relay` (on/off), each with a `role` and a `safe` value, on a `pin` or on an expander `channel` |
 | `lamp` | optional: what all the lights share, see [The lamp](#the-lamp) |
 | `expanders` | optional: I²C PWM boards for more channels than the chip has |

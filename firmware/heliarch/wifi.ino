@@ -6,9 +6,9 @@ const char PAGE[] PROGMEM = R"HTML(<!doctype html><meta name=viewport content="w
 .r{display:flex;align-items:center;gap:.6rem;margin:1rem 0}input[type=range]{flex:1}b{width:4.5rem}span{width:3rem;text-align:right}
 button{padding:.6rem 1rem;margin:.2rem;font-size:1rem}a{color:#6cf}.m{color:#aaa;font-size:.9rem}</style>
 <h2>%TITLE%</h2><p id=st class=m></p><button id=auto onclick="post('/api/auto',{})">Back to schedule</button><div id=s></div>
-<h3>Effects</h3><div class=r><b>Intensity</b><input id=fi type=range min=0 max=100 value=50><b>Speed</b><input id=fs type=range min=0 max=100 value=50></div>
+<section%FX%><h3>Effects</h3><div class=r><b>Intensity</b><input id=fi type=range min=0 max=100 value=50><b>Speed</b><input id=fs type=range min=0 max=100 value=50></div>
 <div><button onclick="fxs('clouds')">Clouds</button><button onclick="fxs('rain')">Rain</button><button onclick="fxs('lightning')">Lightning</button><button onclick="fxs('storm')">Storm</button><button onclick="fxs('ripple')">Ripple</button><button onclick="fxs('fog')">Fog</button><button onclick="post('/api/effect/stop',{})">Stop</button></div>
-<p class=m id=fxst></p><p id=th style="color:#f55;font-weight:bold"></p><h3>Fan</h3><p class=m id=fan></p>
+<p class=m id=fxst></p></section><p id=th style="color:#f55;font-weight:bold"></p><h3>Fan</h3><p class=m id=fan></p>
 <div class=r><b>Margin</b><input type=range min=0 max=60 id=fm oninput="this.nextElementSibling.textContent=this.value+'%'" onchange="busy=0;post('/api/fan',{mode:'margin',margin:+this.value})" onpointerdown="busy=1"><span></span></div><p class=m id=g></p><p><a href=/log>Log</a> · <a href=/api/schedule>Schedule</a> · <a href=/api/config>Config</a> · <a href=/wifi>Wi-Fi, IP and interface address</a></p>
 <script>
 const K=%KEYS%;let busy=0;

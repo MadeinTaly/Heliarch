@@ -23,7 +23,9 @@ static const char *const FXN[] = {"clouds", "rain", "lightning", "storm", "rippl
 inline int fxId(const char *n) { for (int i = 0; i <= FX_MOON; i++) if (!strcmp(n, FXN[i])) return i; return -1; }
 
 // ---------- configuration ----------
-struct Light { int pin; char key[32], id[32], label[64]; float shade, ripple, flash; };  // shade, ripple, flash: how much weather moves it
+static const int MAX_JOINED = 4;
+// shade, ripple, flash: how much weather moves it. ble: channels of the Bluetooth lamp it stands for, 0 = none; its pin is then -1.
+struct Light { int pin; char key[32], id[32], label[64]; float shade, ripple, flash; uint8_t ble[MAX_JOINED] = {}; };
 struct Watch { int pin; bool analog; };
 struct TrProto { char id[32]; int blackout, recovery, recStartPct, cutH; };
 enum NameId { N_LIGHT, N_TEMP, N_FAN_RPM, N_FAN, N_COOLING, N_RSSI, N_MODE, N_EFFECT, N_OUTPUT, N_LOG, N_TRIP, N_LOCK, N_FAN_MODE, N_FAN_MARGIN, N_AUTO, N_NAMES };
@@ -52,6 +54,8 @@ struct Config {
   Settings set;
   char names[N_NAMES][64] = {};
   int led = -1, maxDuty = 100;
+  char bleDevice[24] = "", tank[5] = "";  // Bluetooth gateway: the lamp it speaks to; its Mobius tank, four hexadecimal digits, empty = the only one around
+  int holdMin = 15;  // how long a command to it lasts, when the next one does not come
   int relay = -1; bool relayLow = false;  // supply of the lights; relayLow: on when the pin is low
   bool hasTemp = false, hasFan = false;
   int sda = -1, scl = -1, tempAddr = -1, fanAddr = -1;
@@ -171,7 +175,15 @@ static constexpr ChipPins CHIPS[] = {
   {"esp32c3", 21, 6, pinSet({11, 12, 13, 14, 15, 16, 17, 18, 19}), pinSet({2, 8, 9}), 0},
   {"esp32c6", 30, 6, pinSet({12, 13, 24, 25, 26, 27, 28, 29, 30}), pinSet({4, 5, 8, 9, 15}), 0},
 };
-inline const ChipPins *chipPins(const char *name) { for (const ChipPins &c : CHIPS) if (!strcmp(c.name, name)) return &c; return nullptr; }
+// The image of the Bluetooth gateway calls its chip "esp32-ble": configurations and updates of the two kinds never mix.
+inline bool isGateway(const char *chip) { const char *p = strchr(chip, '-'); return p && !strcmp(p, "-ble"); }
+static const char *const BLE_DEVICES[] = {"ecotech-radion"};  // those of ble.json
+inline bool bleKnown(const char *name) { for (const char *d : BLE_DEVICES) if (!strcmp(d, name)) return true; return false; }
+inline const ChipPins *chipPins(const char *name) {
+  const size_t n = isGateway(name) ? strcspn(name, "-") : strlen(name);
+  for (const ChipPins &c : CHIPS) if (strlen(c.name) == n && !strncmp(c.name, name, n)) return &c;
+  return nullptr;
+}
 inline bool pinReadable(const ChipPins &c, int pin) { return pin >= 0 && pin <= c.max && !(c.never >> pin & 1); }
 inline bool pinPullUp(const ChipPins &c, int pin) { return pinReadable(c, pin) && !(c.inputOnly >> pin & 1); }
 inline bool pinDrivable(const ChipPins &c, int pin) { return pinPullUp(c, pin) && !(c.boot >> pin & 1); }
@@ -231,11 +243,18 @@ inline const char *configError(const Config &c, const char *chip) {
 
   uint64_t used = 0;
   auto taken = [&](int pin) { const bool t = used >> pin & 1; used |= 1ULL << pin; return t; };
-  if (c.n < 1 || c.n > MAXCH || c.n > p->pwm) return "lights: at least 1, at most 8 and no more than the PWM channels of the chip";
+  const bool gateway = isGateway(chip); uint8_t told[256] = {};
+  if (gateway ? !bleKnown(c.bleDevice) : *c.bleDevice != 0) return "ble: a device this gateway knows, and only in its image";
+  if (gateway && (c.relay != -1 || c.hasTemp)) return "ble: no relay and no temperature sensor";
+  if (!within(c.holdMin, 5, 180)) return "ble: hold_min 5..180";
+  if (*c.tank && (!gateway || strlen(c.tank) != 4 || strspn(c.tank, "0123456789ABCDEF") != 4)) return "tank: four hexadecimal digits, only for a Bluetooth gateway";
+  if (c.n < 1 || c.n > MAXCH || (!gateway && c.n > p->pwm)) return "lights: at least 1, at most 8 and no more than the PWM channels of the chip";
   for (int i = 0; i < c.n; i++) {
     const Light &l = c.light[i];
-    if (!pinDrivable(*p, l.pin)) return "lights: pin not usable on this chip";
-    if (taken(l.pin)) return "lights: pin already used";
+    if (gateway ? l.pin != -1 || !l.ble[0] : l.ble[0] != 0) return "lights: over Bluetooth channels and no pins, on wires the opposite";
+    for (uint8_t m : l.ble) if (m && (m < 16 || m > 99 || told[m]++)) return "lights: Bluetooth channels 16..99, each once";
+    if (!gateway && !pinDrivable(*p, l.pin)) return "lights: pin not usable on this chip";
+    if (!gateway && taken(l.pin)) return "lights: pin already used";
     if (!wordOk(l.key, true, "_") || !wordOk(l.id, true, "_")) return "lights: key and id take letters, digits and _";
     for (const char *k : {"P", "at", "fx", "ramp_min"}) if (!strcmp(l.key, k)) return "lights: key reserved by the schedule";
     for (int j = 0; j < i; j++) if (!strcasecmp(l.key, c.light[j].key) || !strcasecmp(l.id, c.light[j].id)) return "lights: key and id must differ, ignoring case";

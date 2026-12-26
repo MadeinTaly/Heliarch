@@ -22,7 +22,7 @@ jobs:
           arduino-cli config init --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
           arduino-cli core update-index
           arduino-cli core install esp32:esp32@3.3.7
-          arduino-cli lib install ArduinoJson@7.2.1
+          arduino-cli lib install ArduinoJson@7.2.1 NimBLE-Arduino@2.6.1
       - run: |
           rm -f firmware/heliarch/profile.h firmware/heliarch/secrets.h
           mkdir -p out
@@ -30,6 +30,8 @@ jobs:
             chip=${t%%:*}
             arduino-cli compile --fqbn "esp32:esp32:$chip:${t#*:}PartitionScheme=min_spiffs" --output-dir "build/$chip" firmware/heliarch
             cp "build/$chip/heliarch.ino.bin" "out/heliarch-${GITHUB_REF_NAME#v}-$chip.bin"
+            arduino-cli compile --fqbn "esp32:esp32:$chip:${t#*:}PartitionScheme=min_spiffs" --build-property compiler.cpp.extra_flags=-DBLE_GATEWAY --output-dir "build/$chip-ble" firmware/heliarch
+            cp "build/$chip-ble/heliarch.ino.bin" "out/heliarch-${GITHUB_REF_NAME#v}-$chip-ble.bin"
           done
           # WLED gives each image 1.5 MB on a 4 MB ESP32: above that it could not be installed over it.
           test "$(stat -c %s out/*-esp32.bin)" -lt 1572864

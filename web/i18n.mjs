@@ -27,6 +27,8 @@ const IT = {
   Readings: 'Letture', Protections: 'Protezioni', Thresholds: 'Soglie', State: 'Stato', More: 'Altro', Mode: 'Modo', Intensity: 'Intensità', Preset: 'Preset', Cycle: 'Ciclo', Language: 'Lingua', 'Light settings': 'Luce', About: 'Informazioni',
   Auto: 'Automatico', Manual: 'Manuale', None: 'Nessuno', Default: 'Predefinito', Custom: 'Personalizzato', 'Off mode also stops heaters and pumps.': 'Il modo Spento ferma anche riscaldatori e pompe.',
   'no reading': 'nessuna lettura', on: 'acceso', off: 'spento', 'Water!': 'Acqua!', Dry: 'Asciutto', Full: 'Pieno', Low: 'Basso', Yes: 'Sì', No: 'No', Active: 'Scattata', Fine: 'A posto', 'No time': 'Ora assente',
+  'This lamp does not have: {0}.': 'Questa lampada non ha: {0}.', 'It has no effects.': 'Non ha effetti.', 'Commanded over Bluetooth: a change takes a few seconds to arrive.': 'Comandata via Bluetooth: una modifica impiega qualche secondo ad arrivare.',
+  'Lamp not reachable over Bluetooth': 'Lampada non raggiungibile via Bluetooth', '{0}. It goes back to its own schedule by itself. Is its own app open?': '{0}. Da sola torna al suo programma. È aperta la sua app?',
   'Wi-Fi signal': 'Wi-Fi', Uptime: 'Acceso da', 'Estimated power': 'Consumo stimato', '{0}. The device has put its outputs in a safe state.': '{0}. Il dispositivo ha messo le uscite in sicurezza.',
   'Not changed: {0}.': 'Non modificato: {0}.', 'Cannot reach the device. Trying again.': 'Dispositivo non raggiungibile. Riprovo.', 'Based on Heliarch by MadeinTaly, AGPL-3.0.': 'Basata su Heliarch di MadeinTaly, AGPL-3.0.', '{0}, firmware {1}.': '{0}, firmware {1}.', 'This device asks for its access token': 'Questo dispositivo chiede il suo codice di accesso',
   // Labels used by the example profiles

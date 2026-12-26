@@ -1,5 +1,6 @@
 // Step 3. A profile becomes the configuration the firmware reads at boot, or the reasons why the firmware cannot do it yet.
 // The device gets it once with the first flash (profile.h), and later from the app, when a profile is imported.
+import { BLE, bleList, can } from './ble.mjs';
 import { resolve } from './read.mjs';
 import { values } from './settings.mjs';
 
@@ -32,7 +33,9 @@ export function compile(profile) {
   no(p.board.chip === 'esp8266', 'esp8266 not supported yet');
   const lights = outputs.filter((o) => o.role === 'light'), rest = outputs.filter((o) => o.role !== 'light'), fan = rest.find((o) => o.driver === 'tc664');
   no(!lights.length, 'needs at least one light');
-  no(lights.some((o) => o.type !== 'pwm' || o.pin === undefined || o.active_low || o.safe), 'lights must be active-high pwm pins that are off when safe');
+  const gateway = p.ble_gateway;
+  no(gateway && (sensors.length || p.cooling), 'the Bluetooth gateway takes no sensor and no fan');
+  no(lights.some((o) => o.type !== 'pwm' || (o.pin === undefined && !gateway) || o.active_low || o.safe), 'lights must be active-high pwm pins that are off when safe');
   no(lights.some((o) => o.min_duty), 'min_duty not supported yet');
   for (const [k, usual] of [['freq_hz', 1000], ['gamma', 1], ['max_duty', 100]]) no(new Set(lights.map((o) => o[k] ?? usual)).size > 1, `all lights need the same ${k}: say it once, in lamp`);
   no(lights.some((o) => (o.freq_hz ?? 1000) < 100 || o.freq_hz > 40000), 'freq_hz goes from 100 to 40000');
@@ -62,11 +65,12 @@ export function compile(profile) {
   const [shared] = lights, relay = p.lamp?.relay;
   const ui = UI[keys.join() === 'A,B,W' && fan ? 'lamp' : 'app'];
   const config = {
-    v: 1, id: f.topic ?? p.id.replaceAll('-', '_').slice(0, 15), name: p.name, title: f.title ?? p.name, chip: p.board.chip, maker: f.maker ?? 'Heliarch', host: f.hostname ?? p.id, ap: f.access_point ?? p.id,
-    ...values(p), ui_url: f.ui_url ?? ui[0], ui_ready: f.ui_ready ?? ui[1], ntp: f.ntp ?? 'time.cloudflare.com', time_url: f.time_url ?? '',
+    v: 1, id: f.topic ?? p.id.replaceAll('-', '_').slice(0, 15), name: p.name, title: f.title ?? p.name, chip: `${p.board.chip}${gateway ? '-ble' : ''}`, maker: f.maker ?? 'Heliarch', host: f.hostname ?? p.id, ap: f.access_point ?? p.id,
+    ...values(p), ...(!can(p, 'effects') && { effects_enabled: false }), ui_url: f.ui_url ?? ui[0], ui_ready: f.ui_ready ?? ui[1], ntp: f.ntp ?? 'time.cloudflare.com', time_url: f.time_url ?? '',
     led: p.board.led ?? -1, pwm_hz: shared.freq_hz ?? 1000, gamma: shared.gamma ?? 1, max_duty: shared.max_duty ?? 100,
+    ...(gateway && { ble: { device: gateway.device, ...(gateway.tank && { tank: gateway.tank.toUpperCase() }), ...(gateway.hold_min && { hold_min: gateway.hold_min }) } }),
     ...(relay && { relay: { pin: relay.pin, low: !!relay.active_low } }),
-    lights: lights.map((o, i) => ({ pin: o.pin, key: keys[i], id: o.id[0].toUpperCase() + o.id.slice(1), label: o.label, shade: tint(o).shade, ripple: tint(o).ripple, flash: (o.flash ?? tint(o).flash) / 100 })),
+    lights: lights.map((o, i) => ({ pin: o.pin ?? -1, ...(gateway && { ble: bleList(o).map((c) => BLE[gateway.device].channels[c]) }), key: keys[i], id: o.id[0].toUpperCase() + o.id.slice(1), label: o.label, shade: tint(o).shade, ripple: tint(o).ripple, flash: (o.flash ?? tint(o).flash) / 100 })),
     ...(temp && { i2c: { sda: temp.sda, scl: temp.scl, temp: Number(temp.address ?? 0x48), ...(fan && { fan: Number(fan.address) }) }, thermal: { crit: hot.above, ok: hot.clear, trips: hot.latch_after ?? 1000000 } }),
     ...(cooling && { cooling: { target: cooling.target, max: cooling.max_target, from: cooling.from, full: cooling.full, min_on: fan.min_on ?? 35 } }),
     watch: watch.map((w) => ({ pin: w.pin, analog: w.read === 'analog' })),

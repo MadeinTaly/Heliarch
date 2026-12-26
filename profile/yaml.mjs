@@ -42,7 +42,7 @@ export function readTank(text) {
 }
 
 // Every exported file reads in the same order: who it is, how it looks, what is wired, what it does, how it connects.
-export const ORDER = ['$schema', 'heliarch', 'id', 'name', 'nickname', 'kind', 'habitat', 'tank', 'theme', 'board', 'channels', 'outputs', 'lamp', 'expanders', 'sensors', 'cooling', 'controls', 'protections', 'buttons', 'watch', 'schedule', 'presets', 'features', 'effects', 'moon', 'year', 'cycles', 'firmware'];
+export const ORDER = ['$schema', 'heliarch', 'id', 'name', 'nickname', 'kind', 'habitat', 'tank', 'theme', 'board', 'ble_gateway', 'channels', 'outputs', 'lamp', 'expanders', 'sensors', 'cooling', 'controls', 'protections', 'buttons', 'watch', 'schedule', 'presets', 'features', 'effects', 'moon', 'year', 'cycles', 'firmware'];
 
 // One line for each output, sensor and point, as in the example profiles.
 export function toYaml(source) {
@@ -50,7 +50,7 @@ export function toYaml(source) {
   doc.commentBefore = ' yaml-language-server: $schema=https://raw.githubusercontent.com/MadeinTaly/Heliarch/main/profile.schema.json\n Exported by the device. Wi-Fi and passwords are left out.';
   const inline = (...path) => { const list = doc.getIn(path); for (const x of list?.items ?? []) (x.value ?? x).flow = true; };
   for (const k of ['channels', 'buttons', 'outputs', 'sensors', 'controls', 'protections', 'year', 'cycles', 'expanders', 'watch']) inline(k);
-  for (const k of ['board', 'lamp', 'cooling', 'moon', 'effects']) { const x = doc.get(k); if (x) x.flow = true; }
+  for (const k of ['board', 'ble_gateway', 'lamp', 'cooling', 'moon', 'effects']) { const x = doc.get(k); if (x) x.flow = true; }
   inline('tank', 'decor'); inline('tank', 'fish'); const soil = doc.getIn(['tank', 'ground']); if (soil) soil.flow = true;
   inline('schedule', 'points'); (profile.presets ?? []).forEach((_, i) => inline('presets', i, 'points'));
   // Older YAML readers take a bare 10:00 for a number.

@@ -386,8 +386,35 @@
         }
       }
     },
+    "ble_gateway": {
+      "description": "The ESP32 drives no pins: it carries the light over Bluetooth to a lamp that speaks nothing else. It needs the firmware image that ends in -ble.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "device"
+      ],
+      "properties": {
+        "device": {
+          "description": "The lamp, as named in ble.json.",
+          "enum": [
+            "ecotech-radion"
+          ]
+        },
+        "tank": {
+          "description": "For ecotech-radion: its Mobius tank, four characters shown in the log. Needed only when more than one is in range.",
+          "type": "string",
+          "pattern": "^[0-9A-Fa-f]{4}$"
+        },
+        "hold_min": {
+          "description": "Minutes a command lasts, 15 if missing. If the ESP32 dies the lamp keeps its light for no longer than this, then follows its own schedule.",
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 180
+        }
+      }
+    },
     "channels": {
-      "description": "The lights, the short way: a pin and a colour for each channel.",
+      "description": "The lights, the short way: a pin and a colour for each channel. Behind a Bluetooth gateway, `ble` instead of the pin.",
       "type": "array",
       "minItems": 1,
       "maxItems": 16,
@@ -395,10 +422,24 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "pin",
           "color"
         ],
+        "oneOf": [
+          {
+            "required": [
+              "pin"
+            ]
+          },
+          {
+            "required": [
+              "ble"
+            ]
+          }
+        ],
         "properties": {
+          "ble": {
+            "$ref": "#/definitions/ble"
+          },
           "pin": {
             "$ref": "#/definitions/pin"
           },
@@ -470,6 +511,9 @@
           "safe"
         ],
         "properties": {
+          "ble": {
+            "$ref": "#/definitions/ble"
+          },
           "id": {
             "type": "string",
             "pattern": "^[a-z][a-z0-9_]*$"
@@ -600,6 +644,11 @@
           {
             "required": [
               "pin"
+            ]
+          },
+          {
+            "required": [
+              "ble"
             ]
           },
           {
@@ -1450,6 +1499,25 @@
     }
   ],
   "definitions": {
+    "ble": {
+      "description": "Colour of the lamp behind the Bluetooth gateway, one of those of its device in ble.json, or up to 4 that move together.",
+      "oneOf": [
+        {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          }
+        }
+      ]
+    },
     "points": {
       "type": "array",
       "minItems": 1,

@@ -30,6 +30,7 @@ All components are optional: any number of light channels, or none, with or with
 |---|---|---|
 | **Xaqua Utopya**, with a new controller | ESP32-C3 with the Heliarch firmware, inside the lamp | in use every day over the author's reef |
 | **Your own LED lamp** | ESP32, C3 or S3 with the Heliarch firmware | yes, one PWM pin for each channel: see the [boards](#compatible-boards-and-controllers) |
+| **EcoTech Radion** of the Mobius app | an ESP32, C3 or S3 as a [Bluetooth gateway](#bluetooth-gateway): nothing to wire | experimental, tried on a simulated lamp |
 | **Xaqua Utopya**, with its original firmware | [Commander](https://github.com/MadeinTaly/Heliarch/blob/commander/commander/README.md) | experimental, tried on simulated lamps |
 | **WLED**, white strips with adjustable temperature | Commander | experimental, tried on simulated lamps |
 | **WLED**, RGB strips | Commander | experimental, tried on simulated lamps |
@@ -89,6 +90,15 @@ The first row is a ready-made controller sold with WLED: [how to install Heliarc
 
 ESP8266 suits small devices: few safe pins, one analog input, software PWM and no automatic rollback after an update.
 
+### Bluetooth gateway
+
+Some lamps speak only Bluetooth. An ESP32 near them, without a single wire, runs the day and carries it to the lamp: the profile says `ble_gateway`, then
+the device. [How it works](firmware/README.md#bluetooth-gateway).
+
+| Device, and its name in the profile | Runs on | State | Sample to download |
+|---|---|---|---|
+| EcoTech Radion, of the Mobius app<br>`ecotech-radion` | esp32, esp32s3, esp32c3 | experimental, tried on a simulated lamp | [ecotech-radion.yaml](https://madeintaly.github.io/Heliarch/profiles/ecotech-radion.yaml) |
+
 ## Aquariums, terrariums and greenhouses
 
 One profile describes one tank. Download the closest one, open it in the
@@ -98,6 +108,7 @@ wiring, your species and your equipment.
 | Habitat | What the profile controls | Runs firmware/ | YAML |
 |---|---|---|---|
 | <img src="docs/habitats/reef.jpg" width="260" alt="Reef tank"> | **Reef, simple**: three light channels, no sensor | yes | [reef-simple.yaml](https://madeintaly.github.io/Heliarch/profiles/reef-simple.yaml) |
+| | **EcoTech Radion** over Bluetooth, eight channels, nothing to wire | yes, untested | [ecotech-radion.yaml](https://madeintaly.github.io/Heliarch/profiles/ecotech-radion.yaml) |
 | | **Reef lamp**: three channels, I²C temperature probe and fan, thermal protection | yes, in daily use | [lamp-tc664.yaml](https://madeintaly.github.io/Heliarch/profiles/lamp-tc664.yaml) |
 | | **Reef light**: three channels, heatsink fan, water temperature | not yet | [marine.yaml](https://madeintaly.github.io/Heliarch/profiles/marine.yaml) |
 | | **Reef, eight channels**: PWM expander, dosing, top-off, leak detection | not yet | [reef-8ch.yaml](https://madeintaly.github.io/Heliarch/profiles/reef-8ch.yaml) |

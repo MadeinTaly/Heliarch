@@ -38,6 +38,7 @@ void apiEffect() {
   JsonDocument d; if (!body(d)) return;
   int id = fxId(d["name"] | ""), in = d["intensity"] | 50, sp = d["speed"] | 50;
   long dur = d["duration_s"] | (id == FX_STORM ? 1200L : 0L);
+  if (GATEWAY) return bad("this lamp cannot do effects");
   if (id < 0 || id == FX_MOON) return bad("name: clouds|rain|lightning|storm|ripple|fog");
   if (in < 0 || in > 100 || sp < 0 || sp > 100) return bad("intensity/speed 0..100");
   if (dur < 0 || dur > 7 * 86400L) return bad("duration_s 0..604800");
@@ -60,7 +61,7 @@ void apiState() {
              ",\"fan\":{\"pct\":" + fanPct() + ",\"rpm\":" + fanRpm + ",\"mode\":\"" + (fanMode == FAN_MARGIN ? "margin" : "auto") + "\",\"margin\":" + fanMargin + ",\"need\":" + fanNeed + (fanForced >= 0 ? ",\"forced\":" + String(fanForced) : String("")) + ",\"need_temp\":" + fanNeedT + ",\"need_light\":" + fanNeedL + ",\"need_model\":" + fanNeedM + ",\"t0\":" + fanT0 + ",\"t1\":" + fanT1 + ",\"boost\":" + stallBoost + "},\"schedule\":{\"steps\":" + nSteps + ",\"hash\":" + schedHash + "},\"uptime\":" + millis() / 1000 +
              ",\"rssi\":" + WiFi.RSSI() + ",\"heap\":" + ESP.getFreeHeap() + ",\"reset_reason\":" + (int)esp_reset_reason() +
              ",\"exp\":{\"active\":" + tf(expActive()) + ",\"factor\":" + String((int)roundf(expK * 100)) + ",\"cut_min\":" + expCut / 60 + "}" +
-             ",\"manual_left_s\":" + (manual && manualUntil ? (int32_t)(manualUntil - millis()) / 1000 : manual && manualExp && timeOk ? (int32_t)(manualExp - time(nullptr)) : 0) + ",\"configured\":" + tf(cfg.n) + ",\"chip\":\"" + CHIP + "\"}";
+             ",\"manual_left_s\":" + (manual && manualUntil ? (int32_t)(manualUntil - millis()) / 1000 : manual && manualExp && timeOk ? (int32_t)(manualExp - time(nullptr)) : 0) + bleJson() + ",\"configured\":" + tf(cfg.n) + ",\"chip\":\"" + CHIP + "\"}";
   sendJson(200, s);
 }
 
@@ -298,7 +299,7 @@ void apiConfigPost() {
 
 // Only for a configured device.
 void lampRoutes() {
-  server.on("/mini", [] { String p = PAGE; p.replace("%TITLE%", pageTitle()); p.replace("%KEYS%", keysJson()); server.send(200, "text/html", p); });
+  server.on("/mini", [] { String p = PAGE; p.replace("%TITLE%", pageTitle()); p.replace("%KEYS%", keysJson()); p.replace("%FX%", GATEWAY ? " hidden" : ""); server.send(200, "text/html", p); });
   // Saved days: opaque JSON for the ESP (the interface manages it), only the size is limited.
   server.on("/api/days", HTTP_GET, [] { sendJson(200, prefs.getString("days", "{\"days\":[]}")); });
   server.on("/api/days", HTTP_POST, [] {

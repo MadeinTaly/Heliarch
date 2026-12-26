@@ -17,7 +17,8 @@ ${text(c, { id: 'id', name: 'name', title: 'title', chip: 'chip', maker: 'maker'
   for (int i = 0; i < N_NAMES; i++) strcpy(c.names[i], names[i]);
   c.led = ${c.led}; c.set.pwm_hz = ${c.pwm_hz}; c.maxDuty = ${c.max_duty};
   c.n = ${c.lights.length};
-${c.lights.map((l, i) => `  c.light[${i}] = Light{${l.pin}, ${q(l.key)}, ${q(l.id)}, ${q(l.label)}, ${l.shade}, ${l.ripple}, ${l.flash}};`).join('\n')}
+${c.lights.map((l, i) => `  c.light[${i}] = Light{${l.pin}, ${q(l.key)}, ${q(l.id)}, ${q(l.label)}, ${l.shade}, ${l.ripple}, ${l.flash}${l.ble ? `, ${list(l.ble)}` : ''}};`).join('\n')}
+${c.ble ? `  strcpy(c.bleDevice, ${q(c.ble.device)}); strcpy(c.tank, ${q(c.ble.tank ?? '')}); c.holdMin = ${c.ble.hold_min ?? 15};` : ''}
   c.hasTemp = ${!!c.i2c}; c.hasFan = ${!!c.cooling};
 ${c.i2c ? `  c.sda = ${c.i2c.sda}; c.scl = ${c.i2c.scl}; c.tempAddr = ${c.i2c.temp}; c.crit = ${c.thermal.crit}; c.ok = ${c.thermal.ok}; c.trips = ${c.thermal.trips};` : ''}
 ${c.cooling ? `  c.fanAddr = ${c.i2c.fan}; c.target = ${c.cooling.target}; c.targetMax = ${c.cooling.max}; c.fanT0 = ${c.cooling.from}; c.fanT1 = ${c.cooling.full}; c.fanMinOn = ${c.cooling.min_on};` : ''}

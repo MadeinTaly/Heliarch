@@ -199,6 +199,19 @@ int main() {
     c.hasTemp = c.hasFan = false; assert(!pinInUse(c, sda));
     c.nButtons = 1; c.buttons[0] = 10; assert(pinInUse(c, 10));
   }
+  {  // the Bluetooth gateway: channels instead of pins, more lights than a C3 has PWM, and never taken for the other kind
+    Config c = plain(8, {-1, -1, -1, -1, -1, -1, -1, -1}); strcpy(c.chip, "esp32c3-ble"); strcpy(c.bleDevice, "ecotech-radion"); for (int i = 0; i < 8; i++) c.light[i].ble[0] = 16 + i;
+    auto why = [&](const char *chip = "esp32c3-ble") { const char *e = configError(c, chip); return std::string(e ? e : ""); };
+    assert(why() == "" && why("esp32c3") != "" && why("esp32-ble") != "");
+    strcpy(c.tank, "405F"); assert(why() == ""); strcpy(c.tank, "405f"); assert(why() != ""); *c.tank = 0;
+    c.light[1].ble[1] = 16; assert(why() != ""); c.light[1].ble[1] = 1; assert(why() != ""); c.light[1].ble[1] = 100; assert(why() != ""); c.light[1].ble[1] = 0;
+    c.light[2].pin = 4; assert(why() != ""); c.light[2].pin = -1; c.light[2].ble[0] = 0; assert(why() != ""); c.light[2].ble[0] = 18;
+    c.relay = 12; assert(why() != ""); c.relay = -1; for (int m : {4, 181}) { c.holdMin = m; assert(why() != ""); } c.holdMin = 180; assert(why() == ""); strcpy(c.bleDevice, "other"); assert(why() != ""); strcpy(c.bleDevice, "ecotech-radion"); assert(why() == "");
+    c.nButtons = 1; c.buttons[0] = 10; assert(why() == "");
+    assert(!chipPins("esp32-other") && !chipPins("esp32c3-") && chipPins("esp32-ble") == chipPins("esp32"));
+  }
+  refused("Bluetooth", [](Config &c) { c.light[0].ble[0] = 18; });
+  refused("tank", [](Config &c) { strcpy(c.tank, "405F"); });
   std::puts("test_config OK");
   return 0;
 }

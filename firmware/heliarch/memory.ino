@@ -102,7 +102,7 @@ bool saveFiles(const String &config, const String &profile) {
 void savePins(const Config &c) {
   uint8_t now[MAX_PINS], old[MAX_PINS]; size_t n = 0, had = sys.getBytesLength("pins");
   had = had && had <= sizeof old ? sys.getBytes("pins", old, sizeof old) : 0;
-  for (int i = 0; i < c.n; i++) now[n++] = c.light[i].pin;
+  for (int i = 0; i < c.n; i++) if (c.light[i].pin >= 0) now[n++] = c.light[i].pin;
   for (size_t i = 0; i < had && n < MAX_PINS; i++) if (!pinInUse(c, old[i])) now[n++] = old[i];
   if (n != had || memcmp(now, old, n)) sys.putBytes("pins", now, n);
 }
@@ -186,7 +186,7 @@ void apiProfilePost() {
   d.clear();  // room for the copy read back after writing
   if (!whole || !saveFiles(config, profile)) { logf("configuration: save failed"); return sendJson(500, "{\"error\":\"memory full or faulty: nothing changed\"}"); }
   Preferences p; p.begin(c->id, false);  // what the profile says replaces what was changed at run time
-  for (const char *k : {SETTINGS_IN_PROFILE, "nsteps3", "sched3", "nfx2", "fxw", "schedsrc", "days"}) if (p.isKey(k)) p.remove(k);
+  for (const char *k : {SETTINGS_IN_PROFILE, "nsteps3", "sched3", "nfx2", "fxw", "schedsrc", "days", "tank"}) if (p.isKey(k)) p.remove(k);
   LittleFS.remove(TANK_FILE);
   if (days.length() && !p.putString("days", days)) logf("days: NVS save failed");
   p.end();

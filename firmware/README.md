@@ -30,6 +30,7 @@ Wi-Fi, so one that is rolled back leaves nothing behind.
 | `heliarch.ino` | start and loop |
 | `light.ino` | the day, cycles, effects, manual, the last step before the pins |
 | `settings.ino`, `memory.ino` | settings in use; what survives a restart, import and export |
+| `ble.ino`, `mobius.h` | only in the image of the Bluetooth gateway: the radio, and all the rest for the Radion: messages, search, when to send. The second is tested on a computer over whole simulated days |
 | `cooling.ino`, `panel.ino` | temperature, fan and failsafe; buttons and watched pins |
 | `api.ino`, `mqtt.ino`, `history.ino`, `wifi.ino`, `clock.ino`, `log.ino` | HTTP, broker and Home Assistant, charts, network, time, log |
 
@@ -73,6 +74,50 @@ opens its own access point after 30 s. **Never publish a profile that contains p
 
 With `buttons` in the profile, a short press turns the lights off or back to the day. Held for 10 s it forgets the network and
 the password and opens the access point again; configuration and day stay.
+
+## Bluetooth gateway
+
+For a lamp that speaks only Bluetooth. It is the same firmware without pins: the day, manual levels and cycles of the app, or of the YAML of the first
+install, travel over Bluetooth instead of going to the GPIOs. The YAML names the gateway, then the device behind it:
+
+```yaml
+board: {model: esp32-devkitc}
+ble_gateway: {device: ecotech-radion}
+channels:
+  - {ble: royal_blue, color: royal blue}
+  - {ble: [cool_white, warm_white], color: white}   # two colours of the lamp moved together
+```
+
+The devices and their colours are in [ble.json](../ble.json). It takes an ESP32, S3 or C3, with its USB power and nothing else, a few metres from the lamp.
+
+1. Flash the image that ends in `-ble`. Until a release has it, build it, after `arduino-cli lib install NimBLE-Arduino@2.6.1`:
+   ```
+   arduino-cli compile --fqbn esp32:esp32:esp32:FlashMode=dio,PartitionScheme=min_spiffs --build-property compiler.cpp.extra_flags=-DBLE_GATEWAY --output-dir build firmware/heliarch
+   ```
+2. As with any other device: the access point `Heliarch`, the Wi-Fi, then import the profile. Or compile it in, as `profile.h`.
+
+The two kinds of image do not mix: each refuses the profiles and the updates of the other. Up to 8 channels.
+
+**Not every lamp can do everything.** The day, manual levels and cycles run in the ESP32, so all of them have those. What a lamp cannot do is written in
+ble.json, `without`: the profile refuses it, the app and Home Assistant do not offer it. For the Radion that is effects, too fast for Bluetooth. The colours a
+model turns out not to have are named in the app. Home Assistant gets the same light and sensors as the other devices, and whether the lamp is reachable.
+The image is too large to be installed over WLED.
+
+### `ecotech-radion`
+
+**Experimental: it compiles and passes the tests against a simulated lamp, nobody has tried it on a real one.** First try without animals under it.
+Sample: [ecotech-radion.yaml](../profiles/ecotech-radion.yaml).
+
+- Set the lamp up in the Mobius app first, with a schedule of its own, then close the app. Every command lasts 15 minutes, `hold_min` in `ble_gateway`, and is renewed at a third of that:
+  **if the ESP32 dies, the lamp goes back to that schedule by itself.** Without the time the ESP32 sends nothing.
+- It commands the lights of the tank **of the same model** as the one it is connected to. Pumps are left alone.
+- With more than one Mobius tank in range it commands none, and the log lists them: write yours, `ble_gateway: {device: ecotech-radion, tank: "405F"}`. In
+  a block of flats do it anyway. A tank nobody named is taken after three searches that see no other, about half a minute, and
+  remembered until the next import.
+- A lamp accepts one connection at a time. The ESP32 leaves it free between commands; while the Mobius app is connected the ESP32 waits.
+
+The protocol is the work of [home-assistant-ecotech-mobius](https://github.com/denov/home-assistant-ecotech-mobius) (AGPL-3.0-or-later). Not affiliated with
+EcoTech Marine.
 
 ## What it supports today
 
