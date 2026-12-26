@@ -12,7 +12,8 @@ mkdirSync(`${out}/app`);
 await build({ entryPoints: [`${root}app/main.mjs`], bundle: true, minify: !process.env.DEBUG, format: 'esm', outfile: `${out}/app/app.js` });
 mkdirSync(`${out}/commander`);
 await build({ entryPoints: [`${root}commander/shell.mjs`], bundle: true, minify: !process.env.DEBUG, format: 'esm', outfile: `${out}/commander/shell.js` });
-for (const f of ['index.html', 'shell.css']) cpSync(`${root}commander/${f}`, `${out}/commander/${f}`);
+for (const f of ['index.html', 'shell.css', 'manifest.webmanifest']) cpSync(`${root}commander/${f}`, `${out}/commander/${f}`);
+cpSync(`${root}commander/icons`, `${out}/commander`, { recursive: true });
 // Its logo is the one of Heliarch with a red star in place of the dot.
 const logo = readFileSync(`${root}brand/logo.svg`, 'utf8'), dot = /<circle cx="627" cy="150" r="29" fill="(#E8432F)"\/>/;
 if (!dot.test(logo)) throw new Error('brand/logo.svg: the red dot has moved, and Commander puts its star there');

@@ -12,7 +12,7 @@ import { proxy } from './proxy.mjs';
 
 const HOME = new BlockList();
 for (const [net, bits] of [['10.0.0.0', 8], ['172.16.0.0', 12], ['192.168.0.0', 16], ['169.254.0.0', 16]]) HOME.addSubnet(net, bits);
-const PAGE = { '/commander.svg': ['commander.svg', 'image/svg+xml'], '/': ['index.html', 'text/html; charset=utf-8'], '/shell.js': ['shell.js', 'text/javascript'], '/shell.css': ['shell.css', 'text/css'] };
+const PAGE = { '/commander.svg': ['commander.svg', 'image/svg+xml'], '/': ['index.html', 'text/html; charset=utf-8'], '/shell.js': ['shell.js', 'text/javascript'], '/shell.css': ['shell.css', 'text/css'], '/manifest.webmanifest': ['manifest.webmanifest', 'application/manifest+json'], ...Object.fromEntries([180, 192, 512].map((n) => [`/commander-${n}.png`, [`commander-${n}.png`, 'image/png']])) };
 const oops = (status, message, args) => Object.assign(new Error(message), { status, args });
 
 export async function createCommander({ dir, access: first, imported = [], hosts = [], home = HOME, now, log = console.log }) {

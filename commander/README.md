@@ -63,6 +63,12 @@ find and add them.
 
 It refuses requests that come from other sites, and addresses outside the home network. **Never expose it to the internet without HTTPS and a login in front.**
 
+## As an app
+
+The page offers to install itself, on the phone and on the computer, until it is installed or you close the offer; the link at the bottom stays. Browsers do it with one
+touch only over HTTPS, or on the computer Commander runs on. On a phone over HTTP the page says how to add it to the home screen from the menu of the browser: some then
+open it as an app, others as a bookmark.
+
 ## Who can change things
 
 Everyone at home, until you decide otherwise. To protect it, **Who can change things** at the bottom of the page: whoever has no password may then

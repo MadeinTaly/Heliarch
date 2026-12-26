@@ -63,4 +63,11 @@ input, select { width: 100%; min-height: 2.9rem; padding: 0 .85rem; border: 1px 
 .visitor { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .visitor[hidden] { display: none; }
 .visitor button { flex: none; padding: .5rem 1rem; border: 0; border-radius: 999px; background: #202e69; color: inherit; font: inherit; cursor: pointer; }
-.keys { justify-self: start; margin-top: 1rem; padding: .5rem 0; border: 0; background: none; color: var(--muted); font: inherit; text-decoration: underline; cursor: pointer; }
+.banner { display: flex; align-items: center; gap: .75rem; margin-bottom: 1rem; padding: .75rem; border-radius: 1.25rem; background: var(--surface); }
+.banner img { flex: none; width: 2.75rem; height: 2.75rem; border-radius: .75rem; }
+.banner span { flex: 1; min-width: 0; }
+.banner button { flex: none; min-height: 2.75rem; padding: 0 1rem; border: 0; border-radius: 999px; background: var(--accent); color: var(--bg); font-weight: 620; }
+.banner .shut { display: grid; place-items: center; width: 2.75rem; padding: 0; background: none; color: var(--muted); }
+.banner .shut svg { width: 1.2rem; height: 1.2rem; }
+.foot { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
+.keys { margin-top: 1rem; padding: .5rem 0; border: 0; background: none; color: var(--muted); font: inherit; text-decoration: underline; cursor: pointer; }

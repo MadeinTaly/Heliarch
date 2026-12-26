@@ -1,6 +1,7 @@
 // The page of Commander: the lamps of the house, and the Heliarch app of the one that is open. The app runs in a frame of its
 // own: leaving a lamp throws the frame's page away, and with it its polling and its 3D view.
 import { lang, t } from '../web/i18n.mjs';
+import { watch } from './install.mjs';
 
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const svg = (...kids) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.append(...kids); return s; };
@@ -14,13 +15,20 @@ const root = document.getElementById('shell'), list = el('ul', { className: 'lam
 const news = el('p', { className: 'state bad', hidden: true }); news.setAttribute('role', 'alert');
 const visitorText = el('span'), visitor = el('p', { className: 'visitor', hidden: true }, visitorText, el('button', { type: 'button', id: 'enter', textContent: t('Sign in'), onclick: () => signIn() }));
 const keys = el('button', { type: 'button', id: 'keys', className: 'keys', textContent: t('Who can change things'), onclick: () => guard() });
+const HOW = { button: 'Keep Commander at hand, as an app.', share: 'Keep Commander at hand, as an app: touch Share, then Add to Home Screen.', menu: 'Keep Commander at hand, as an app: open the menu of the browser, then Add to Home screen.' };
+const appText = el('span'), appGo = el('button', { type: 'button', id: 'install', textContent: t('Install'), onclick: () => app.install() });
+const banner = el('p', { className: 'banner', hidden: true }, el('img', { src: '/commander-192.png', alt: '' }), appText, appGo, el('button', { type: 'button', className: 'shut', ariaLabel: t('Close'), onclick: () => { asked = false; app.close(); } }, path('M6 6l12 12M18 6L6 18')));
+const appLink = el('button', { type: 'button', id: 'app', className: 'keys', textContent: t('Install as an app'), hidden: true, onclick: () => { if (app.link() === 'button') app.install(); else { asked = true; offered(); banner.scrollIntoView({ block: 'nearest' }); } } });
+let asked = false; // from the link: the way to do it is shown again
+const app = watch(() => offered());
+function offered() { const way = app.banner() ?? (asked ? app.link() : null); banner.hidden = !way; appLink.hidden = !app.link() || Boolean(way); if (way) { appText.textContent = t(HOW[way]); appGo.hidden = way !== 'button'; } }
 const barName = el('b'), barState = el('span'), frame = el('iframe'), away = el('div', { className: 'away', hidden: true });
 const back = el('button', { type: 'button', textContent: t('All lamps'), onclick: () => { location.hash = ''; } });
 root.append(
-  el('main', { className: 'house' }, el('header', { className: 'top' }, el('img', { src: '/commander.svg', alt: '' }), el('h1', { textContent: 'Heliarch Commander' })), news, visitor, empty, list, keys),
+  el('main', { className: 'house' }, el('header', { className: 'top' }, el('img', { src: '/commander.svg', alt: '' }), el('h1', { textContent: 'Heliarch Commander' })), banner, news, visitor, empty, list, el('div', { className: 'foot' }, keys, appLink)),
   el('section', { className: 'stage', ariaLabel: t('Open lamp') }, el('div', { className: 'bar' }, back, el('div', {}, barName, barState)), away, frame)
 );
-document.documentElement.lang = lang;
+document.documentElement.lang = lang; offered();
 
 const typeOf = (id) => types.find((x) => x.id === id) ?? { label: id }, labelOf = (x) => (lang === 'it' && x.it) || x.label;
 let types = [], lamps = [], access = 'open', closed = false, owner = true, open = null, loaded = '', loadedAt = 0, timer;
