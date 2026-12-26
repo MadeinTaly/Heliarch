@@ -9,11 +9,19 @@ installed on that lamp. It works for those that have it, and for those you canno
 |---|---|
 | <img src="../docs/commander-day.png" width="560" alt="The day of a lamp as coloured slots, from sunrise to night"> | <img src="../docs/commander-phone.png" width="380" alt="The list of the lamps, and one of them open, on a phone"> |
 
-These are simulated lamps.
+These are simulated lamps. This is a real one, the author's reef: an ESP32 with Heliarch, opened and moved by hand from Commander.
+
+[![The colours change in Commander and over the reef](../docs/commander-reef.webp)](../docs/commander-reef.mp4)
+
+Twice as fast here: [the video at normal speed](../docs/commander-reef.mp4), 27 seconds. The camera is [Shoalgaze](https://github.com/MadeinTaly/Shoalgaze).
+
+| Its day | Blue | Pink |
+|---|---|---|
+| ![The reef in the light of its day](../docs/commander-reef-day.jpg) | ![The same reef in blue light](../docs/commander-reef-blue.jpg) | ![The same reef in pink light](../docs/commander-reef-pink.jpg) |
 
 | Type | Lamp | Where the day runs | Tried on a real lamp |
 |---|---|---|---|
-| ESP32 with Heliarch | an ESP32 with the [Heliarch firmware](../firmware/README.md) | **in the lamp** | an early version, reading only |
+| ESP32 with Heliarch | an ESP32 with the [Heliarch firmware](../firmware/README.md) | **in the lamp** | yes, the author's: colours by hand and back to its day |
 | WLED, adjustable white | WLED on a white strip with adjustable temperature | in Commander | no |
 | WLED, colour strip | WLED on an RGB strip | in Commander | no |
 | Xaqua, original firmware | Xaqua Utopya, Smart Connector | in Commander | its commands, for months, by an earlier program; the day run by Commander, no |
@@ -22,7 +30,7 @@ These are simulated lamps.
 | Red Sea ReefLED | RSLED50, 90, 160 and 60, 115, 170 | in Commander | **no, experimental** |
 | AI Prime HD, Hydra HD | AI Prime HD, Hydra 26 HD, Hydra 52 HD, with the Wi-Fi firmware of the myAI app | in Commander | **no, experimental** |
 
-**First experimental version: do not use it over animals yet.** Commander itself has never controlled a real lamp, only simulated ones. If you try it on a bench, tell how it
+**First experimental version: do not use it over animals yet.** The only real lamp it has commanded is the author's ESP32 with Heliarch, for a few minutes: all the others were simulated. If you try it on a bench, tell how it
 went.
 
 The app is the same one the ESP32 devices use, not a copy: a change to it reaches both.
