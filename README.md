@@ -30,17 +30,22 @@ All components are optional: any number of light channels, or none, with or with
 |---|---|---|
 | **Xaqua Utopya**, with a new controller | ESP32-C3 with the Heliarch firmware, inside the lamp | in use every day over the author's reef |
 | **Your own LED lamp** | ESP32, C3 or S3 with the Heliarch firmware | yes, one PWM pin for each channel: see the [boards](#compatible-boards-and-controllers) |
-| **EcoTech Radion** of the Mobius app | an ESP32, C3 or S3 as a [Bluetooth gateway](#bluetooth-gateway): nothing to wire. Or a computer with a Bluetooth adapter, with [Commander](https://github.com/MadeinTaly/Heliarch/blob/commander/commander/README.md#bluetooth-lamps) | experimental, tried on a simulated lamp |
-| **Xaqua Utopya**, with its original firmware | [Commander](https://github.com/MadeinTaly/Heliarch/blob/commander/commander/README.md) | experimental: its commands were used for months on the author's lamp, by an earlier program; the day run by Commander was not |
+| **EcoTech Radion** of the Mobius app | an ESP32, C3 or S3 as a [Bluetooth gateway](#bluetooth-gateway): nothing to wire. Or a computer with a Bluetooth adapter, with [Commander](https://github.com/MadeinTaly/Heliarch-commander#bluetooth-lamps) | experimental, tried on a simulated lamp |
+| **Xaqua Utopya**, with its original firmware | [Commander](https://github.com/MadeinTaly/Heliarch-commander) | experimental: its commands were used for months on the author's lamp, by an earlier program; the day run by Commander was not |
 | **WLED**, white strips with adjustable temperature | Commander | experimental, tried on simulated lamps |
 | **WLED**, RGB strips | Commander | experimental, tried on simulated lamps |
 | **Kessil AP700** | Commander | experimental, tried on simulated lamps |
 | **Red Sea ReefLED** 50, 90, 160, 60, 115, 170 | Commander | experimental, tried on simulated lamps |
 | **AI Prime HD, Hydra 26 HD, Hydra 52 HD** | Commander | experimental, tried on simulated lamps |
-| **A lamp its maker abandoned** | a small driver for Commander: there is a [guide](https://github.com/MadeinTaly/Heliarch/blob/commander/skills/heliarch-driver/SKILL.md) | the next one can be yours |
+| **A lamp its maker abandoned** | a small driver for Commander: there is a [guide](https://github.com/MadeinTaly/Heliarch-commander/blob/main/skills/heliarch-driver/SKILL.md) | the next one can be yours |
 
-Commander is one page for all the lamps of a house, also those without Heliarch: [here it moves the colours of a real reef](https://madeintaly.github.io/Heliarch/commander-reef.mp4). It is a first experimental version, on the branch `commander`: not over
-animals yet.
+**[Heliarch Commander](https://github.com/MadeinTaly/Heliarch-commander)** is one page for all the lamps of a house, also those without Heliarch: [here it moves the colours of a real reef](https://madeintaly.github.io/Heliarch/commander-reef.mp4).
+It is a first experimental version: not over animals yet.
+
+| Repository | Holds |
+|---|---|
+| **Heliarch**, this one | the ESP32 firmware, the app, the YAML profiles and their checks, the simulator |
+| [Heliarch-commander](https://github.com/MadeinTaly/Heliarch-commander) | the page with all the lamps, and the drivers for lamps without Heliarch. It takes the app from here as a dependency |
 
 ## With Claude Code
 
