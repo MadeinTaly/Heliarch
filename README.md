@@ -1,3 +1,6 @@
+> **Commander has moved to [MadeinTaly/Heliarch-commander](https://github.com/MadeinTaly/Heliarch-commander)**, with its history. New versions, drivers and issues are there.
+> This branch stays as it was for the links that point to it, and is no longer updated. The firmware and the app are on [main](https://github.com/MadeinTaly/Heliarch).
+
 ![Heliarch: controllers for aquariums, terrariums and greenhouses](docs/cover.jpg)
 
 # Heliarch
