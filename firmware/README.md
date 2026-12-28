@@ -53,7 +53,7 @@ Then:
 3. From then on its name is the `id` of the profile: for example `http://radion-demo.local`. The log is at `/log`: that is what to send if something is wrong.
 
 The chip is what counts, not the brand. M5Stack: Basic, Fire, Core2, Atom Lite, Atom Matrix and StickC are `esp32`; CoreS3, AtomS3, StampS3, Cardputer and Dial
-are `esp32s3`; Stamp C3 is `esp32c3`. NanoC6 and Tab5 have other chips, without an image yet.
+are `esp32s3`; Stamp C3 is `esp32c3`; NanoC6 is `esp32c6`, from 1.10.0. Tab5 has another chip, without an image.
 
 ## The profile decides
 
@@ -65,7 +65,8 @@ The same image becomes a different device according to the blocks it finds in th
 | `ble_gateway`, and `channels` with `ble` | drives no pin: it carries the light over Bluetooth |
 | `sensors`, `cooling`, `protections` | reads the temperature, runs the fan, switches off when too hot. Not with `ble_gateway` |
 | `buttons`, `board.led`, `lamp.relay` | uses those pins. Without the block it leaves them alone |
-| `cycles`, `effects`, `firmware.mqtt` | offers them in the app, and speaks to Home Assistant |
+| `cycles`, `effects`, `presets`, `firmware.mqtt` | offers them in the app, and speaks to Home Assistant |
+| `year`, `moon` | makes the day longer or shorter with the seasons, and gives the night the light of the real moon |
 
 To change its nature import another profile: nothing to flash again. The one exception is the image without `-ble` in its name, made small to fit over WLED:
 it has no Bluetooth and refuses a `ble_gateway`, saying so. To have it, update the device with the `-ble` image of its chip.
@@ -77,6 +78,18 @@ profile replaces everything it can say: day, PWM frequency and curve, time zone,
 What it cannot say stays as it was set on the device: calibration, brightness, cooling. A pin that drove a light and that the new
 profile no longer mentions is still held low: unplug what is wired to it. Without the app: `POST /api/profile` with user `admin` and the
 password.
+
+## Seasons, moon and late drivers
+
+From 1.10.0. A profile that uses one of them travels as version 2 of the configuration, which older firmware refuses: it would have left them out
+without a word. It is stored as version 1: whoever goes back to an older firmware keeps the day, without seasons.
+
+- **`year`**, up to 12 dates. The device stretches the lit part of the day around its middle, and scales the levels. Lit means from a tenth of the brightest
+  level: moonlight is not. A `moon` slot keeps its own level. The season is worked out once a minute from the date; without the date the last known one stays.
+- **`moon`** is the least light of each channel at night: the value of the profile times the lit part of the real moon. Without the date there is none.
+- **`min_duty`** of a light: any level above 0 starts from there. 0 stays 0, and the thermal protection still goes below it.
+
+A cycle takes its share of the season's day. `firmware/test/test_year.cpp` compares the firmware with the simulator all year round.
 
 ## Public image
 
@@ -175,11 +188,11 @@ EcoTech Marine.
 
 ## What it supports today
 
-ESP32, S3 and C3, with images in the releases: a profile can name an S2 or a C6, but there is no image for them yet. 1 to 8 PWM
-lights, no more than the channels of the chip (6 on C3); optionally one TCN75A
-sensor with a TC664 fan, thermal protection and cooling model; up to 4 buttons; schedule, effects, moon, one acclimation cycle
-and blackout treatments; Home Assistant over MQTT. The generator refuses a profile that asks for more: relays, controls,
-seasons and expanders come next. The HTTP and MQTT interfaces are still those of the original lamp, not yet the ones
-in [SPEC.md](../SPEC.md).
+ESP32, S3, C3 and C6, with images in the releases. The S2 has too little memory: the program does not fit. 1 to 8 PWM
+lights, no more than the channels of the chip (6 on C3 and C6); optionally one TCN75A
+sensor with a TC664 fan, thermal protection and cooling model; up to 4 buttons; schedule, presets, seasons, effects, moon, one acclimation cycle
+and blackout treatments; [Home Assistant over MQTT](../docs/home-assistant.md). The generator refuses a profile that asks for more: relays, controls
+and expanders are not there yet. The [HTTP](../docs/http-api.md) and MQTT interfaces are still those of the original lamp. Of the ones in
+[SPEC.md](../SPEC.md) they have `POST /api/fields`, `…/set` and `…/result`, for lights, intensity, mode and effect.
 
 `firmware/test/run.sh` runs the tests of `core.h` on the computer: thermal failsafe, saved formats and configuration checks included.

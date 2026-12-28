@@ -16,7 +16,7 @@ flicker. RAM is short: keep history small and stream JSON. GPIO16 has no interru
 new device with several functions, propose an ESP32.
 
 On ESP32 chips, LEDC trades frequency for resolution: clock / frequency = steps, 14 bits at most. The clock is 80 MHz on the
-classic ESP32 and 40 MHz on C3, S2 and S3 with this firmware: 1 kHz gives 14 bits on both, 19.5 kHz gives 12 and 11, 40 kHz gives 10 and 9.
+classic ESP32 and 40 MHz on C3, C6, S2 and S3 with this firmware: 1 kHz gives 14 bits on both, 19.5 kHz gives 12 and 11, 40 kHz gives 10 and 9.
 
 **Choosing `lamp.freq_hz`** (100 to 40000, 1000 if missing). It depends on what the pin drives, not on the chip:
 

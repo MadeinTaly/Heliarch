@@ -26,7 +26,7 @@ The sections answer five questions, in this order. An export always writes them 
 | `features` | optional: `effects`, `cycles`, `preview`, `photo`, `updates`. All on; `false` takes one out of the app, and stops effects and cycles in the device too |
 | | **What is wired** |
 | `board` | `model`, one of [boards.json](boards.json), or just `chip` for a board not listed there. With a model, pins may be written as printed on the board: `pin: D5` |
-| `channels` | the lights, the short way: one `{pin, color}` for each PWM channel, as many as are wired. `color` is a name (`red`, `royal blue`, `warm white`…), a wavelength (`660nm`) or a white (`4000K`); `name` and `max_w` are optional. Each becomes an entry of `outputs`, and a missing schedule becomes a plain day to start from. Behind a Bluetooth gateway each takes `ble`, a colour of the lamp or up to 4, in place of `pin` |
+| `channels` | the lights, the short way: one `{pin, color}` for each PWM channel, as many as are wired. `color` is a name (`red`, `royal blue`, `warm white`…), a wavelength (`660nm`) or a white (`4000K`); `name`, `max_w` and `min_duty` are optional. Each becomes an entry of `outputs`, and a missing schedule becomes a plain day to start from. Behind a Bluetooth gateway each takes `ble`, a colour of the lamp or up to 4, in place of `pin` |
 | `ble_gateway` | optional: `{device}`, a lamp of [ble.json](ble.json) that speaks only Bluetooth, commanded without wires; `tank` picks one of several Mobius tanks. What the lamp cannot do, `without` in ble.json, is neither accepted in the profile nor offered by the app |
 | `outputs` | everything the device drives, the long way: `pwm` (0–100 %) or `relay` (on/off), each with a `role` and a `safe` value, on a `pin` or on an expander `channel` |
 | `lamp` | optional: what all the lights share, see [The lamp](#the-lamp) |
@@ -94,7 +94,7 @@ alone. The device checks `config` again by itself, for its own chip, and changes
 firmware, the export and the pretend devices all come from that table. A change is stored on the device and wins over the profile
 until the next import, which replaces it; an export merges the two. The day and the drawing follow the same rule.
 
-Optional output properties: `min_duty`, the duty in % at which the load starts, onto which values above 0 are mapped; `max_on_s`, the longest continuous time on, whatever turned it on. `max_w` is the power at 100 %. A `heater` MUST name in
+Optional output properties, `min_duty` in the short form too: `min_duty`, the duty in % at which the load starts, onto which values above 0 are mapped; `max_on_s`, the longest continuous time on, whatever turned it on. `max_w` is the power at 100 %. A `heater` MUST name in
 `cutoff` the independent device that stops it, and needs a protection with `on_stale`. `note` is free text for driver,
 voltage and fuse. Several `ds18b20` may share a pin when each has its `rom`.
 
@@ -158,7 +158,7 @@ A protection changes only what is driven. When it clears, the previous mode, sch
   switch back off after that many seconds. A pulse missed while the device was off or had no time is skipped, never
   replayed: a late dose could double the next one.
 - **Year.** Between two entries `day_min` and `intensity` are interpolated linearly by date, wrapping at new year. The
-  longest stretch of the schedule with a `light` on, which may cross midnight, becomes `day_min` long around the same
+  longest stretch of the schedule with a `light` on, from a tenth of its brightest level and from 2 %, which may cross midnight, becomes `day_min` long around the same
   midpoint; the rest of the day fills what remains. Only `light` and `uv` outputs move, everything else keeps its clock
   time. `intensity` multiplies `pwm` lights, not the moon.
 - **Controls.** With `action: "raise"` (heater, mister) the output turns on below `low` and off above `high`; with `"lower"` (cooler, fan) on above `high` and off below `low`. `max_on_s` limits continuous time on: when it expires the output goes off for `min_off_s`, then may start again if still
@@ -169,6 +169,7 @@ A protection changes only what is driven. When it clears, the previous mode, sch
 - **Protections.** Trip beyond `above` or `below`, or when the sensor is stale if `on_stale` is true. They release at `clear`.
   From boot to the first reading the forced values apply without counting as a trip, until `stale_s` has passed. After `latch_after` trips within 24 h they stay tripped until unlocked.
 - **Presets.** A preset replaces the light values of the schedule and nothing else: pumps and valves keep their points.
+  An export made while one is active keeps the schedule of the profile.
   Lights a preset does not name are 0. Editing the light points sets `preset` to `custom`, which cannot be written directly; `default` restores the profile's.
 - **Effects.** They play on `pwm` lights only, never on role `uv`, and only darken the scheduled light. Lightning alone may
   exceed it, for less than 300 ms at a time and never while a protection is active, a light is manual or the schedule is
@@ -185,11 +186,12 @@ JSON over the local network. Every `POST` MUST carry `Content-Type: application/
 
 | Request | Purpose |
 |---|---|
-| `GET /api/device` | descriptor: `{heliarch, id, name, nickname, kind, theme, fw, fields[]}`, plus `habitat`, `tank` and `features` when there are. Without `nickname` the device cannot store one |
+| `GET /api/device` | descriptor: `{heliarch, id, name, nickname, kind, theme, fw, fields[]}`, plus `habitat`, `tank`, `features`, `year` and `moon` when there are. Without `nickname` the device cannot store one |
 | `GET /api/state` | current values, see below |
 | `POST /api/fields` | `{"values": {"white": 40}, "hold_min": 30}`; all or nothing. `hold_min` applies to outputs and `effect`, `0` or absent means until returned to auto, or 2 h for `effect` |
 | `POST /api/auto` | `{"outputs": ["white"]}`; an empty object returns every output to auto and sets `mode` to `auto` |
 | `GET`, `POST /api/schedule` | `{"points": [{"at": "09:00", "values": {"white": 60}, "ramp_min": 60}]}`; points may carry `for_s` |
+| `GET`, `POST /api/days` | optional: days kept for later, `{"days": [], "mine": [{"name", "points"}]}`. The device only stores them, an import clears them. A client keeps the keys it does not know |
 | `GET`, `POST /api/config` | name, id, nickname, theme, timezone, MQTT, token. An empty nickname or theme removes it. Secrets are write-only: reads return `true` or `false` |
 | `GET`, `POST /api/tank` | `{"tank": {…}}`, up to 6 KB, no restart; `null` goes back to the one of the profile |
 | `GET /api/history?since=N` | `{seq, next, samples[]}`, paged: repeat with `since=next` while `next < seq` |
