@@ -1,0 +1,39 @@
+# yaml-language-server: $schema=../profile.schema.json
+# A planted tank that follows the seasons: shorter and softer days in winter, moonlight at night, and a second day to choose
+# from the app. It needs firmware 1.10.0 or later. Never tried on a real tank.
+heliarch: 1
+id: planted-seasons
+name: Planted tank with seasons
+kind: freshwater
+board: {model: esp32-devkit-v1}
+# min_duty: where the driver of that light starts, in % of duty. Find it by raising the light slowly from 0.
+channels:
+  - {pin: 25, color: 6500K, name: White, min_duty: 4}
+  - {pin: 26, color: red}
+  - {pin: 27, color: blue}
+schedule:
+  points:
+    - {at: "09:00", name: Sunrise, values: {white: 10, red: 25, blue: 5}, ramp_min: 60}
+    - {at: "12:00", name: Daylight, values: {white: 80, red: 60, blue: 50}, ramp_min: 120}
+    - {at: "17:00", name: Afternoon, values: {white: 80, red: 60, blue: 50}}
+    - {at: "19:30", name: Sunset, values: {white: 5, red: 25, blue: 5}, ramp_min: 120}
+    - {at: "20:30", name: Night, values: {white: 0, red: 0, blue: 0}, ramp_min: 45}
+# The light goes down for three hours at midday: some keepers do it against algae.
+presets:
+  - id: siesta
+    label: Midday break
+    points:
+      - {at: "08:00", name: Sunrise, values: {white: 10, red: 25, blue: 5}, ramp_min: 60}
+      - {at: "10:00", name: Morning, values: {white: 80, red: 60, blue: 50}, ramp_min: 90}
+      - {at: "13:00", name: Break, values: {white: 5, red: 5, blue: 5}, ramp_min: 30}
+      - {at: "16:00", name: Afternoon, values: {white: 80, red: 60, blue: 50}, ramp_min: 30}
+      - {at: "20:00", name: Sunset, values: {white: 5, red: 25, blue: 5}, ramp_min: 90}
+      - {at: "21:00", name: Night, values: {white: 0, red: 0, blue: 0}, ramp_min: 45}
+# Minutes of light and strength of the day on these dates; in between they change little by little.
+year:
+  - {on: 12-21, day_min: 540, intensity: 75}
+  - {on: 03-20, day_min: 660, intensity: 90}
+  - {on: 06-21, day_min: 720, intensity: 100}
+  - {on: 09-22, day_min: 660, intensity: 90}
+# The blue with a full moon; with a new moon it stays dark.
+moon: {values: {blue: 2}}

@@ -33,6 +33,11 @@ void mqttDiscovery() {
   if (gateway()) pub("binary_sensor", "ble", "Bluetooth", "\"dev_cla\":\"connectivity\"," + st + "'ON' if value_json.ble else 'OFF' }}\"");
   sensor("light", cfg.names[N_OUTPUT], "light", "%", "");
   for (int i = 0; i < cfg.n; i++) { const Light &l = cfg.light[i]; String leaf = l.key; leaf.toLowerCase(); sensor(leaf.c_str(), l.label, l.key, "%", ""); }
+  // One slider for each light: it holds the light by hand until "Back to schedule".
+  for (int i = 0; i < cfg.n; i++) {
+    const Light &l = cfg.light[i]; String leaf = l.key; leaf.toLowerCase(); leaf += "_set";
+    pub("number", leaf.c_str(), l.label, cmd + "/set\",\"cmd_tpl\":\"{\\\"values\\\":{\\\"" + l.id + "\\\":{{ value }}}}\"," + st + "value_json.set." + l.key + " }}\",\"min\":0,\"max\":100,\"unit_of_meas\":\"%\"");
+  }
   pub("sensor", "log", cfg.names[N_LOG], "\"stat_t\":\"" + id + "/log\"");
   if (cfg.hasTemp) pub("binary_sensor", "trip", cfg.names[N_TRIP], "\"dev_cla\":\"heat\"," + st + "'ON' if value_json.trip else 'OFF' }}\"");
   if (cfg.hasTemp) pub("binary_sensor", "lock", cfg.names[N_LOCK], "\"dev_cla\":\"problem\"," + st + "'ON' if value_json.lock else 'OFF' }}\"");
@@ -52,6 +57,7 @@ void mqttState() {
     jnum(tempC, 1).c_str(), fanPct(), fanRpm, fanMode == FAN_MARGIN ? "margin" : "auto", fanMargin, coolQ >= 0 ? String(coolQ).c_str() : "null",
     tf(thermTrip), tf(thermLock), tf(sensorLost), WiFi.RSSI(), millis() / 1000);
   String all = b;
+  all.remove(all.length() - 1); all += ",\"set\":" + colorJson(base()) + "}";  // the levels asked for, before intensity and effects
   if (gateway()) { all.remove(all.length() - 1); all += String(",\"ble\":") + tf(!bleFault()) + "}"; }
   mqttPub(topic("/state").c_str(), all, true);
   snprintf(b, sizeof b, "{\"state\":\"%s\",\"brightness\":%d,\"effect\":\"%s\"}", manualIsOff() ? "OFF" : "ON", (int)roundf(live.masterPower * 2.55f), fxName);
@@ -82,9 +88,10 @@ void mqttEvent(void *, esp_event_base_t, int32_t id, void *data) {
     esp_mqtt_client_subscribe(mqtt, topic("/fan_mode/set").c_str(), 0);
     esp_mqtt_client_subscribe(mqtt, topic("/fan_margin/set").c_str(), 0);
     esp_mqtt_client_subscribe(mqtt, topic("/auto").c_str(), 0);
+    esp_mqtt_client_subscribe(mqtt, topic("/set").c_str(), 0);
     mqttJustUp = true;  // the loop publishes discovery and state
   } else if (id == MQTT_EVENT_DISCONNECTED) mqttUp = false;
-  else if (id == MQTT_EVENT_DATA && histChunk(e)) return;
+  else if (id == MQTT_EVENT_DATA && (histChunk(e) || e->retain)) return;  // a retained command would come back at every connection
   else if (id == MQTT_EVENT_DATA && e->topic_len < (int)sizeof(MqttCmd::topic) && e->data_len < (int)sizeof(MqttCmd::data)) {
     MqttCmd c;
     memcpy(c.topic, e->topic, e->topic_len); c.topic[e->topic_len] = 0;
@@ -118,6 +125,11 @@ void mqttCommand() {
   if (t == topic("/auto")) { goAuto("MQTT"); }
   else if (t == topic("/fan_mode/set")) { fanMode = d == "margin" ? FAN_MARGIN : FAN_AUTO; prefs.putUChar("fanmode", fanMode); fanApply(); }
   else if (t == topic("/fan_margin/set")) { fanMargin = max(0, min(60, (int)d.toInt())); prefs.putInt("fanmargin", fanMargin); fanApply(); }
+  else if (t == topic("/set")) {
+    JsonDocument j; String field;
+    const char *error = deserializeJson(j, d) ? "invalid JSON" : writeFields(j, field);
+    mqttPub(topic("/result").c_str(), fieldsAnswer(error, field));
+  }
   else if (t == topic("/light/set")) {
     JsonDocument j; if (deserializeJson(j, d)) return;
     const char *st = j["state"] | "";

@@ -495,6 +495,12 @@
             "minimum": 1,
             "maximum": 100
           },
+          "min_duty": {
+            "description": "Duty in % at which the driver of this light starts.",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 50
+          },
           "max_w": {
             "type": "number",
             "exclusiveMinimum": 0

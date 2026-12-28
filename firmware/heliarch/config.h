@@ -36,7 +36,8 @@ inline const char *readSettings(JsonVariantConst j, Settings &s) {
 // nullptr = c is complete and safe to use; otherwise what is wrong, and c must not be used.
 inline const char *readConfig(JsonVariantConst j, const char *chip, Config &c) {
   int v = 0;
-  if (!readInt(j["v"], v) || v != 1) return "v: only version 1 is known";
+  // 2 = an import with year, moon or min: firmware before 1.10.0 refuses it, instead of skipping them without a word.
+  if (!readInt(j["v"], v) || v < 1 || v > 2) return "v: only versions 1 and 2 are known";
   if (!readText(j["id"], c.id)) return "id: up to 15 characters";
   if (!readText(j["host"], c.host) || !readText(j["ap"], c.ap)) return "host and ap: up to 31 characters";
   if (!readText(j["name"], c.name) || !readText(j["title"], c.title) || !readText(j["maker"], c.maker)) return "name, title, maker: up to 63 bytes";
@@ -61,6 +62,7 @@ inline const char *readConfig(JsonVariantConst j, const char *chip, Config &c) {
     if (joined.size() > MAX_JOINED) return "lights: at most 4 Bluetooth channels each";
     for (size_t i = 0; i < joined.size(); i++) { if (!readInt(joined[i], m) || !within(m, 1, 255)) return "lights: ble takes channel numbers"; l.ble[i] = m; }
     if (!readNum(o["shade"], l.shade) || !readNum(o["ripple"], l.ripple) || !readNum(o["flash"], l.flash)) return "lights: shade, ripple, flash required";
+    if (!o["min"].isNull() && !readNum(o["min"], l.minDuty)) return "lights: min takes a number";
   }
 
   JsonVariantConst bus = j["i2c"], hot = j["thermal"], cool = j["cooling"];
@@ -80,6 +82,12 @@ inline const char *readConfig(JsonVariantConst j, const char *chip, Config &c) {
     TrProto &t = c.tr[c.nTr++];
     if (!readText(o["id"], t.id) || !readInt(o["blackout"], t.blackout) || !readInt(o["recovery"], t.recovery) || !readWhole(o["start"], t.recStartPct) || !readInt(o["cut_h"], t.cutH)) return "treatments: id, blackout, recovery, start, cut_h required";
   }
+
+  JsonArrayConst year = j["year"], moon = j["moon"];
+  if (year.size() > MAX_YEAR) return "year: at most 12 entries";
+  for (JsonVariantConst o : year) { Season &y = c.year[c.nYear++]; if (!readInt(o[0], y.day) || !readNum(o[1], y.lightMin) || !readNum(o[2], y.intensity)) return "year: [day, minutes of light, intensity]"; }
+  if (!moon.isNull() && moon.size() != (size_t)c.n) return "moon: one value for each light";
+  for (size_t i = 0; i < moon.size(); i++) if (!readNum(moon[i], c.moon[i])) return "moon: numbers required";
 
   // Negative times become huge and configError() refuses them.
   if (day.size() < 1 || day.size() > MAX_STEPS) return "day: 1 to 64 steps";

@@ -17,7 +17,7 @@ bool body(JsonDocument &d) {
   if (deserializeJson(d, server.arg("plain"))) { bad("invalid JSON"); return false; }
   return true;
 }
-bool pct(JsonVariant v, float &dst) {  // missing = leaves dst; present and outside 0..100 = error
+bool pct(JsonVariantConst v, float &dst) {  // missing = leaves dst; present and outside 0..100 = error
   if (v.isNull()) return true;
   if (!v.is<float>()) return false;
   float x = v.as<float>();
@@ -138,6 +138,15 @@ void apiExpTr() {
   expReply(trJson(), d["apply"] | false);
 }
 
+// hold in minutes, 0 = until the return to AUTO. saved = false: forgotten at a restart.
+void setManual(const Color &c, int fade, int hold, bool keepExp, bool saved) {
+  manualTarget = c; manual = true;
+  manualUntil = hold ? millis() + hold * 60000UL : 0;
+  if (saved) { persistManual(hold, keepExp); saveLast(false, &manualTarget); }
+  if (fade) startBlend(fade); else blendDur = 0;
+  logf("manual %s fade %d ms hold %d min", chText(c).c_str(), fade, hold);
+}
+
 void apiColor() {
   JsonDocument d; if (!body(d)) return;
   Color c = manual ? manualTarget : out;
@@ -146,13 +155,64 @@ void apiColor() {
   int fade = d["fade_ms"] | 800, hold = d["hold_min"] | 0;
   if (fade < 0 || fade > 600000 || hold < 0 || hold > 10080) return bad("fade_ms 0..600000, hold_min 0..10080");
   const bool visitor = guest(); if (visitor) hold = guestHold(hold);
-  manualTarget = c; manual = true;
-  manualUntil = hold ? millis() + hold * 60000UL : 0;
   // Without the time the end cannot be written down: a guest's light is then forgotten at a restart, not kept for ever.
-  if (!visitor || timeOk) { persistManual(hold, d["keep_exp"] | false); saveLast(false, &manualTarget); }
-  if (fade) startBlend(fade); else blendDur = 0;
-  logf("manual %s fade %d ms hold %d min", chText(c).c_str(), fade, hold);
+  setManual(c, fade, hold, d["keep_exp"] | false, !visitor || timeOk);
   apiState();
+}
+
+// {"values": {"blue": 40, "effect": "clouds"}, "hold_min": 30}, SPEC.md section 5: lights, intensity, mode and effect, all or
+// nothing. Returns what is wrong, with the field in `field`, or nullptr.
+const char *writeFields(JsonVariantConst d, String &field) {
+  JsonObjectConst values = d["values"];
+  if (!values.size()) return "values is missing";
+  if (!d["hold_min"].isNull() && !d["hold_min"].is<int>()) return "hold_min: whole minutes";
+  const int hold = d["hold_min"] | 0;
+  if (hold < 0 || hold > 10080) return "hold_min 0..10080";
+  Color c = manual ? manualTarget : out;
+  bool lights = false, effect = false; int fxWanted = -1;
+  Settings next = live;
+  String mode;
+  for (JsonPairConst kv : values) {
+    field = kv.key().c_str();
+    JsonVariantConst v = kv.value();
+    const int i = lightNamed(cfg, field.c_str());
+    if (i >= 0) { if (v.isNull() || !pct(v, c.v[i])) return "a number from 0 to 100"; lights = true; }
+    else if (field == "intensity") { if (v.isNull() || !pct(v, next.masterPower)) return "a number from 0 to 100"; }
+    else if (field == "mode") { mode = v | ""; if (mode != "auto" && mode != "manual" && mode != "off") return "auto, manual or off"; }
+    else if (field == "effect") {
+      const char *name = v | ""; effect = true;
+      if (!strcmp(name, "none")) continue;
+      fxWanted = fxId(name);
+      if (gateway()) return "this lamp cannot do effects";
+      if (fxWanted < 0 || fxWanted == FX_MOON) return "none, clouds, rain, lightning, storm, ripple or fog";
+      if (expActive()) return "a cycle is running: no effects";
+    } else return "unknown field";
+  }
+  if (lights && (mode == "auto" || mode == "off")) { field = "mode"; return "not together with a light"; }
+  field = "";
+  if (next.masterPower != live.masterPower) applySettings(next);
+  if (mode == "auto") goAuto("fields");
+  else if (mode == "off") lightsOff("fields");
+  if (lights || mode == "manual") setManual(c, lights ? 800 : 0, hold, true, true);  // a cycle goes on underneath: the full light must not follow
+  if (fxWanted >= 0) fxStart(fxWanted, 50, 50, (hold ? hold : 120) * 60000UL, true);
+  else if (effect) { fxStop("fields"); fx.manual = false; }
+  return nullptr;
+}
+// The field comes from outside: only the library may write it into JSON.
+String fieldsAnswer(const char *error, const String &field) {
+  JsonDocument d; String s;
+  d["ok"] = !error;
+  if (error) d["error"] = error;
+  if (error && field.length()) d["field"] = field;
+  serializeJson(d, s);
+  return s;
+}
+void apiFields() {
+  JsonDocument d; if (!body(d)) return;
+  String field;
+  const char *error = writeFields(d, field);
+  if (error) logf("400: %s", error);
+  sendJson(error ? 400 : 200, fieldsAnswer(error, field));
 }
 
 void goAuto(const char *why) {
@@ -320,6 +380,7 @@ void lampRoutes() {
     sendJson(200, "{\"ok\":true}");
   });
   server.on("/api/color", HTTP_POST, apiColor);
+  server.on("/api/fields", HTTP_POST, apiFields);
   server.on("/api/auto", HTTP_POST, [] { goAuto("API"); apiState(); });
   server.on("/api/schedule", HTTP_GET, apiScheduleGet);
   server.on("/api/schedule", HTTP_POST, apiSchedulePost);

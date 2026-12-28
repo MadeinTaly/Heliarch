@@ -36,7 +36,7 @@
 #define AP_PASS ""
 #endif
 
-#define FW "1.9.1"  // MAJOR.MINOR.PATCH
+#define FW "1.10.0"  // MAJOR.MINOR.PATCH
 #ifdef BLE_GATEWAY  // the complete image, with the radio of ble.ino. Without it the image is small enough to be installed over WLED
 const char *const CHIP = CONFIG_IDF_TARGET "-ble";
 #else
@@ -107,6 +107,9 @@ ExpCfg expCfg{};
 long expToday = 0;  // today's civil day (0 = the time was never known)
 float expK = 1;
 uint32_t expCut = 0, litD0 = 0, litLen = 0;
+// Season and moon of today, worked out every minute with the cycles.
+Season season{-1, 0, 100};  // day -1 = no seasons, or the date was never known: the day as it is written
+float moonNow = 0;  // 0 new, 1 full; without the date there is no moonlight
 // Dithering: the fraction accumulates and now and then adds +1 -> no visible steps in dim light.
 float ditherAcc[MAXCH] = {};
 
@@ -147,7 +150,7 @@ float tHist[10]; int tHistN = 0;
 
 // Commands from the broker.
 // MQTT commands: the MQTT task queues them, the loop runs them (no races with render/web).
-struct MqttCmd { char topic[48], data[256]; };
+struct MqttCmd { char topic[48], data[512]; };
 QueueHandle_t mqttCmdQ;
 volatile bool mqttJustUp = false;
 

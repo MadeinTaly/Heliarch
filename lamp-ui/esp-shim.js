@@ -101,9 +101,9 @@
     }
 
     // Giornate salvate + ultima selezione dell'editor stanno nello stesso documento di /api/days.
-    const loadDays = async () => { const d = await call('GET', '/api/days'); return { days: Array.isArray(d && d.days) ? d.days : [], reel: d && d.reel }; };
+    const loadDays = async () => { const d = await call('GET', '/api/days'); return { days: Array.isArray(d && d.days) ? d.days : [], reel: d && d.reel, mine: d && d.mine }; };
     async function saveDays(doc) {
-      const body = JSON.stringify({ days: doc.days, ...(doc.reel && { reel: doc.reel }) });
+      const body = JSON.stringify({ days: doc.days, ...(doc.reel && { reel: doc.reel }), ...(doc.mine && { mine: doc.mine }) });
       if (new TextEncoder().encode(body).length > DAYS_MAX) throw new HttpError(400, 'Spazio esaurito sull\'ESP (max ~3,8 KB tra giornate salvate e ultima selezione): elimina una giornata');
       await send('POST', '/api/days', JSON.parse(body));
     }

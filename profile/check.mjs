@@ -79,6 +79,7 @@ export function check(profile) {
   }
   const pwmPins = outputs.filter((o) => o.type === 'pwm' && o.pin !== undefined).length;
   if (pwmPins > chip.pwm) err.push(`outputs: ${pwmPins} pwm pins, ${p.board.chip} has ${chip.pwm} channels; use an expander`);
+  for (const o of outputs) if (o.min_duty >= (o.max_duty ?? 100)) err.push(`${o.id}: min_duty must be below max_duty`);
   for (const s of sensors) {
     const i2c = s.sda !== undefined && s.scl !== undefined;
     if (i2c === (s.pin !== undefined)) err.push(`${s.id}: give either pin, or sda and scl`);

@@ -118,7 +118,7 @@ test('the app drives the gateway: day, levels by hand, off and back', async () =
   assert.deepEqual((await go('GET', '/api/schedule')).points, profile.schedule.points);
   const points = structuredClone(profile.schedule.points); points[1].values.royal_blue = 44; points[1].ramp_min = 45; await go('POST', '/api/schedule', { points });
   assert.deepEqual((await go('GET', '/api/schedule')).points, points); assert.deepEqual(check((await go('GET', '/api/profile')).profile), []);
-  await go('POST', '/api/fields', { values: { royal_blue: 12 } }); assert.deepEqual(calls.at(-1), ['POST', '/api/color', { royal_blue: 12, hold_min: 0, fade_ms: 300 }]);
+  await go('POST', '/api/fields', { values: { royal_blue: 12 } }); assert.deepEqual(calls.at(-1), ['POST', '/api/color', { royal_blue: 12, hold_min: 0, fade_ms: 300, keep_exp: true }]);
   let s = await go('GET', '/api/state'); assert.deepEqual([s.mode, s.fields.royal_blue, s.missing], ['manual', 12, undefined]);
   await go('POST', '/api/fields', { values: { mode: 'off' } }); s = await go('GET', '/api/state'); assert.equal(s.mode, 'off');
   await go('POST', '/api/auto', {}); s = await go('GET', '/api/state'); assert.equal(s.mode, 'auto');

@@ -9,7 +9,7 @@
 #include "settings.h"
 
 static const uint32_t DAY = 86400;
-static const int MAXCH = 8, MAX_STEPS = 64, MAX_FX = 32, MAX_WATCH = 16, MAX_BUTTONS = 4, MAX_TR = 4;
+static const int MAXCH = 8, MAX_STEPS = 64, MAX_FX = 32, MAX_WATCH = 16, MAX_BUTTONS = 4, MAX_TR = 4, MAX_YEAR = 12;
 
 // Channels the device does not have stay at 0.
 struct Color { float v[MAXCH] = {}; };
@@ -25,9 +25,11 @@ inline int fxId(const char *n) { for (int i = 0; i <= FX_MOON; i++) if (!strcmp(
 // ---------- configuration ----------
 static const int MAX_JOINED = 4;
 // shade, ripple, flash: how much weather moves it. ble: channels of the Bluetooth lamp it stands for, 0 = none; its pin is then -1.
-struct Light { int pin; char key[32], id[32], label[64]; float shade, ripple, flash; uint8_t ble[MAX_JOINED] = {}; };
+// minDuty: % of duty at which its driver starts.
+struct Light { int pin; char key[32], id[32], label[64]; float shade, ripple, flash; uint8_t ble[MAX_JOINED] = {}; float minDuty = 0; };
 struct Watch { int pin; bool analog; };
 struct TrProto { char id[32]; int blackout, recovery, recStartPct, cutH; };
+struct Season { int day; float lightMin, intensity; };  // day of the year from 0, minutes of light, % of the levels of the day
 enum NameId { N_LIGHT, N_TEMP, N_FAN_RPM, N_FAN, N_COOLING, N_RSSI, N_MODE, N_EFFECT, N_OUTPUT, N_LOG, N_TRIP, N_LOCK, N_FAN_MODE, N_FAN_MARGIN, N_AUTO, N_NAMES };
 static const char *const NAME_KEYS[N_NAMES] = {"light", "temperature", "fan_rpm", "fan", "cooling", "rssi", "mode", "effect", "output", "log", "overheat", "lock", "fan_mode", "fan_margin", "auto"};
 // What people may change later. The profile gives the first values, Config::set; the device keeps the ones in use apart.
@@ -65,6 +67,9 @@ struct Config {
   Watch watch[MAX_WATCH] = {};
   int accWeeks = 4, accStart = 30, nTr = 0;
   TrProto tr[MAX_TR] = {};
+  int nYear = 0;
+  Season year[MAX_YEAR] = {};  // in order of day; none = the same day all year
+  float moon[MAXCH] = {};      // least light of each channel with a full moon
   int nDay = 0, nFx = 0;
   Step day[MAX_STEPS] = {};
   FxWin fx[MAX_FX] = {};
@@ -75,6 +80,12 @@ inline bool pinInUse(const Config &c, int pin) {
   for (int i = 0; i < c.nWatch; i++) if (c.watch[i].pin == pin) return true;
   for (int i = 0; i < c.nButtons; i++) if (c.buttons[i] == pin) return true;
   return pin == c.led || pin == c.relay || (c.hasTemp && (pin == c.sda || pin == c.scl));
+}
+// A light by its id or its key, ignoring case; -1 = none.
+inline int lightNamed(const Config &c, const char *name) {
+  for (int i = 0; i < c.n; i++) if (!strcasecmp(name, c.light[i].id)) return i;
+  for (int i = 0; i < c.n; i++) if (!strcasecmp(name, c.light[i].key)) return i;
+  return -1;
 }
 inline Config cfg;  // never changes after boot: a new one is saved and applies at the restart
 inline bool gateway() { return *cfg.bleDevice; }  // the profile has a ble_gateway: the light goes over Bluetooth, not to pins
@@ -299,6 +310,7 @@ inline const char *configError(const Config &c, const char *chip) {
     for (const char *k : {"P", "at", "fx", "ramp_min"}) if (!strcmp(l.key, k)) return "lights: key reserved by the schedule";
     for (int j = 0; j < i; j++) if (!strcasecmp(l.key, c.light[j].key) || !strcasecmp(l.id, c.light[j].id)) return "lights: key and id must differ, ignoring case";
     if (!labelOk(l.label)) return "lights: label required, without quotes, backslashes or <>";
+    if (!within(l.minDuty, 0, 50) || l.minDuty >= c.maxDuty) return "lights: min 0..50, below max_duty";
     if (!within(l.shade, 0, 2) || !within(l.ripple, 0, 2) || !within(l.flash, 0, 1)) return "lights: shade and ripple 0..2, flash 0..1";
   }
   if (c.hasFan && !c.hasTemp) return "i2c: a fan needs the temperature sensor";
@@ -339,6 +351,13 @@ inline const char *configError(const Config &c, const char *chip) {
     for (int j = 0; j < i; j++) if (!strcmp(t.id, c.tr[j].id)) return "treatments: repeated id";
     if (!within(t.blackout, 1, 365) || !within(t.recovery, 1, 365) || !within(t.recStartPct, 0, 100) || !within(t.cutH, 0, 12)) return "treatments: blackout and recovery 1..365 days, start 0..100, cut_h 0..12";
   }
+  if (c.nYear == 1) return "year: at least 2 entries";
+  for (int i = 0; i < c.nYear; i++) {
+    const Season &y = c.year[i];
+    if (!within(y.day, 0, 364) || (i && y.day <= c.year[i - 1].day)) return "year: days 0..364, in order";
+    if (!within(y.lightMin, 0, 1440) || !within(y.intensity, 0, 100)) return "year: light 0..1440 minutes, intensity 0..100";
+  }
+  for (float m : c.moon) if (!within(m, 0, 100)) return "moon: values 0..100";
   if (c.nDay < 1 || c.nDay > MAX_STEPS) return "day: 1 to 64 steps";
   for (int i = 0; i < c.nDay; i++) {
     const Step &s = c.day[i];
@@ -613,6 +632,9 @@ inline int pwmBits(uint32_t clockHz, int hz) { int b = 14; while (b > 1 && (cloc
 // Above this only a profile that asks for it: many LED drivers lose dim light at high frequency.
 inline int pwmHzMax(int profileHz) { return profileHz > 4800 ? profileHz : 4800; }
 
+// Light 0..1 -> duty. `least`: duty at which the driver starts, any light above 0 is at least that.
+inline float dutyFor(float x, float gamma, float least, int top) { return x <= 0 ? 0 : x >= 1 ? top : least + (top - least) * powf(x, gamma); }
+
 // On with the first light, off 10 s after the last one: dim light flickers through 0 and must not make it chatter.
 inline bool relayNext(bool on, bool lit, uint32_t now, uint32_t &litAt) {
   if (lit) litAt = now;
@@ -720,6 +742,34 @@ inline uint32_t warpSec(uint32_t sec, uint32_t d0, uint32_t len, uint32_t cut) {
   if (u < h) return (d0 + DAY - 60) % DAY;               // delayed sunrise: still the dark before it
   if (u >= len - (cut - h)) return (d0 + len) % DAY;     // early sunset: already the dark after it
   return (d0 + (uint32_t)((uint64_t)(u - h) * len / (len - cut))) % DAY;
+}
+
+// ---------- seasons ----------
+// Light of the moon: 0 new, 1 full.
+inline float moonLit(double age) { return (1 - cos(6.283185307 * age / SYNODIC)) / 2; }
+// How much of its light a "moon" slot gives. At its edges it is as bright as the day next to it, which the season has lowered.
+inline float moonSlotK(double age, bool known, uint32_t pos, uint32_t len, float seasonK) {
+  const float edge = fmaxf(0, fmaxf(1 - pos / 1800.0f, 1 - (len - pos) / 1800.0f));
+  return fmaxf(0, (known ? moonFactor(age, pos, len) : 1) - (1 - seasonK) * edge);
+}
+// Day of the year from 0, the same every year: 29 February counts as 1 March.
+inline int yearDay(int month, int mday) { return (int)(civilDays(2001, month, mday) - civilDays(2001, 1, 1)); }
+// Between two entries the values move in a straight line, across new year too.
+inline Season seasonAt(const Season *y, int n, int today) {
+  int i = n - 1;
+  for (int k = 0; k < n; k++) if (y[k].day <= today) i = k;
+  const Season &a = y[i], &b = y[(i + 1) % n];
+  const int gap = (b.day - a.day + 365) % 365;
+  const float t = (float)((today - a.day + 365) % 365) / (gap ? gap : 365);
+  return {today, lerpf(a.lightMin, b.lightMin, t), lerpf(a.intensity, b.intensity, t)};
+}
+// Clock time -> time of the base schedule when its day [d0, d0+len) lasts `want` seconds around the same midpoint; the night
+// fills what remains.
+inline uint32_t seasonSec(uint32_t sec, uint32_t d0, uint32_t len, float want) {
+  if (!len) return sec % DAY;
+  const double mid = d0 + len / 2.0, half = want / 2.0, d = fmod(sec % DAY - mid + 2.5 * DAY, DAY) - DAY / 2.0;
+  const double far = fabs(d), base = far < half ? far * len / want : len / 2.0 + (far - half) * (DAY - len) / fmax(DAY - want, 60);
+  return (uint32_t)fmod(mid + (d < 0 ? -base : base) + 2.0 * DAY, DAY);
 }
 
 // ---------- history ----------

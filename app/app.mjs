@@ -1,6 +1,6 @@
 // The Heliarch app. It knows the contract, not the device: everything on screen comes from GET /api/device.
 import { GAP } from '../profile/check.mjs';
-import { minutes, simulate } from '../tools/sim.mjs';
+import { minutes, season, simulate, yearDay } from '../tools/sim.mjs';
 import { HABITATS, habitatOf } from '../scene/habitat-of.mjs';
 import { colourOf, css, mix } from '../web/light.mjs';
 import { lookButton } from '../scene/look.mjs';
@@ -62,7 +62,7 @@ export async function start(root, request, speak = (l) => { setLang(l); location
   Object.assign(device, apart(device.tank)); const look = () => wear(device, logo); look();
   const name = (id) => t(by[id]?.label ?? id), tint = (f) => css(colourOf(f).map((v) => 0.22 + v * 0.78));
   const has = (feature) => device.features?.[feature] !== false;
-  let state = null, day = [], saved = '[]', plan = () => ({}), phases = [], updates = [], timer, page = 'home';
+  let state = null, day = [], saved = '[]', plan = () => ({}), today = plan, drawn = null, phases = [], updates = [], timer, page = 'home';
 
   const main = el('main'), said = el('p', { className: 'note' }), fault = el('p', { className: 'fault', hidden: true });
   said.setAttribute('role', 'status'); fault.setAttribute('role', 'alert');
@@ -124,7 +124,7 @@ export async function start(root, request, speak = (l) => { setLang(l); location
   function control(f) {
     const text = el('b'), hand = el('small', { className: 'hand', textContent: t('By hand'), hidden: true }), row = el('div', { className: 'row' }, el('span', { textContent: t(f.label) }));
     let input;
-    if (f.type === 'enum') { input = el('select', {}, ...f.options.map((o) => el('option', { value: o, textContent: word(o), disabled: o === 'custom' }))); input.onchange = () => write({ [f.id]: input.value }); row.append(input); }
+    if (f.type === 'enum') { input = el('select', {}, ...f.options.map((o) => el('option', { value: o, textContent: word(o), disabled: o === 'custom' }))); input.onchange = () => { if (f.id === 'preset' && state.fields.preset === 'custom' && !confirm(t('The day you changed will be lost. To have it back, keep it first from the Day page. Go on?'))) input.value = 'custom'; else write({ [f.id]: input.value }); }; row.append(input); }
     else if (f.type === 'boolean') { input = el('input', { type: 'checkbox', onchange: () => write({ [f.id]: input.checked }) }); input.setAttribute('role', 'switch'); row.append(text, input); }
     else if (f.role === 'threshold') { input = el('input', { type: 'number', min: f.min, max: f.max, step: f.step, onchange: () => write({ [f.id]: Number(input.value) }) }); row.firstChild.append(` (${f.unit})`); row.append(input); }
     else { input = el('input', { type: 'range', min: f.min, max: f.max, step: 1, oninput: () => { text.textContent = show(f, Number(input.value)); drag(f.id, Number(input.value)); } }); row.append(text, input); if (lamps.includes(f)) input.style.setProperty('--c', tint(f)); }
@@ -204,7 +204,7 @@ export async function start(root, request, speak = (l) => { setLang(l); location
   }
   function drawDay(canvas) {
     const w = (canvas.width = canvas.clientWidth || 300), h = (canvas.height = 40), ctx = canvas.getContext('2d');
-    for (let x = 0; x < w; x++) { ctx.fillStyle = css(mix(lamps, plan((x / w) * 1440)).rgb.map((c, i) => c + [0.0015, 0.003, 0.012][i])); ctx.fillRect(x, 0, 1, h); }
+    for (let x = 0; x < w; x++) { ctx.fillStyle = css(mix(lamps, today((x / w) * 1440)).rgb.map((c, i) => c + [0.0015, 0.003, 0.012][i])); ctx.fillRect(x, 0, 1, h); }
     ctx.fillStyle = 'rgb(255 255 255 / 60%)';
     for (const p of day) if (!p.for_s) ctx.fillRect((minutes(p.at) / 1440) * w, h - 8, 1, 8);
   }
@@ -214,6 +214,15 @@ export async function start(root, request, speak = (l) => { setLang(l); location
     const { emblem, nick } = look(), tag = nick && el('b', { className: 'nick' }, ...(emblem ? [el('img', { src: emblem, alt: '' })] : []), nick);
     return el('div', { className: 'brand' }, el('img', { src: logo, alt: '' }), 'Heliarch', ...(tag ? [tag] : []));
   };
+
+  // Days kept on the device to come back to. Picking one only shows it in the editor: it runs once it is saved.
+  async function keptDays(box) {
+    let all; try { all = await request('GET', '/api/days'); } catch { return; } // a device that keeps none
+    const mine = all.mine ?? [], name = el('input', { type: 'text', maxLength: 24, required: true, ariaLabel: t('Name'), placeholder: t('Name') });
+    const keep = async (list) => { try { await request('POST', '/api/days', { ...all, days: all.days ?? [], mine: list }); said.textContent = ''; await keptDays(box); } catch (e) { said.textContent = t('Not changed: {0}.', e.message); } };
+    const row = (d) => el('div', { className: 'pair' }, el('button', { type: 'button', className: 'wide soft', textContent: d.name, onclick: () => { day = structuredClone(d.points); rethink(); open('day', true); } }), el('button', { type: 'button', className: 'drop', textContent: '×', ariaLabel: t('Forget {0}', d.name), onclick: () => confirm(t('Forget {0}?', d.name)) && keep(mine.filter((x) => x !== d)) }));
+    box.replaceChildren(el('h2', { textContent: t('Days kept') }), ...mine.map(row), el('form', { className: 'pair', onsubmit: (e) => { e.preventDefault(); const n = name.value.trim(); if (n) keep([...mine.filter((x) => x.name !== n), { name: n, points: day }]); } }, name, el('button', { className: 'wide soft', textContent: t('Keep this day') })));
+  }
 
   const pages = {
     home() {
@@ -256,7 +265,7 @@ export async function start(root, request, speak = (l) => { setLang(l); location
     day() {
       const kinds = parts(day, outputs), editor = el('day-rhythm'), status = el('span', { className: 'note' });
       const save = el('button', { type: 'button', id: 'save', className: 'wide', textContent: t('Save the day'), onclick: async () => { if (await post('/api/schedule', { points: day })) { await loadDay(); open('day', true); said.textContent = t('Saved.'); } } });
-      const undo = el('button', { type: 'button', className: 'wide soft', textContent: t('Undo changes'), onclick: () => { day = JSON.parse(saved); rethink(); open('day', true); } }), actions = el('div', { className: 'save', hidden: true }, status, save, undo);
+      const undo = el('button', { type: 'button', className: 'wide soft', textContent: t('Undo changes'), onclick: () => { day = JSON.parse(saved); rethink(); open('day', true); } }), actions = el('div', { className: 'save', hidden: JSON.stringify(day) === saved }, status, save, undo);
       const title = el('h1', { className: 'page', textContent: t('The day') });
       if (!day.length) return [title, el('p', { className: 'note', textContent: t('This device has no schedule.') })];
       const range = kinds.steady.some((f) => f.type === 'number');
@@ -293,7 +302,7 @@ export async function start(root, request, speak = (l) => { setLang(l); location
       };
       editor.config = {
         locale: lang, theme: 'organic', colorScheme: 'dark', timeFormat: '24h', origin: 'midnight', minSlots: 1, maxSlots: 32, minGap: GAP, snap: 5, credits: false, rename: false, spectrum: false, styles: SLOTS,
-        clock: () => (state ? new Date(state.time * 1000) : new Date()), messages: { nowLabel: t('Now') }, models: [{ id: 'set', label: t('Levels'), fields: fieldsOf, defaults: Object.fromEntries(fieldsOf.map((f) => [f.key, f.default])), preview: () => 'transparent' }]
+        clock, messages: { nowLabel: t('Now') }, models: [{ id: 'set', label: t('Levels'), fields: fieldsOf, defaults: Object.fromEntries(fieldsOf.map((f) => [f.key, f.default])), preview: () => 'transparent' }]
       };
       editor.value = dress(slots);
       editor.addEventListener('change', () => {
@@ -305,7 +314,8 @@ export async function start(root, request, speak = (l) => { setLang(l); location
       editor.addEventListener('slotclose', () => { editor.setValue(dress(slots)); given = slots; paint(); });
       addEventListener('resize', () => editor.isConnected && paint());
       requestAnimationFrame(() => { if (!editor.shadowRoot) return; new MutationObserver(paint).observe(editor.shadowRoot, { childList: true, subtree: true }); paint(); });
-      return [title, editor, actions];
+      const now = device.year && season(device.year, yearDay(clock())), kept = el('section', { id: 'days' }); keptDays(kept);
+      return [title, ...(now ? [el('p', { className: 'note', textContent: t('This is the day as it is written. The season changes it: today the light lasts {0}, at {1}%.', span(now.day_min), percent(now.intensity)) })] : []), editor, actions, kept];
     },
     device: () => [
       el('h1', { className: 'page', textContent: t(device.name) }),
@@ -345,10 +355,13 @@ export async function start(root, request, speak = (l) => { setLang(l); location
     if (fault.textContent !== alarm) fault.textContent = alarm;
     for (const u of updates) u(state);
   }
+  const clock = () => (state ? new Date(state.time * 1000) : new Date());
   // Names the parts of the day from the light it produces.
   function rethink() {
-    plan = simulate({ outputs: lamps.map((f) => ({ id: f.id, role: f.role, type: f.type === 'boolean' ? 'relay' : 'pwm', safe: 0 })), schedule: { points: day } });
-    const total = Array.from({ length: 1441 }, (_, m) => dimmers.reduce((a, f) => a + plan(m % 1440)[f.id], 0)), noon = total.indexOf(Math.max(...total));
+    const written = { outputs: lamps.map((f) => ({ id: f.id, role: f.role, type: f.type === 'boolean' ? 'relay' : 'pwm', safe: 0 })), schedule: { points: day } };
+    // The editor shows the day as it is written, the rest of the app the one the season makes of it.
+    plan = simulate(written); drawn = yearDay(clock()); today = device.year ? simulate({ ...written, year: device.year }, { day: drawn }) : plan;
+    const total = Array.from({ length: 1441 }, (_, m) => dimmers.reduce((a, f) => a + today(m % 1440)[f.id], 0)), noon = total.indexOf(Math.max(...total));
     phases = [];
     if (!dimmers.length || !Math.max(...total)) return;
     for (let m = 0; m < 1440; m++) {
@@ -366,6 +379,7 @@ export async function start(root, request, speak = (l) => { setLang(l); location
     try {
       state = await request('GET', '/api/state');
       if (preset !== undefined && preset !== state.fields.preset && JSON.stringify(day) === saved) { await loadDay(); if (['day', 'home'].includes(page)) open(page); }
+      if (device.year && drawn !== yearDay(clock())) { rethink(); if (page === 'home') open(page); }
       preset = state.fields.preset; refresh();
     } catch { said.textContent = t('Cannot reach the device. Trying again.'); }
     if (!document.hidden) timer = setTimeout(poll, 2000);

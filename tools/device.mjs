@@ -11,7 +11,7 @@ const DIM = { clouds: [0.45, 5], rain: [0.4, 3], lightning: [0.6, 4], storm: [0.
 
 export function createDevice(source, { now = () => new Date(), day = () => null } = {}) {
   const profile = resolve(source), { outputs = [], sensors = [], controls = [], protections = [], presets = [], cycles = [] } = profile;
-  let tank = null; const changed = {}; // settings written since it was loaded
+  let tank = null, days = { days: [] }; const changed = {}; // settings written since it was loaded
   const device = describe(profile), field = new Map(device.fields.map((f) => [f.id, f])), started = Date.now();
   const thresholds = {}, unplugged = new Set(), tripped = new Map();
   const isLight = (id) => outputs.find((o) => o.id === id)?.role === 'light';
@@ -103,7 +103,7 @@ export function createDevice(source, { now = () => new Date(), day = () => null 
   function current() {
     const { firmware: { wifi, password, ...firmware } = {}, ...rest } = source, at = (c, k) => thresholds[`${c.id}_${k}`];
     return withValues({
-      ...rest, ...(Object.keys(device.tank ?? {}).length && { tank: device.tank }), ...(profile.schedule && { schedule: { points } }), ...(Object.keys(firmware).length && { firmware }),
+      ...rest, ...(Object.keys(device.tank ?? {}).length && { tank: device.tank }), ...(profile.schedule && { schedule: { points: presets.some((x) => x.id === set.preset) ? profile.schedule.points : points } }), ...(Object.keys(firmware).length && { firmware }),
       ...(controls.length && { controls: source.controls.map((c) => ({ ...c, low: at(c, 'low'), high: at(c, 'high'), ...(c.night && { night: { ...c.night, ...(c.night.low !== undefined && { low: at(c, 'night_low'), high: at(c, 'night_high') }) } }) })) })
     }, changed);
   }
@@ -120,6 +120,8 @@ export function createDevice(source, { now = () => new Date(), day = () => null 
     },
     'GET /api/tank': () => ({ tank: tank ?? null }),
     'POST /api/tank': (b) => { const error = b.tank && checkTank(b.tank)[0]; if (error) throw fail(error); tank = b.tank; device.tank = tank ?? source.tank; return { ok: true }; },
+    'GET /api/days': () => days,
+    'POST /api/days': (b) => { if (!Array.isArray(b.days)) throw fail('{days:[...]} required'); if (JSON.stringify(b).length > 3800) throw fail('too many saved days (max ~3.8 KB)'); days = b; return { ok: true }; },
     'POST /api/fields': (b) => { write(b); return { ok: true }; },
     'POST /api/auto': (b) => {
       if (b.outputs) for (const id of b.outputs) delete manual[id]; else { manual = {}; set.mode = 'auto'; }

@@ -2,7 +2,7 @@
 import { resolve } from '../profile/read.mjs';
 import { fromYaml, readTank, toYaml } from '../profile/yaml.mjs';
 import { together } from '../web/look.mjs';
-import { available, back, install } from '../web/update.mjs';
+import { available, back, install, SECOND, tooOld } from '../web/update.mjs';
 
 // `drawn`: the device can keep a drawing of its tank, next to its `icon`; `redrawn` is told when it changes.
 export function manage({ el, t, request, runs = true, drawn = false, icon = () => '', redrawn = () => {}, closed = () => false, owner = async () => true }) {
@@ -27,6 +27,7 @@ export function manage({ el, t, request, runs = true, drawn = false, icon = () =
     const [f] = file.files; file.value = ''; if (!f) return;
     const { errors, profile, body } = fromYaml(await f.text(), { runs: runs && !info?.simulated });
     if (errors.length) { box.hidden = false; box.replaceChildren(el('p', { textContent: t('This file cannot be used. Nothing has changed.') }), el('ul', {}, ...errors.slice(0, 8).map((e) => el('li', { textContent: e })))); return; }
+    if (!info?.simulated && info?.fw && tooOld(body?.config, info.fw)) { box.hidden = true; say.textContent = t('Seasons, moonlight and min_duty need firmware {0} or later: update the device first.', SECOND); return; }
     const whole = resolve(profile);
     ask(t('{0}: {1} outputs, {2} points in the day. It replaces the configuration and the day of this device, which then restarts with its outputs off. Check that the pins match the wiring.', profile.name, whole.outputs?.length ?? 0, whole.schedule?.points.length ?? 0) + (closed() && (profile.firmware?.access ?? 'open') === 'open' ? ` ${t('This file does not protect the device: afterwards everyone at home can change it.')}` : ''), t('Import and restart'), async (password) => {
       await request('POST', '/api/profile', body ?? { profile }, password);
@@ -52,6 +53,7 @@ export function manage({ el, t, request, runs = true, drawn = false, icon = () =
   async function show() {
     updates.replaceChildren(); version.textContent = info.simulated ? t('Nothing to update here.') : t('Version {0}.', info.fw);
     if (info.simulated) return;
+    updates.append(el('a', { href: 'log', target: '_blank', rel: 'noopener', textContent: t('Log of the device') }));
     if (info.revert) updates.append(button(t('Go back to the previous version'), 'wide soft', () => ask(t('The device restarts with the firmware it had before the last update.'), t('Go back'), async (password) => { await request('POST', '/api/revert', {}, password); await restarted((x) => t('Version {0} in use.', x.fw)); })));
     let next; try { next = await available(info); } catch { version.textContent += ` ${t('GitHub cannot be reached from here.')}`; return; }
     if (!next) { version.textContent += ` ${t('It is the latest one.')}`; return; }

@@ -25,8 +25,12 @@ test('the moon is the least light, without a gap at dawn', () => {
 });
 test('the year changes day length and intensity, not the pumps', () => {
   const at = simulate({ ...p, year: [{ on: '01-01', day_min: 330, intensity: 50 }, { on: '07-01', day_min: 660, intensity: 100 }] }, { day: 0 });
-  const lit = Array.from({ length: 1440 }, (_, m) => at(m).w > 0).filter(Boolean).length;
+  const lit = Array.from({ length: 1440 }, (_, m) => at(m).w >= 4).filter(Boolean).length; // a tenth of 40, the brightest of this season
   assert.ok(Math.abs(lit - 330) <= 2, `lit for ${lit} min`);
   assert.deepEqual([at(870).w, at(180).p], [40, true]);
+});
+test('a dim light all night does not stop the seasons', () => {
+  const moonlit = points.map((x) => (x.at === '20:00' ? { ...x, values: { w: 1 } } : x)), at = simulate({ ...p, schedule: { points: moonlit }, year: [{ on: '01-01', day_min: 330, intensity: 100 }, { on: '07-01', day_min: 660, intensity: 100 }] }, { day: 0 });
+  assert.ok(Math.abs(Array.from({ length: 1440 }, (_, m) => at(m).w >= 8).filter(Boolean).length - 330) <= 2); assert.equal(at(0).w, 1);
 });
 test('night wraps past midnight', () => assert.deepEqual([1300, 100, 600].map((m) => inNight({ from: '20:00', to: '08:00' }, m)), [true, true, false]));

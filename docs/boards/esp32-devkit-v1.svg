@@ -17,9 +17,9 @@
 <g><circle cx="412" cy="104" r="7" fill="#6F86F0" stroke="none" stroke-width="2"/><text x="396" y="109" text-anchor="end" fill="#F3ECDD">D21 (21)</text></g>
 <g><circle cx="412" cy="134" r="7" fill="#6F86F0" stroke="none" stroke-width="2"/><text x="396" y="139" text-anchor="end" fill="#F3ECDD">D22 (22)</text></g>
 <g><circle cx="412" cy="164" r="7" fill="#6F86F0" stroke="none" stroke-width="2"/><text x="396" y="169" text-anchor="end" fill="#F3ECDD">D23 (23)</text></g>
-<g><circle cx="412" cy="194" r="7" fill="#6F86F0" stroke="none" stroke-width="2"/><text x="396" y="199" text-anchor="end" fill="#F3ECDD">D25 (25)</text></g>
-<g><circle cx="412" cy="224" r="7" fill="#6F86F0" stroke="none" stroke-width="2"/><text x="396" y="229" text-anchor="end" fill="#F3ECDD">D26 (26)</text></g>
-<g><circle cx="412" cy="254" r="7" fill="#6F86F0" stroke="none" stroke-width="2"/><text x="396" y="259" text-anchor="end" fill="#F3ECDD">D27 (27)</text></g>
+<g><circle cx="412" cy="194" r="7" fill="#F2A541" stroke="none" stroke-width="2"/><text x="396" y="199" text-anchor="end" fill="#F3ECDD">D25 (25)</text><path d="M419 194h22" stroke="#F2A541" stroke-width="2"/><text x="450" y="199" text-anchor="start" fill="#F2A541">White</text></g>
+<g><circle cx="412" cy="224" r="7" fill="#F2A541" stroke="none" stroke-width="2"/><text x="396" y="229" text-anchor="end" fill="#F3ECDD">D26 (26)</text><path d="M419 224h22" stroke="#F2A541" stroke-width="2"/><text x="450" y="229" text-anchor="start" fill="#F2A541">Red</text></g>
+<g><circle cx="412" cy="254" r="7" fill="#F2A541" stroke="none" stroke-width="2"/><text x="396" y="259" text-anchor="end" fill="#F3ECDD">D27 (27)</text><path d="M419 254h22" stroke="#F2A541" stroke-width="2"/><text x="450" y="259" text-anchor="start" fill="#F2A541">Blue</text></g>
 <g><circle cx="412" cy="284" r="7" fill="#6F86F0" stroke="none" stroke-width="2"/><text x="396" y="289" text-anchor="end" fill="#F3ECDD">D32 (32)</text></g>
 <g><circle cx="412" cy="314" r="7" fill="#6F86F0" stroke="none" stroke-width="2"/><text x="396" y="319" text-anchor="end" fill="#F3ECDD">D33 (33)</text></g>
 <g><circle cx="412" cy="344" r="7" fill="none" stroke="#6F86F0" stroke-width="2"/><text x="396" y="349" text-anchor="end" fill="#F3ECDD">D34 (34)</text></g>

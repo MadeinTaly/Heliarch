@@ -111,14 +111,14 @@
 cd ~/.claude/skills/heliarch &amp;&amp; npm install</pre></li>
         <li data-t>Validate the device on the bench with dummy loads before installation.</li>
       </ol>
-      <p><span data-t>For manual development:</span> <a href="https://github.com/MadeinTaly/Heliarch/blob/main/GENERATE.md" data-t>Build guide</a>, <a href="https://github.com/MadeinTaly/Heliarch/blob/main/SPEC.md" data-t>Device contract</a>.</p>
+      <p><span data-t>For manual development:</span> <a href="https://github.com/MadeinTaly/Heliarch/blob/main/docs/getting-started.md" data-t>Your first light</a>, <a href="https://github.com/MadeinTaly/Heliarch/blob/main/GENERATE.md" data-t>Build guide</a>, <a href="https://github.com/MadeinTaly/Heliarch/blob/main/SPEC.md" data-t>Device contract</a>.</p>
     </div>
     <div>
       <h2 data-t>Technical notes</h2>
-      <details><summary data-t>Firmware availability</summary><p data-t>Heliarch does not distribute prebuilt firmware: each device has its own, generated from its profile. The specification is at version 0.1. Validator, app and simulator are tested; the example profiles have not yet been verified on hardware.</p></details>
+      <details><summary data-t>Firmware availability</summary><p data-t>One ready firmware for lights, the same for ESP32, C3, S3 and C6: it reads this profile, without compiling anything. Heaters, pumps and relays still need a firmware of their own. Two lamps run it every day; most sample profiles have never been tried on hardware.</p></details>
       <details><summary data-t>Existing light fixtures</summary><p data-t>Fixtures with dimmable drivers can usually be integrated. Verify the driver output with the control signal disconnected, since some drivers default to full power.</p></details>
       <details><summary data-t>Offline operation</summary><p data-t>Schedule, automatic controls and protections run on the device and remain active without a network connection.</p></details>
-      <details><summary data-t>Home Assistant integration</summary><p data-t>The specification includes MQTT discovery: outputs, sensors and thresholds are exposed as entities.</p></details>
+      <details><summary data-t>Home Assistant integration</summary><p data-t>The device announces itself over MQTT: light, effects, single colours and sensors become entities.</p></details>
       <details><summary data-t>Electrical safety</summary><p data-t>Software protections do not replace hardware protections. Every heater requires an independent thermal cut-off and every supply a fuse. Mains wiring must be carried out by a qualified electrician.</p></details>
     </div>
   </section>

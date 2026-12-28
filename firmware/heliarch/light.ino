@@ -19,7 +19,18 @@ void expReset() { expCfg = {0, (uint8_t)cfg.accWeeks, (uint8_t)cfg.accStart, 0, 
 bool expActive() { return expCfg.accOn || expCfg.trOn; }
 void saveExp() { prefs.putBytes("exp", &expCfg, sizeof expCfg); }
 void schedChanged() { schedHash = fnv(packed, packSteps(sched, nSteps, cfg.n, packed)); litWindow(sched, nSteps, litD0, litLen); }
+// Without the date the season is that of the last known day.
+void seasonUpdate() {
+  int day = season.day;
+  if (timeOk) { struct tm t = localNow(); day = yearDay(t.tm_mon + 1, t.tm_mday); moonNow = moonLit(moonAge(time(nullptr))); }
+  else if (day < 0) day = prefs.getInt("yday", -1);
+  if (!cfg.nYear || day < 0 || day > 364 || day == season.day) return;
+  season = seasonAt(cfg.year, cfg.nYear, day);
+  if (timeOk) prefs.putInt("yday", day);
+  logf("season: %d min of light, %d%%%s", (int)roundf(season.lightMin), (int)roundf(season.intensity), litLen ? "" : ": never dark, only the intensity changes");
+}
 void expUpdate() {
+  seasonUpdate();
   float k = 1; uint32_t cut = 0;
   if (timeOk) {
     struct tm t = localNow();
@@ -52,33 +63,41 @@ void expStop(const char *why) {
   expCfg.accOn = expCfg.trOn = 0; saveExp(); expK = 1; expCut = 0;
   logf("experimental stopped: %s", why);
 }
-uint32_t schedSec() { return warpSec(secOfDay(), litD0, litLen, expCut); }
+// The season first, then the photoperiod cut of a cycle, which so shrinks with a short day.
+uint32_t schedSec() {
+  const uint32_t s = secOfDay();
+  return warpSec(season.day < 0 ? s : seasonSec(s, litD0, litLen, season.lightMin * 60), litD0, litLen, expCut);
+}
 
-// "Moon" slot active: slot light x tonight's moon (without the time the phase is unknown: full slot).
-float moonK(uint32_t sec) {
-  if (!timeOk) return 1;
+// "Moon" slot active: slot light x tonight's moon (without the time the phase is unknown: full slot). Elsewhere the light of the season.
+float skyK(uint32_t sec) {
   for (int i = 0; i < nFx; i++) {
     if (fxWin[i].id != FX_MOON) continue;
     uint32_t pos = (sec + DAY - fxWin[i].start) % DAY;
-    if (pos < fxWin[i].len) return moonFactor(moonAge((long long)time(nullptr) - pos), pos, fxWin[i].len);
+    if (pos < fxWin[i].len) return moonSlotK(moonAge((long long)time(nullptr) - pos), timeOk, pos, fxWin[i].len, season.intensity / 100);
   }
-  return 1;
+  return season.intensity / 100;
+}
+bool onlyMoon = false;  // nothing of the day is lit: no lightning, however bright `moon` is
+// The day at a time of the base schedule, before the cycles.
+Color dayAt(uint32_t s) {
+  Color c = scaled(scheduleAt(sched, nSteps, s), skyK(s));
+  onlyMoon = bright(c) < 5;
+  for (int i = 0; i < cfg.n; i++) c.v[i] = fmaxf(c.v[i], cfg.moon[i] * moonNow);
+  return c;
 }
 
 Color base() {
   if (manual) return manualTarget;
   switch (baseSource(timeOk, uptimeMs(), nSteps)) {
-    case BASE_SCHEDULE: { uint32_t s = schedSec(); return scaled(scheduleAt(sched, nSteps, s), expK * moonK(s)); }
+    case BASE_SCHEDULE: return scaled(dayAt(schedSec()), expK);
     case BASE_DARK: return Color{};
     default: return lastSaved;
   }
 }
 
 float dutyF(int c, const Color &o) {
-  float x = o.v[c] / 100 * live.masterPower / 100 * cal[c] / 100;
-  if (x <= 0) return 0;
-  if (x >= 1) return dutyMax;
-  return powf(x, live.gamma) * dutyMax;
+  return dutyFor(o.v[c] / 100 * live.masterPower / 100 * cal[c] / 100, live.gamma, dutyMax * cfg.light[c].minDuty / cfg.maxDuty, dutyMax);
 }
 int dutyOf(int c, const Color &o) { return (int)(dutyF(c, o) + 0.5f); }
 int dither(int c, float d) {
@@ -122,7 +141,9 @@ void fxTick() {
       const FxWin &f = fxWin[w];
       uint32_t inWin = (schedSec() + DAY - f.start) % DAY;
       // duration = the whole slot (the storm spreads arrival/peak/departure over it)
-      fxStart(f.id, f.intensity, f.speed, f.len * 1000UL, false, inWin * 1000UL, f.start * 31 + f.id + 1);
+      // The season makes the slot shorter or longer than it is written, and the storm with it.
+      const float pace = season.day >= 0 && litLen ? season.lightMin * 60 / litLen : 1;
+      fxStart(f.id, f.intensity, f.speed, (uint32_t)(f.len * pace) * 1000UL, false, (uint32_t)(inWin * pace) * 1000UL, f.start * 31 + f.id + 1);
     }
     else if (fx.id >= 0 && !fx.manual) fxStop("window over");
   }
@@ -164,7 +185,7 @@ void render() {
     shown = o.c;
     // lightning: at most 45 min in a row, then a 15 min pause (repeats like this for hours)
     bool rest = (fx.id == FX_LIGHTNING || fx.id == FX_STORM) && (el / 60000) % 60 >= 45;
-    if (o.flash && !rest) { flash = true; peak = o.flashPeak; }
+    if (o.flash && !rest && (manual || !onlyMoon)) { flash = true; peak = o.flashPeak; }
   }
   float tt = thermTarget();
   static uint32_t lastTherm;
@@ -213,7 +234,7 @@ void fadeToBlack() {
 // Current colour of the schedule saved at once as the last colour (needs a valid time).
 void saveBaseNow() {
   if (manual || !timeOk || !nSteps) return;
-  Color b = scheduleAt(sched, nSteps, secOfDay());
+  Color b = dayAt(schedSec());
   saveLast(false, &b);
 }
 

@@ -7,6 +7,10 @@ export const useFetch = (f) => { ask = f; };
 const parts = (v) => String(v).split('.').map(Number);
 export const newer = (a, b) => { const [x, y] = [parts(a), parts(b)], i = x.findIndex((n, k) => n !== y[k]); return i >= 0 && x[i] > (y[i] ?? 0); };
 
+// A configuration of version 2 (seasons, moon, min_duty) needs firmware that knows them.
+export const SECOND = '1.10.0';
+export const tooOld = (config, fw) => config?.v > 1 && newer(SECOND, fw);
+
 // -> { version, notes, file } for this chip, or null when nothing newer is published.
 export async function available({ fw, chip }, get = ask) {
   const r = await get(`${RELEASES}latest.json`, { cache: 'no-cache' });

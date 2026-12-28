@@ -25,7 +25,7 @@ jobs:
       - run: |
           rm -f firmware/heliarch/profile.h firmware/heliarch/secrets.h
           mkdir -p out
-          for t in esp32:FlashMode=dio, esp32s3:CDCOnBoot=cdc, esp32c3:CDCOnBoot=cdc,; do
+          for t in esp32:FlashMode=dio, esp32s3:CDCOnBoot=cdc, esp32c3:CDCOnBoot=cdc, esp32c6:CDCOnBoot=cdc,; do
             chip=${t%%:*}
             arduino-cli compile --fqbn "esp32:esp32:$chip:${t#*:}PartitionScheme=min_spiffs" --output-dir "build/$chip" firmware/heliarch
             cp "build/$chip/heliarch.ino.bin" "out/heliarch-${GITHUB_REF_NAME#v}-$chip.bin"

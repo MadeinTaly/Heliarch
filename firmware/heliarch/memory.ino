@@ -183,6 +183,7 @@ void apiProfilePost() {
 
   if (strcmp(c->set.access, "open") && !ownPassword(password.length() ? password : apPass)) return bad(NO_PASSWORD);
 
+  d["config"]["v"] = 1;  // stored as firmware before 1.10.0 reads it: going back to one must leave a day, not the dark
   auto text = [&](const char *k, String &s) { return d[k].isNull() || (serializeJson(d[k], s) && s.length() == measureJson(d[k])); };  // short = no memory left
   String config, profile, days;
   const bool whole = text("config", config) && text("profile", profile) && text("days", days);

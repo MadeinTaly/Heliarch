@@ -23,5 +23,5 @@ export function describe(source) {
     { id: 'rssi', label: 'Wi-Fi signal', type: 'number', access: 'r', role: 'signal', unit: 'dBm' },
     { id: 'uptime', label: 'Uptime', type: 'number', access: 'r', role: 'duration', unit: 's' }
   ];
-  return { heliarch: p.heliarch, id: p.id, name: p.name, nickname: p.nickname ?? '', kind: p.kind, theme: p.theme ?? '', ...(p.tank && { tank: p.tank }), ...(p.habitat && { habitat: p.habitat }), ...(p.features && { features }), ...(p.ble_gateway && { gateway: { device: BLE[p.ble_gateway.device].name, without: BLE[p.ble_gateway.device].without } }), fw: '0.0.0', fields };
+  return { heliarch: p.heliarch, id: p.id, name: p.name, nickname: p.nickname ?? '', kind: p.kind, theme: p.theme ?? '', ...(p.tank && { tank: p.tank }), ...(p.habitat && { habitat: p.habitat }), ...(p.features && { features }), ...(p.year && { year: p.year }), ...(p.moon && { moon: p.moon }), ...(p.ble_gateway && { gateway: { device: BLE[p.ble_gateway.device].name, without: BLE[p.ble_gateway.device].without } }), fw: '0.0.0', fields };
 }

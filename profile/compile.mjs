@@ -1,8 +1,9 @@
 // Step 3. A profile becomes the configuration the firmware reads at boot, or the reasons why the firmware cannot do it yet.
 // The device gets it once with the first flash (profile.h), and later from the app, when a profile is imported.
 import { BLE, bleList, can } from './ble.mjs';
-import { resolve } from './read.mjs';
+import { CYCLES, resolve } from './read.mjs';
 import { values } from './settings.mjs';
+import { dayOfYear } from '../tools/sim.mjs';
 
 const DAY = 86400, NAMES = { light: 'Light', temperature: 'Temperature', fan_rpm: 'Fan speed', fan: 'Fan', cooling: 'Cooling health', rssi: 'Wi-Fi signal', mode: 'Mode', effect: 'Effect', output: 'Light output', log: 'Last event', overheat: 'Overheating', lock: 'Thermal lock', fan_mode: 'Fan mode', fan_margin: 'Fan margin', auto: 'Back to schedule' };
 const EFFECTS = ['clouds', 'rain', 'lightning', 'storm', 'ripple', 'fog'];
@@ -29,14 +30,14 @@ const UI = { lamp: ['https://madeintaly.github.io/Heliarch-ui/', 'XAQUA_OK'], ap
 export function compile(profile) {
   const p = resolve(profile), err = [], { outputs = [], sensors = [], protections = [], cycles = [], watch = [], cooling } = p, f = p.firmware ?? {};
   const no = (bad, what) => bad && err.push(`firmware: ${what}`);
-  for (const k of ['expanders', 'controls', 'year', 'moon']) no(p[k]?.length || (k === 'moon' && p.moon), `${k} not supported yet`);
+  for (const k of ['expanders', 'controls']) no(p[k]?.length, `${k} not supported yet`);
+  no(p.year?.length > 12, 'at most 12 entries in year');
   no(p.board.chip === 'esp8266', 'esp8266 not supported yet');
   const lights = outputs.filter((o) => o.role === 'light'), rest = outputs.filter((o) => o.role !== 'light'), fan = rest.find((o) => o.driver === 'tc664');
   no(!lights.length, 'needs at least one light');
   const gateway = p.ble_gateway;
   no(gateway && (sensors.length || p.cooling), 'the Bluetooth gateway takes no sensor and no fan');
   no(lights.some((o) => o.type !== 'pwm' || (o.pin === undefined && !gateway) || o.active_low || o.safe), 'lights must be active-high pwm pins that are off when safe');
-  no(lights.some((o) => o.min_duty), 'min_duty not supported yet');
   for (const [k, usual] of [['freq_hz', 1000], ['gamma', 1], ['max_duty', 100]]) no(new Set(lights.map((o) => o[k] ?? usual)).size > 1, `all lights need the same ${k}: say it once, in lamp`);
   no(lights.some((o) => (o.freq_hz ?? 1000) < 100 || o.freq_hz > 40000), 'freq_hz goes from 100 to 40000');
   no(rest.some((o) => o !== fan), 'the only other output supported is a tc664 fan');
@@ -55,22 +56,25 @@ export function compile(profile) {
   no(pts.length > 32, 'at most 32 schedule points');
   no(!pts.length || [pts, ...(p.presets ?? []).map((x) => x.points)].flat().some((x) => x.for_s || Object.keys(x.values).length !== lights.length || lights.some((o) => typeof x.values[o.id] !== 'number')), 'every schedule point must name every light and nothing else');
   // A cycle of one step is the acclimation; blackout then recovery is a treatment.
-  const acc = cycles.filter((c) => c.steps.length === 1), tr = cycles.filter((c) => c.steps.length === 2);
+  // Without cycles in the profile the firmware still wants its own: nothing offers them.
+  const list = cycles.length ? cycles : CYCLES, acc = list.filter((c) => c.steps.length === 1), tr = list.filter((c) => c.steps.length === 2);
   no(acc.length !== 1 || acc[0].steps[0].days % 7 || acc[0].steps[0].days > 182 || acc[0].steps[0].from < 5 || acc[0].steps[0].to !== 100, 'needs one acclimation cycle: a single step of 1 to 26 whole weeks, from at least 5 to 100');
-  no(tr.length + acc.length !== cycles.length || !tr.length || tr.some(({ steps: [a, b] }) => a.from || a.to || a.shorter_min || b.to !== 100 || (b.shorter_min ?? 0) % 60), 'needs at least one treatment cycle: a step at 0, then one up to 100 with shorter_min in whole hours');
+  no(tr.length + acc.length !== list.length || !tr.length || tr.some(({ steps: [a, b] }) => a.from || a.to || a.shorter_min || b.to !== 100 || (b.shorter_min ?? 0) % 60), 'needs at least one treatment cycle: a step at 0, then one up to 100 with shorter_min in whole hours');
   if (err.length) return { err };
 
   const sec = (at) => at.split(':').reduce((m, x) => m * 60 + +x, 0) * 60, sorted = [...pts].sort((a, b) => sec(a.at) - sec(b.at));
   // The firmware has one timer and one curve for all the lights, checked above.
   const [shared] = lights, relay = p.lamp?.relay;
   const ui = UI[keys.join() === 'A,B,W' && fan && (f.access ?? 'open') === 'open' ? 'lamp' : 'app'];
+  // Firmware before 1.10.0 does not know these and refuses a version 2, instead of leaving them out without a word.
+  const recent = p.year || p.moon || lights.some((o) => o.min_duty);
   const config = {
-    v: 1, id: f.topic ?? p.id.replaceAll('-', '_').slice(0, 15), name: p.name, title: f.title ?? p.name, chip: `${p.board.chip}${gateway ? '-ble' : ''}`, maker: f.maker ?? 'Heliarch', host: f.hostname ?? p.id, ap: f.access_point ?? p.id,
+    v: recent ? 2 : 1, id: f.topic ?? p.id.replaceAll('-', '_').slice(0, 15), name: p.name, title: f.title ?? p.name, chip: `${p.board.chip}${gateway ? '-ble' : ''}`, maker: f.maker ?? 'Heliarch', host: f.hostname ?? p.id, ap: f.access_point ?? p.id,
     ...values(p), ...(!can(p, 'effects') && { effects_enabled: false }), ui_url: f.ui_url ?? ui[0], ui_ready: f.ui_ready ?? ui[1], ntp: f.ntp ?? 'time.cloudflare.com', time_url: f.time_url ?? '',
     led: p.board.led ?? -1, pwm_hz: shared.freq_hz ?? 1000, gamma: shared.gamma ?? 1, max_duty: shared.max_duty ?? 100,
     ...(gateway && { ble: { device: gateway.device, ...(gateway.tank && { tank: gateway.tank.toUpperCase() }), ...(gateway.hold_min && { hold_min: gateway.hold_min }) } }),
     ...(relay && { relay: { pin: relay.pin, low: !!relay.active_low } }),
-    lights: lights.map((o, i) => ({ pin: o.pin ?? -1, ...(gateway && { ble: bleList(o).map((c) => BLE[gateway.device].channels[c]) }), key: keys[i], id: o.id[0].toUpperCase() + o.id.slice(1), label: o.label, shade: tint(o).shade, ripple: tint(o).ripple, flash: (o.flash ?? tint(o).flash) / 100 })),
+    lights: lights.map((o, i) => ({ pin: o.pin ?? -1, ...(gateway && { ble: bleList(o).map((c) => BLE[gateway.device].channels[c]) }), key: keys[i], id: o.id[0].toUpperCase() + o.id.slice(1), label: o.label, shade: tint(o).shade, ripple: tint(o).ripple, flash: (o.flash ?? tint(o).flash) / 100, ...(o.min_duty && { min: o.min_duty }) })),
     ...(temp && { i2c: { sda: temp.sda, scl: temp.scl, temp: Number(temp.address ?? 0x48), ...(fan && { fan: Number(fan.address) }) }, thermal: { crit: hot.above, ok: hot.clear, trips: hot.latch_after ?? 1000000 } }),
     ...(cooling && { cooling: { target: cooling.target, max: cooling.max_target, from: cooling.from, full: cooling.full, min_on: fan.min_on ?? 35 } }),
     watch: watch.map((w) => ({ pin: w.pin, analog: w.read === 'analog' })),
@@ -78,6 +82,8 @@ export function compile(profile) {
     acclimation: { weeks: acc[0].steps[0].days / 7, start: acc[0].steps[0].from },
     treatments: tr.map(({ id, steps: [a, b] }) => ({ id, blackout: a.days, recovery: b.days, start: b.from, cut_h: (b.shorter_min ?? 0) / 60 })),
     names: { ...NAMES, ...f.names },
+    ...(p.year && { year: p.year.map((y) => [dayOfYear(y.on), y.day_min, y.intensity]).sort((a, b) => a[0] - b[0]) }),
+    ...(p.moon && { moon: lights.map((o) => p.moon.values[o.id] ?? 0) }),
     day: steps(pts, lights),
     fx: sorted.flatMap((x, i) => (x.effect ? [[sec(x.at), (sec(sorted[(i + 1) % sorted.length].at) - sec(x.at) + DAY) % DAY || DAY, x.effect.name, x.effect.intensity ?? 50, x.effect.speed ?? 50]] : []))
   };
@@ -95,7 +101,7 @@ export function header(profile) {
   return { err, text: `// Generated from the profile by tools/heliarch.mjs: do not edit. The first boot copies it into the device's memory, which wins from then on.
 #pragma once
 ${[macro('WIFI_SSID', secrets.ssid ?? ''), macro('WIFI_PASS', secrets.pass ?? ''), ...(secrets.password ? [macro('AP_PASS', secrets.password)] : [])].join('\n')}
-#define P_CONFIG ${raw(config)}
+#define P_CONFIG ${raw({ ...config, v: 1 })}
 #define P_PROFILE ${raw(kept)}
 ` };
 }

@@ -9,6 +9,7 @@ export const { chips: CHIPS, boards: BOARDS } = data;
 // The short way to describe a light: a pin and a colour for each channel. Everything else has a sensible value, and the day
 // can be left out, to be drawn in the app.
 export const COLOURS = { red: 625, orange: 605, amber: 590, green: 525, cyan: 500, blue: 465, 'royal blue': 450, violet: 420, 'warm white': '3000K', white: '6500K', 'cold white': '10000K' };
+export const CYCLES = [{ id: 'acclimation', label: 'Acclimation', steps: [{ days: 28, from: 50, to: 100 }] }, { id: 'blackout', label: 'Algae blackout', steps: [{ days: 3, from: 0, to: 0 }, { days: 7, from: 30, to: 100 }] }];
 // What the lights share, said once in `lamp`. A light may still say otherwise, where the firmware can do it.
 const SHARED = ['freq_hz', 'gamma', 'max_duty'], isLight = (o) => o.role === 'light', pick = (o, keys) => Object.fromEntries(keys.filter((k) => o?.[k] !== undefined).map((k) => [k, o[k]]));
 // The older ways to say the same thing: `relay` on its own, and what the lights share repeated on each of them.
@@ -36,7 +37,7 @@ function channelsToOutputs(p) {
   return {
     schedule: { points: [{ at: '10:00', name: 'Sunrise', values: all(10), ramp_min: 30 }, { at: '12:00', name: 'Daylight', values: all(50), ramp_min: 120 }, { at: '18:00', name: 'Afternoon', values: all(50) }, { at: '20:00', name: 'Sunset', values: all(10), ramp_min: 120 }, { at: '21:00', name: 'Night', values: all(0), ramp_min: 45 }] },
     ...(can(p, 'effects') && { effects: ['clouds', 'rain', 'lightning', 'storm', 'ripple', 'fog'] }),
-    cycles: [{ id: 'acclimation', label: 'Acclimation', steps: [{ days: 28, from: 50, to: 100 }] }, { id: 'blackout', label: 'Algae blackout', steps: [{ days: 3, from: 0, to: 0 }, { days: 7, from: 30, to: 100 }] }],
+    cycles: CYCLES,
     ...rest, outputs: [...lights, ...outputs]
   };
 }
