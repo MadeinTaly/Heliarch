@@ -2,6 +2,7 @@
 #include <cassert>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 
 static bool near(float a, float b, float by = 0.01f) { return std::fabs(a - b) <= by; }
 
