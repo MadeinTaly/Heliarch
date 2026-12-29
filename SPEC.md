@@ -32,7 +32,7 @@ The sections answer five questions, in this order. An export always writes them 
 | `lamp` | optional: what all the lights share, see [The lamp](#the-lamp) |
 | `expanders` | optional: I²C PWM boards for more channels than the chip has |
 | `sensors` | what it measures, with the valid range and the age after which a reading is stale |
-| `cooling` | optional: the fan of the lamp and the temperature it keeps |
+| `cooling` | optional: the fan that cools the lamp, and the temperature of its heatsink. Role `fan` means this one; ventilation of an enclosure is role `other` |
 | `controls` | automatic loops: one sensor holds one output between `low` and `high` |
 | `protections` | limits that override everything else |
 | `buttons` | optional: push buttons to ground. Short press: lights off, or back to the day. Held 10 s: Wi-Fi and password are forgotten and the setup network opens |
@@ -161,7 +161,7 @@ A protection changes only what is driven. When it clears, the previous mode, sch
   longest stretch of the schedule with a `light` on, from a tenth of its brightest level and from 2 %, which may cross midnight, becomes `day_min` long around the same
   midpoint; the rest of the day fills what remains. Only `light` and `uv` outputs move, everything else keeps its clock
   time. `intensity` multiplies `pwm` lights, not the moon.
-- **Controls.** With `action: "raise"` (heater, mister) the output turns on below `low` and off above `high`; with `"lower"` (cooler, fan) on above `high` and off below `low`. `max_on_s` limits continuous time on: when it expires the output goes off for `min_off_s`, then may start again if still
+- **Controls.** With `action: "raise"` (heater, mister) the output turns on below `low` and off above `high`; with `"lower"` (cooler, ventilation) on above `high` and off below `low`. `max_on_s` limits continuous time on: when it expires the output goes off for `min_off_s`, then may start again if still
   called for (`min_off_s: 0` means no real limit). For an output without a control, it stays off until the next command
   or schedule point, even with the same value. Both also apply to manual commands, so nobody can flood a tank by forgetting a valve. If the sensor is stale, the output goes to `safe`.
 - **Night.** Between `from` and `to` a control uses its night `low` and `high`; without them its output stays at `safe`,

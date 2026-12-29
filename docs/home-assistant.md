@@ -24,7 +24,7 @@ Without a user it is `mqtt://192.168.1.10:1883`. TLS is not supported: keep the 
 | One number for each colour, from 1.10.0 | holds that colour at the level you set, until **Back to schedule** |
 | Back to schedule | a button: everything returns to the day |
 | Effect, Mode, Light output, one sensor for each colour | what the device is really driving |
-| Temperature, Fan, Fan speed, Cooling health, Fan mode, Fan margin | only with a probe and a fan |
+| Temperature, Fan, Fan speed, Cooling health, Fan mode, Fan margin | only for a lamp with its own cooling fan and probe: they are about the lamp, not the tank |
 | Overheating, Thermal lock | only with a probe: use them for an alarm |
 | Bluetooth | only for a [gateway](../firmware/README.md#bluetooth-gateway): whether the lamp is reachable |
 | Wi-Fi signal, Last event | health, and the last line of the log |

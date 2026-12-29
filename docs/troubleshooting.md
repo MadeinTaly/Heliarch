@@ -59,7 +59,7 @@ A light at full power all the time may have the ground missing between ESP32 and
 - The hour is wrong: `time not recovered` in the log means that it reaches no time server. Give it one of your network, with `firmware.ntp` or
   `firmware.time_url`, or open the app: the browser lends its own.
 - One hour off: check `firmware.timezone`, a POSIX rule such as `CET-1CEST,M3.5.0,M10.5.0/3`. Without it, it is that of the browser that imported the profile.
-- `FAILSAFE` or `Overheating`: the lamp is too hot and its lights are off on purpose. Look at the fan before anything else.
+- `FAILSAFE` or `Overheating`: the lamp is too hot and its lights are off on purpose. Look at the fan of the lamp before anything else.
 
 ## The profile is refused
 

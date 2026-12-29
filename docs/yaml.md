@@ -33,6 +33,7 @@ It already gives you a light with a plain day, to change from the phone. Everyth
 | have clouds or storms, or none | `effects` | [Weather](#weather) |
 | get corals used to the light, or fight algae | `cycles` | [Cycles](#cycles) |
 | set PWM frequency, dimming curve, relay | `lamp` | [The lamp](#the-lamp) |
+| cool the lamp with its fan | `cooling` | [Keeping the lamp cool](#keeping-the-lamp-cool) |
 | change what the app shows | `features`, `theme`, `nickname` | [The app](#the-app) |
 | connect Home Assistant | `firmware: {mqtt: ...}` | [Network](#network) |
 | change only the day of a lamp that already works | a file with only the day | [Two kinds of file](#two-kinds-of-file) |
@@ -157,6 +158,26 @@ lamp: {freq_hz: 1000, gamma: 1, relay: {pin: 7}}
 
 These hold for the whole lamp: the channels share one frequency and one curve.
 
+## Keeping the lamp cool
+
+For a lamp with a fan on its heatsink and a probe that measures it. The fan cools **the lamp**, not the water or the air of the tank.
+
+```yaml
+outputs:
+  - {id: fan, label: Lamp fan, type: pwm, role: fan, driver: tc664, sda: 21, scl: 5, address: "0x1B", safe: 100}
+sensors:
+  - {id: lamp_temp, label: Lamp temperature, role: temperature, driver: tcn75a, sda: 21, scl: 5, address: "0x48", unit: °C, min: 0, max: 125, stale_s: 10}
+cooling: {sensor: lamp_temp, output: fan, target: 40, max_target: 45, from: 35, full: 45}
+protections:
+  - {id: overheat, label: Lamp too hot, sensor: lamp_temp, above: 60, clear: 45, on_stale: true, latch_after: 3, force: {royal_blue: 0, white: 0, violet: 0, fan: 100}}
+```
+
+- **`cooling`**: keeps the heatsink around `target` degrees. The fan starts at `from` and runs at full speed at `full`.
+- **`protections`**: above 60 °C the lights go off and the fan runs at full speed, until the lamp is back to 45 °C. The third time (`latch_after`) they stay off.
+- If the probe stops answering, the fan runs at full speed and the lights stay at half at most.
+
+Today the firmware knows one fan controller, the TC664, and one probe, the TCN75A, on the same two I²C pins. A lamp without a fan needs none of this.
+
 ## The app
 
 ```yaml
@@ -223,4 +244,4 @@ npm install
 npm run check -- my-light.yaml
 ```
 
-Heaters, probes, fans and everything else: [SPEC.md](../SPEC.md#1-profile). Ready examples: [samples](samples.md).
+Every other key: [SPEC.md](../SPEC.md#1-profile). Ready examples: [samples](samples.md).

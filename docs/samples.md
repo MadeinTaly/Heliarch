@@ -10,8 +10,8 @@ wiring, your species and your equipment.
 | | **Reef, white and blue**: two channels on a DOMRAEM controller sold with WLED | yes, wired like the author's marine tank | [domraem-reef.yaml](https://madeintaly.github.io/Heliarch/profiles/domraem-reef.yaml) |
 | | **EcoTech Radion** over Bluetooth, eight channels, nothing to wire | yes, untested | [ecotech-radion.yaml](https://madeintaly.github.io/Heliarch/profiles/ecotech-radion.yaml) |
 | | **Radion demo**, for a first try with the light off the tank: never above 10 % | yes, untested | [radion-demo.yaml](https://madeintaly.github.io/Heliarch/profiles/radion-demo.yaml) |
-| | **Reef lamp**: three channels, I²C temperature probe and fan, thermal protection | yes, in daily use | [lamp-tc664.yaml](https://madeintaly.github.io/Heliarch/profiles/lamp-tc664.yaml) |
-| | **Reef light**: three channels, heatsink fan, water temperature | not yet | [marine.yaml](https://madeintaly.github.io/Heliarch/profiles/marine.yaml) |
+| | **Reef lamp**: three channels, the fan that cools the lamp, a probe on its heatsink, protection from overheating | yes, in daily use | [lamp-tc664.yaml](https://madeintaly.github.io/Heliarch/profiles/lamp-tc664.yaml) |
+| | **Reef light**: three channels, the fan that cools the lamp, water temperature | not yet | [marine.yaml](https://madeintaly.github.io/Heliarch/profiles/marine.yaml) |
 | | **Reef, eight channels**: PWM expander, dosing, top-off, leak detection | not yet | [reef-8ch.yaml](https://madeintaly.github.io/Heliarch/profiles/reef-8ch.yaml) |
 | <img src="habitats/planted.jpg" width="260" alt="Planted freshwater tank"> | **Planted tank strip**: RGB and two whites on a DOMRAEM controller | yes, untested | [domraem-pwm5.yaml](https://madeintaly.github.io/Heliarch/profiles/domraem-pwm5.yaml) |
 | | **One white light** on a DOMRAEM controller sold with WLED | yes, wired like the author's discus tank | [domraem-white.yaml](https://madeintaly.github.io/Heliarch/profiles/domraem-white.yaml) |

@@ -5,7 +5,7 @@ phone needs both, the lamp needs neither to follow its day. Add it to the home s
 
 It is in English and Italian. It shows only what your device has: without sensors there are no readings, without cycles there is no `Cycle`.
 
-> A reef lamp with the three channels `A`, `B` and `W`, a probe and a fan gets [an interface of its own](../lamp-ui/README.md), in Italian.
+> A reef lamp with the three channels `A`, `B` and `W`, a cooling fan and its probe gets [an interface of its own](../lamp-ui/README.md), in Italian.
 > It does not show seasons, moon and kept days yet: the device follows them all the same.
 
 ## Home

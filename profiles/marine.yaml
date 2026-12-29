@@ -9,7 +9,7 @@ outputs:
   - {id: amber, label: Amber, type: pwm, role: light, pin: 0, safe: 0, peak_nm: 597, max_w: 11}
   - {id: blue, label: Blue, type: pwm, role: light, pin: 1, safe: 0, peak_nm: 470, max_w: 60}
   - {id: white, label: White, type: pwm, role: light, pin: 3, safe: 0, cct_k: 10000, max_w: 70}
-  - {id: fan, label: Fan, type: pwm, role: fan, pin: 4, safe: 100}
+  - {id: fan, label: Lamp fan, type: pwm, role: fan, pin: 4, safe: 100}
 sensors:
   - {id: water_temp, label: Water, role: temperature, driver: ds18b20, pin: 5, unit: °C, min: -10, max: 110, stale_s: 30}
   - {id: heatsink_temp, label: Heatsink, role: temperature, driver: ds18b20, pin: 10, unit: °C, min: -10, max: 110, stale_s: 30}

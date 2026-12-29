@@ -881,7 +881,7 @@
       "minItems": 1
     },
     "cooling": {
-      "description": "The fan of the lamp and the temperature it keeps.",
+      "description": "The fan that cools the lamp, and the temperature of its heatsink.",
       "type": "object",
       "additionalProperties": false,
       "required": [

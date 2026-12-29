@@ -59,7 +59,7 @@ opposite, `ramp_min` ends at `at`.
 | `out` | the same with intensity |
 | `duty` | what each pin is given, after curve, effects and protections |
 | `effect` | `null`, or name, intensity, seconds left and who started it |
-| `temp`, `thermal`, `fan`, `cooling` | probe, protection and fan; `temp` is `null` without a reading |
+| `temp`, `thermal`, `fan`, `cooling` | probe on the lamp, protection from overheating and the fan that cools the lamp; `temp` is `null` without a reading |
 | `exp` | the cycle: `active`, light in %, minutes taken from the day |
 | `ble` | only on a gateway: state of the connection, model, colours the lamp does not have |
 | `uptime`, `reset_reason`, `heap`, `rssi` | health |
@@ -79,7 +79,7 @@ opposite, `ramp_min` ends at `at`.
 | `GET /api/profile` | `{configured, fw, chip, revert, profile}`, without passwords |
 | `POST /api/profile` | a new configuration, then a restart. The app prepares its body: import from there |
 | `GET`, `POST /api/tank` | the drawing of the tank, up to 6 KB; `null` goes back to the one of the profile |
-| `POST /api/fan` | mode, margin and calibration of the fan |
+| `POST /api/fan` | mode, margin and calibration of the fan that cools the lamp |
 | `POST /api/thermal/unlock` | releases the thermal lock, once it is cool |
 | `POST /api/time` | `{"epoch": 1700000000}`, for a network without Internet |
 | `POST /update` | a firmware image, as a form: `curl -u admin:PASSWORD -F image=@heliarch-1.10.0-esp32.bin http://my-light.local/update` |

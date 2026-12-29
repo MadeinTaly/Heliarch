@@ -10,7 +10,7 @@ outputs:
   - {id: uvb, label: UVB, type: relay, role: uv, pin: 1, safe: false, max_w: 14}
   - {id: mister, label: Misting, type: relay, role: mister, pin: 3, safe: false, max_w: 20, max_on_s: 60}
   - {id: fogger, label: Fogger, type: relay, role: mister, pin: 4, safe: false, max_w: 25, max_on_s: 600}
-  - {id: fan, label: Ventilation, type: relay, role: fan, pin: 5, safe: true, max_w: 3}
+  - {id: fan, label: Ventilation, type: relay, role: other, pin: 5, safe: true, max_w: 3}
 sensors:
   - {id: air_temp, label: Air, role: temperature, driver: sht31, sda: 6, scl: 7, address: "0x44", unit: °C, min: -20, max: 80, stale_s: 60}
   - {id: air_humidity, label: Humidity, role: humidity, driver: sht31, sda: 6, scl: 7, address: "0x44", unit: "%", min: 0, max: 100, stale_s: 60}

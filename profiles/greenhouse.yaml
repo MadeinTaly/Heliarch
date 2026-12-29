@@ -7,7 +7,7 @@ board:
   chip: esp32c3
 outputs:
   - {id: grow, label: Grow light, type: pwm, role: light, pin: 0, safe: 0, cct_k: 4000, max_w: 120}
-  - {id: vent, label: Ventilation, type: pwm, role: fan, pin: 1, safe: 0}
+  - {id: vent, label: Ventilation, type: pwm, role: other, pin: 1, safe: 0}
   - {id: irrigation, label: Irrigation, type: relay, role: valve, pin: 3, safe: false, max_w: 10}
   - {id: heater, label: Heater, type: relay, role: heater, pin: 5, safe: false, max_w: 500, cutoff: independent thermostat in series}
 sensors:

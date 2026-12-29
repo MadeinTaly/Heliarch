@@ -32,7 +32,7 @@ Continue only when the check passes. `device.json` is the field list that firmwa
 
 ## 2. Firmware
 
-A device with lights only, or lights with a TCN75A probe and a TC664 fan, needs no new firmware: the one in
+A device with lights only, or lights cooled by a TC664 fan with a TCN75A probe on the heatsink, needs no new firmware: the one in
 [firmware/](firmware/README.md) reads the profile at run time. Flash the public image and import the YAML, or build an image
 that carries it with `npm run -s header -- my-device.yaml > firmware/heliarch/profile.h`. `npm test` and the generator say what it
 refuses. For everything else, build one.

@@ -31,7 +31,7 @@ Wi-Fi, so one that is rolled back leaves nothing behind.
 | `light.ino` | the day, cycles, effects, manual, the last step before the pins |
 | `settings.ino`, `memory.ino` | settings in use; what survives a restart, import and export |
 | `ble.ino`, `mobius.h` | the Bluetooth gateway, not in the small image: the radio, and all the rest for the Radion: messages, search, when to send. The second is tested on a computer over whole simulated days |
-| `cooling.ino`, `panel.ino` | temperature, fan and failsafe; buttons and watched pins |
+| `cooling.ino`, `panel.ino` | temperature of the lamp, the fan that cools it and failsafe; buttons and watched pins |
 | `api.ino`, `mqtt.ino`, `history.ino`, `wifi.ino`, `clock.ino`, `log.ino` | HTTP, broker and Home Assistant, charts, network, time, log |
 
 ## A new board, over USB
@@ -63,7 +63,7 @@ The same image becomes a different device according to the blocks it finds in th
 |---|---|
 | `channels` with `pin` | drives LED drivers with PWM |
 | `ble_gateway`, and `channels` with `ble` | drives no pin: it carries the light over Bluetooth |
-| `sensors`, `cooling`, `protections` | reads the temperature, runs the fan, switches off when too hot. Not with `ble_gateway` |
+| `sensors`, `cooling`, `protections` | reads the temperature of the lamp, runs the fan that cools it, switches the lights off when too hot. Not with `ble_gateway` |
 | `buttons`, `board.led`, `lamp.relay` | uses those pins. Without the block it leaves them alone |
 | `cycles`, `effects`, `presets`, `firmware.mqtt` | offers them in the app, and speaks to Home Assistant |
 | `year`, `moon` | makes the day longer or shorter with the seasons, and gives the night the light of the real moon |
@@ -190,7 +190,7 @@ EcoTech Marine.
 
 ESP32, S3, C3 and C6, with images in the releases. The S2 has too little memory: the program does not fit. 1 to 8 PWM
 lights, no more than the channels of the chip (6 on C3 and C6); optionally one TCN75A
-sensor with a TC664 fan, thermal protection and cooling model; up to 4 buttons; schedule, presets, seasons, effects, moon, one acclimation cycle
+sensor on the heatsink with a TC664 fan that cools the lamp, protection from overheating and cooling model; up to 4 buttons; schedule, presets, seasons, effects, moon, one acclimation cycle
 and blackout treatments; [Home Assistant over MQTT](../docs/home-assistant.md). The generator refuses a profile that asks for more: relays, controls
 and expanders are not there yet. The [HTTP](../docs/http-api.md) and MQTT interfaces are still those of the original lamp. Of the ones in
 [SPEC.md](../SPEC.md) they have `POST /api/fields`, `…/set` and `…/result`, for lights, intensity, mode and effect.
