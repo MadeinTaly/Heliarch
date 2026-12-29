@@ -15,6 +15,7 @@
   <h1 data-t>Controllers for aquariums, terrariums and greenhouses</h1>
   <nav class="links">
     <a href="#demos" data-t>Demos</a>
+    <a href="#configure" data-t>Configure</a>
     <a href="#guide" data-t>Guide</a>
     <a href="https://github.com/MadeinTaly/Heliarch" data-t>GitHub</a>
     <select id="lang" aria-label="Language"><option value="it">IT</option><option value="en">EN</option></select>
@@ -72,6 +73,58 @@
     </div>
     <div id="demo-list"></div>
     <div id="demo-more" hidden></div>
+  </section>
+
+  <section class="configure" id="configure" aria-labelledby="h-configure">
+    <div class="intro">
+      <h2 id="h-configure" data-t>Configure your light</h2>
+      <p data-t>Say what you have and when you want light. You get the file your device asks for at its first start, with nothing to write by hand.</p>
+    </div>
+    <form id="bench" autocomplete="off">
+      <div class="choices">
+        <div class="wled">
+          <p data-t>Does your controller run WLED? Its backup already knows the pins. The file is read here and goes nowhere.</p>
+          <button id="c-wled" type="button" data-t>Open the WLED backup</button>
+          <input id="c-file" type="file" accept=".json,application/json" hidden>
+          <p id="c-said" role="status"></p>
+        </div>
+        <fieldset class="pills"><legend class="shown" data-t>What the light is for</legend><div id="c-habitat"></div></fieldset>
+        <div class="pair">
+          <label><span data-t>Name</span><input id="c-name" type="text" maxlength="40"></label>
+          <label><span data-t>Board</span><select id="c-board"></select></label>
+        </div>
+        <fieldset class="lights"><legend class="shown" data-t>Lights, and how strong at midday</legend>
+          <ul id="c-lights"></ul>
+          <button id="c-add" type="button" data-t>Add a light</button>
+        </fieldset>
+        <div class="pair three">
+          <label><span data-t>Light from</span><input id="c-on" type="time" required></label>
+          <label><span data-t>Dark from</span><input id="c-off" type="time" required></label>
+          <label><span data-t>Sunrise and sunset</span><select id="c-fade"></select></label>
+        </div>
+        <details><summary data-t>Relay and frequency</summary>
+          <div class="pair">
+            <label><span data-t>Relay GPIO, empty if there is none</span><input id="c-relay" type="number" min="0" max="48" inputmode="numeric"></label>
+            <label><span data-t>PWM frequency, in Hz</span><input id="c-freq" type="number" min="100" max="40000" inputmode="numeric"></label>
+          </div>
+        </details>
+      </div>
+      <div class="result">
+        <canvas id="c-day" role="img"></canvas>
+        <div class="hours" aria-hidden="true"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>
+        <div id="c-verdict" role="status"></div>
+        <div class="actions">
+          <button id="c-save" class="main" type="button" data-t>Download the YAML</button>
+          <button id="c-try" type="button" data-t>Try it in the simulator</button>
+        </div>
+        <ol>
+          <li><span id="c-image"></span> <a href="https://github.com/MadeinTaly/Heliarch/releases/latest" data-t>Get the firmware</a></li>
+          <li data-t>Join the Wi-Fi network Heliarch, password heliarch, and choose your own network.</li>
+          <li data-t>Open the address of the device, choose the YAML file and press Import and restart.</li>
+          <li data-t>Try each light at 5 % before it goes over the animals: colours and terminals may be swapped.</li>
+        </ol>
+      </div>
+    </form>
   </section>
 
   <section class="guide" id="guide">

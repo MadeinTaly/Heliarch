@@ -43,6 +43,8 @@ network, 2.4 GHz only.
 
 Back on your network, open `http://heliarch.local`. The first setup page takes a profile: this is a whole one, for two channels.
 
+The [configurator](https://madeintaly.github.io/Heliarch/#configure) writes this file for you. By hand:
+
 ```yaml
 heliarch: 1
 id: my-light

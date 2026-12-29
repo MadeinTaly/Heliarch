@@ -66,6 +66,8 @@ It is a first experimental version: not over animals yet.
 
 ## Your channels, your pins
 
+**Without writing YAML:** the [configurator](https://madeintaly.github.io/Heliarch/#configure) makes the file from a few choices, or from the backup of WLED.
+
 A light needs one line for each channel: the pin it is wired to and the colour of its LEDs. Put as many as you have.
 
 ```yaml
@@ -158,6 +160,7 @@ wiring, your species and your equipment.
 | Habitat | What the profile controls | Runs firmware/ | YAML |
 |---|---|---|---|
 | <img src="docs/habitats/reef.jpg" width="260" alt="Reef tank"> | **Reef, simple**: three light channels, no sensor | yes | [reef-simple.yaml](https://madeintaly.github.io/Heliarch/profiles/reef-simple.yaml) |
+| | **Reef, white and blue**: two channels on a DOMRAEM controller sold with WLED | yes, untested | [domraem-reef.yaml](https://madeintaly.github.io/Heliarch/profiles/domraem-reef.yaml) |
 | | **EcoTech Radion** over Bluetooth, eight channels, nothing to wire | yes, untested | [ecotech-radion.yaml](https://madeintaly.github.io/Heliarch/profiles/ecotech-radion.yaml) |
 | | **Radion demo**, for a first try with the light off the tank: never above 10 % | yes, untested | [radion-demo.yaml](https://madeintaly.github.io/Heliarch/profiles/radion-demo.yaml) |
 | | **Reef lamp**: three channels, I²C temperature probe and fan, thermal protection | yes, in daily use | [lamp-tc664.yaml](https://madeintaly.github.io/Heliarch/profiles/lamp-tc664.yaml) |

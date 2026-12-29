@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=../profile.schema.json
+# A reef light with two channels, white and blue, on a DOMRAEM ESP32 controller sold with WLED. How to install it over WLED:
+# references/from-wled.md
+heliarch: 1
+id: domraem-reef
+name: Reef light, white and blue
+kind: marine
+board: {model: domraem-pwm5}
+# CONFIRM: which terminal is the blue. Try each one at 5 % first.
+channels:
+  - {pin: IO19, color: cold white}
+  - {pin: IO18, color: royal blue}
+# In WLED, LED Preferences: the PWM frequency, and the Relay GPIO without which the outputs stay dead.
+lamp: {freq_hz: 19531, relay: {pin: 12}}
+buttons:
+  - {pin: IO0, note: Opt button}
+schedule:
+  points:
+    - {at: "10:00", name: Sunrise, values: {cold_white: 0, royal_blue: 20}, ramp_min: 30}
+    - {at: "13:00", name: Daylight, values: {cold_white: 30, royal_blue: 60}, ramp_min: 180}
+    - {at: "17:00", name: Afternoon, values: {cold_white: 30, royal_blue: 60}}
+    - {at: "20:00", name: Sunset, values: {cold_white: 0, royal_blue: 15}, ramp_min: 150}
+    - {at: "21:00", name: Night, values: {cold_white: 0, royal_blue: 0}, ramp_min: 45}
+effects: [clouds, rain, lightning, storm, ripple, fog]
+cycles:
+  - {id: acclimation, label: Coral acclimation, steps: [{days: 28, from: 40, to: 100}]}
+  - {id: blackout, label: Algae blackout, steps: [{days: 3, from: 0, to: 0}, {days: 7, from: 40, to: 100}]}

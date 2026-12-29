@@ -96,6 +96,58 @@ button:active { scale: .97; }
 #demo-more ul { margin: 0; padding: 0; list-style: none; }
 #demo-more li + li { margin-top: .25rem; }
 
+/* The configurator: choices on one side, the day they make on the other. */
+.configure { padding: 4.5rem var(--edge); background: var(--raised); }
+.configure .intro { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); align-items: end; gap: .5rem 3rem; }
+.configure .intro h2 { margin: 0; font-size: clamp(1.9rem, 3.4vw, 3rem); }
+.configure .intro p { max-width: 36rem; margin: 0; color: var(--pale); }
+#bench { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; gap: 2.5rem 3.5rem; margin-top: 2.5rem; }
+.choices { display: grid; gap: 1.9rem; }
+.configure fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.configure legend.shown { position: static; width: auto; height: auto; clip-path: none; margin-bottom: .6rem; padding: 0; color: var(--pale); }
+.configure button { background: var(--line); }
+.configure button:hover { background: #33458a; }
+.configure :is(input:not([type=range], [type=radio]), select) { width: 100%; min-height: 2.75rem; padding: .4rem .8rem; font: inherit; color: var(--ivory); background: var(--night); border: 1px solid var(--field); border-radius: .75rem; }
+.configure :user-invalid { border-color: var(--ember); }
+.wled { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .5rem 1.5rem; }
+.wled p { margin: 0; }
+#c-said { grid-column: 1 / -1; color: var(--amber); }
+#c-said:empty { display: none; }
+#c-habitat { display: flex; flex-wrap: wrap; gap: .5rem; }
+#c-habitat label { position: relative; }
+#c-habitat input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+#c-habitat span { display: block; padding: .6rem 1.1rem; border-radius: 2rem; background: var(--night); color: var(--pale); }
+#c-habitat :checked + span { background: var(--ivory); color: var(--night); font-weight: 620; }
+#c-habitat :focus-visible + span { outline: 3px solid var(--amber); outline-offset: 2px; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.pair.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.pair label > span { display: block; margin-bottom: .35rem; color: var(--pale); }
+#c-lights { display: grid; gap: .6rem; margin: 0 0 .9rem; padding: 0; list-style: none; }
+#c-lights li { display: grid; grid-template-columns: 9.5rem 7rem minmax(0, 1fr) 3.2rem 2.75rem; align-items: center; gap: .75rem; }
+#c-lights select { border-left: .55rem solid var(--tone); }
+#c-lights select + select { border-left: 1px solid var(--field); }
+#c-lights output { text-align: right; font-variant-numeric: tabular-nums; }
+/* The bar is the light: its colour, as long as it is strong. */
+#c-lights input { width: 100%; height: 2.75rem; margin: 0; appearance: none; background: linear-gradient(90deg, var(--tone) var(--level), var(--night) 0) center / 100% .9rem no-repeat; border-radius: .45rem; cursor: ew-resize; }
+#c-lights input::-webkit-slider-thumb { appearance: none; width: .8rem; height: 1.9rem; border-radius: .4rem; background: var(--ivory); box-shadow: 0 0 0 3px var(--raised); }
+#c-lights input::-moz-range-thumb { width: .8rem; height: 1.9rem; border: 0; border-radius: .4rem; background: var(--ivory); box-shadow: 0 0 0 3px var(--raised); }
+.remove { width: 2.75rem; padding: 0; }
+.remove svg { display: block; width: 1.1rem; height: 1.1rem; margin: auto; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.configure summary { padding: .4rem 0; cursor: pointer; }
+.configure details .pair { margin-top: .6rem; align-items: end; }
+.result { position: sticky; top: 1rem; padding: 1.25rem; border-radius: 1rem; background: var(--night); }
+#c-day { display: block; width: 100%; height: 9rem; border-radius: .6rem; }
+.result .hours { margin-top: .25rem; }
+#c-verdict { min-height: 3.2em; margin-top: .75rem; }
+#c-verdict p, #c-verdict ul { margin: 0; }
+.main, .configure .main { background: var(--amber); color: var(--night); font-weight: 620; }
+.configure .main:hover { background: #ffb95c; }
+.configure button:disabled { opacity: .45; cursor: default; }
+.result ol { margin: 1.4rem 0 0; padding-left: 1.4rem; }
+.result li { padding-left: .35rem; }
+.result li + li { margin-top: .4rem; }
+.result li::marker { color: var(--amber); font-weight: 620; }
+
 .guide { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3rem 4.5rem; padding: 4.5rem var(--edge); background: var(--deep); }
 .guide .lead { grid-column: 1 / -1; max-width: 46rem; font-size: 1.2rem; }
 .guide .lead h2 { font-size: clamp(1.9rem, 3.4vw, 3rem); }
@@ -147,9 +199,21 @@ footer { padding: 1.5rem var(--edge) 2.5rem; color: var(--pale); max-width: 60re
   .day { grid-template-columns: minmax(0, 1fr); }
   .picks { grid-area: auto; justify-content: flex-start; }
   #demo-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .demos .intro, #demo-more, .guide, .work { grid-template-columns: minmax(0, 1fr); }
+  .demos .intro, .configure .intro, #bench, #demo-more, .guide, .work { grid-template-columns: minmax(0, 1fr); }
+  .configure { padding-block: 3rem; }
+  .result { position: static; }
   .guide, .work { gap: 2.5rem; padding-block: 3rem; }
   textarea { height: 22rem; }
+}
+@media (max-width: 40rem) {
+  .wled, .pair, .pair.three { grid-template-columns: minmax(0, 1fr); }
+  .pair.three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pair.three label:last-child { grid-column: 1 / -1; }
+  #c-lights { gap: 1.4rem; }
+  #c-lights li { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 2.75rem; gap: .3rem .6rem; }
+  #c-lights input { grid-area: 2 / 1 / auto / 3; }
+  #c-lights output { grid-area: 2 / 3; }
+  .result { margin-inline: calc(var(--edge) * -.5); }
 }
 @media (max-width: 40rem) { .controls { gap: .75rem; } #play { flex: 1; min-width: 0; padding-inline: .6rem; } #live { flex: none; width: 2.75rem; padding: 0; justify-content: center; } #live span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } #play { white-space: nowrap; } #clock { min-width: 0; font-size: 1.6rem; } .picks { width: 100%; } .picks label { display: grid; grid-template-columns: 5rem minmax(0, 1fr); width: 100%; } #year { width: 100%; } #yearOut { grid-column: 2; } .demo span { font-size: .95rem; } #demo-more { padding: 1.25rem; } .links a[href="#demos"] { display: none; } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; } }

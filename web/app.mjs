@@ -8,7 +8,9 @@ import { createDevice } from '../tools/device.mjs';
 import { minutes } from '../tools/sim.mjs';
 import { habitatOf } from '../scene/habitat-of.mjs';
 import DEMOS from './demos.json';
-import { colourOf, css, mix } from './light.mjs';
+import { configurator } from './configure.mjs';
+import { css, mix } from './light.mjs';
+import { isLight, paintDay } from './strip.mjs';
 import { isLamp } from './lamp.mjs';
 import { lookButton } from '../scene/look.mjs';
 import { habitatState } from './state.mjs';
@@ -23,7 +25,7 @@ let profile, raw, device, app = null, at, minute = 0, playing = null, live = tru
 // The device's clock: the browser's own, or the moment chosen on the strip.
 const clock = () => { const d = new Date(); if (!live) d.setHours(0, minute, 0, 0); return d; };
 
-const lamps = () => (profile.outputs ?? []).filter((o) => o.role === 'light' || o.role === 'uv');
+const lamps = () => (profile.outputs ?? []).filter(isLight);
 const controlOf = (o) => profile.controls?.find((c) => c.output === o.id);
 function sceneState() {
   const outputs = profile.outputs ?? [], v = { ...device.values(), effect: device.request('GET', '/api/state').fields.effect };
@@ -35,27 +37,7 @@ function sceneState() {
   return habitatState(outputs, v, { room, flashes: profile.effects?.includes('lightning') });
 }
 
-function fit(canvas) {
-  const k = Math.min(devicePixelRatio || 1, 2), w = canvas.clientWidth, h = canvas.clientHeight;
-  if (canvas.width !== Math.round(w * k) || canvas.height !== Math.round(h * k)) { canvas.width = Math.round(w * k); canvas.height = Math.round(h * k); }
-  const ctx = canvas.getContext('2d');
-  ctx.setTransform(k, 0, 0, k, 0, 0);
-  return [ctx, w, h];
-}
-function paintStrip() {
-  const [ctx, w, h] = fit($('strip')), sky = Math.round(h * 0.52), day = Array.from({ length: 481 }, (_, i) => at((i * 3) % 1440));
-  ctx.fillStyle = '#0d1636'; ctx.fillRect(0, 0, w, h);
-  day.forEach((v, i) => { ctx.fillStyle = css(mix(lamps(), v).rgb.map((c, k) => c + [0.004, 0.007, 0.02][k])); ctx.fillRect((i / 480) * w, 0, w / 480 + 1, sky); });
-  ctx.fillStyle = '#26346b';
-  for (const x of [6, 12, 18]) ctx.fillRect((x / 24) * w, sky, 1, h);
-  for (const o of profile.outputs ?? []) {
-    if (controlOf(o)) continue;
-    ctx.strokeStyle = tone(o); ctx.lineWidth = 1.75; ctx.lineJoin = 'round'; ctx.beginPath();
-    day.forEach((v, i) => { const n = v[o.id] === true ? 100 : Number(v[o.id]) || 0; ctx.lineTo((i / 480) * w, h - 5 - (n / 100) * (h - sky - 14)); });
-    ctx.stroke();
-  }
-}
-const tone = (o) => (o.role === 'light' || o.role === 'uv' ? css(colourOf(o).map((v) => 0.25 + v * 0.75)) : '#c9c4ba');
+const paintStrip = () => paintDay($('strip'), at, (profile.outputs ?? []).filter((o) => !controlOf(o)));
 
 function showNow() {
   $('time').value = minute; $('time').setAttribute('aria-valuetext', hhmm(minute));
@@ -157,7 +139,7 @@ function endDemo() {
 function listDemos() {
   for (const d of DEMOS) {
     const b = Object.assign(el('button', '', 'demo'), { type: 'button' }), bar = el('canvas'), p = parse(PROFILES[d.profile]); b.dataset.id = d.id; b.setAttribute('aria-pressed', false);
-    const lights = createDevice({ ...p, year: undefined, ...(d.moonPhase !== undefined && { moon: undefined }), schedule: { points: d.points } }), plan = lights.plan(), own = lights.profile.outputs.filter((o) => o.role === 'light' || o.role === 'uv');
+    const lights = createDevice({ ...p, year: undefined, ...(d.moonPhase !== undefined && { moon: undefined }), schedule: { points: d.points } }), plan = lights.plan(), own = lights.profile.outputs.filter(isLight);
     bar.width = 288; bar.height = 1; const c = bar.getContext('2d');
     for (let x = 0; x < 288; x++) { const m = x * 5, dim = d.events.some((e) => during(e, m) && e.effect !== 'ripple') ? 0.55 : 1; c.fillStyle = css(mix(own, plan(m)).rgb.map((v, k) => v * dim + [0.006, 0.01, 0.03][k])); c.fillRect(x, 0, 1, 1); }
     b.append(bar, el('span', d.title[lang] ?? d.title.en)); b.onclick = () => startDemo(d); $('demo-list').append(b);
@@ -236,7 +218,11 @@ $('live').onclick = () => { if (demo) { endDemo(); $('yaml').value = PROFILES[$(
 $('share').onclick = async () => { const url = `${location.origin}${location.pathname}#p=${await pack($('yaml').value)}`; history.replaceState(null, '', url); copy(url, t('Link copied. It contains the whole profile.')); };
 $('save').onclick = () => { const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([$('yaml').value])), download: `${raw.id}.yaml` }); a.click(); URL.revokeObjectURL(a.href); };
 $('prompt').onclick = () => copy(`Use the heliarch skill to build the controller for this profile: firmware, web page and tests. Ask me about anything marked CONFIRM and about the wiring before writing code.\n\n\`\`\`yaml\n${$('yaml').value.trim()}\n\`\`\`\n`, t('Prompt copied. Paste it in Claude Code, with the skill installed.'));
-addEventListener('resize', () => { if (at) paintStrip(); dress(); });
+const repaint = configurator((yaml) => {
+  endDemo(); $('yaml').value = yaml; history.replaceState(null, '', location.pathname); read();
+  document.querySelector('.stage').scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
+});
+addEventListener('resize', () => { if (at) paintStrip(); repaint(); dress(); });
 for (const id of ['lang', 'time']) $(id).setAttribute('aria-label', t($(id).getAttribute('aria-label')));
 document.querySelector('.day').setAttribute('aria-label', t('Time'));
 
