@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=../profile.schema.json
+# One white light on a DOMRAEM ESP32 controller sold with WLED, wired like the author's discus tank. How to install it over WLED:
+# references/from-wled.md
+heliarch: 1
+id: domraem-white
+name: White light
+kind: freshwater
+board: {model: domraem-pwm5}
+channels:
+  - {pin: IO19, color: white}  # terminal 1
+# In WLED, LED Preferences: the PWM frequency, and the Relay GPIO without which the outputs stay dead.
+lamp: {freq_hz: 19531, gamma: 2.45, relay: {pin: 12}}
+buttons:
+  - {pin: IO0, note: Opt button}
+effects: []  # no weather. To have some: [clouds, ripple], and rain, fog, storm, lightning
+schedule:
+  points:
+    - {at: "10:00", name: Day, values: {white: 100}, ramp_min: 30}
+    - {at: "18:00", name: Night, values: {white: 0}, ramp_min: 30}

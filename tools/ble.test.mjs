@@ -99,7 +99,7 @@ for (const [device, { channels, without }] of Object.entries(BLE)) test(`${devic
   assert.match(compile(make('esp32-devkitc', names.slice(0, 9).map((ble) => ({ ble, color: 'blue', name: ble })))).err.join(), /at most 8/);
   const p = make('esp32-devkitc', [{ ble: names[0], color: 'blue' }]); assert.equal(can(p, 'effects'), !without.includes('effects')); assert.equal(compile(p).config.effects_enabled, can(p, 'effects'));
 });
-test('a device on wires can do everything', () => { const p = parse(readFileSync(new URL('../profiles/reef-simple.yaml', import.meta.url), 'utf8')); assert.ok(can(p, 'effects') && !describe(p).gateway && describe(p).fields.some((f) => f.id === 'effect')); });
+test('a device on wires can do everything', () => { const p = parse(readFileSync(new URL('../profiles/reef-simple.yaml', import.meta.url), 'utf8')); p.effects = ['clouds']; assert.ok(can(p, 'effects') && !describe(p).gateway && describe(p).fields.some((f) => f.id === 'effect')); });
 
 // A stand-in for the gateway: it keeps the day and the last command, and answers like firmware/.
 function gateway(ble = {}) {

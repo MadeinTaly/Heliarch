@@ -504,6 +504,24 @@
           "max_w": {
             "type": "number",
             "exclusiveMinimum": 0
+          },
+          "shade": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 200,
+            "description": "How much clouds dim this light, in %: 100 as much as the effect says, 0 not at all. Chosen from the colour if missing."
+          },
+          "ripple": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 200,
+            "description": "How much ripples move this light, in %. Chosen from the colour if missing."
+          },
+          "flash": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "How strong lightning is on this light, in %. Chosen from the colour if missing."
           }
         }
       }
@@ -629,7 +647,8 @@
           "flash": {
             "type": "number",
             "minimum": 0,
-            "maximum": 100
+            "maximum": 100,
+            "description": "How strong lightning is on this light, in %. Chosen from the colour if missing."
           },
           "driver": {
             "enum": [
@@ -650,6 +669,18 @@
             "type": "number",
             "minimum": 1,
             "maximum": 100
+          },
+          "shade": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 200,
+            "description": "How much clouds dim this light, in %: 100 as much as the effect says, 0 not at all. Chosen from the colour if missing."
+          },
+          "ripple": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 200,
+            "description": "How much ripples move this light, in %. Chosen from the colour if missing."
           }
         },
         "oneOf": [
@@ -1178,20 +1209,46 @@
           "type": "boolean"
         },
         "photo": {
-          "description": "The button with the light for pictures.",
-          "type": "boolean"
+          "description": "The button with the light for pictures. false takes it out; or the level of each light, 0 to 100: one left out stays off.",
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "object",
+              "minProperties": 1,
+              "propertyNames": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "additionalProperties": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              }
+            }
+          ]
         },
         "updates": {
           "description": "The search for new firmware.",
           "type": "boolean"
+        },
+        "slider_step": {
+          "type": "number",
+          "enum": [
+            0.1,
+            0.5,
+            1,
+            5
+          ],
+          "description": "How far the sliders of the outputs move in the app, in %: 0.1 if missing. Values in the profile keep their decimals."
         }
       }
     },
     "effects": {
-      "description": "Weather the lights can play.",
+      "description": "Weather the lights can play: only what is listed, [] for none. Left out with `channels`: all of it.",
       "type": "array",
       "uniqueItems": true,
-      "minItems": 1,
       "items": {
         "enum": [
           "clouds",

@@ -214,6 +214,10 @@ int main() {
     assert(why("esp32c3").find("-ble") != std::string::npos);
     assert(!chipPins("esp32-other") && !chipPins("esp32c3-") && chipPins("esp32-ble") == chipPins("esp32"));
   }
+  {  // the weather the profile offers, and never the moon: that is a slot
+    Config c = lamp(); assert(fxOffered(c, FX_STORM) && !fxOffered(c, FX_MOON) && !fxOffered(c, -1));
+    c.effects = 1 << FX_CLOUDS; assert(fxOffered(c, FX_CLOUDS) && !fxOffered(c, FX_STORM)); c.effects = 0; assert(!fxOffered(c, FX_CLOUDS));
+  }
   refused("Bluetooth", [](Config &c) { c.light[0].ble[0] = 18; });
   refused("tank", [](Config &c) { strcpy(c.tank, "405F"); });
   std::puts("test_config OK");

@@ -2,7 +2,7 @@
 
 The firmware has these versions. App and simulator follow `main` and change without a number.
 
-## 1.10.0, not released yet
+## 1.10.0, 29 December 2026
 
 **New**
 
@@ -12,10 +12,16 @@ The firmware has these versions. App and simulator follow `main` and change with
 - **ESP32-C6**, with and without Bluetooth.
 - **Single colours in Home Assistant**, one number each, and one message for everything on `<id>/set`, with an end: `hold_min`. The answer is on `<id>/result`.
 - **`POST /api/fields`**, the same over HTTP.
-- A profile without `cycles` is accepted.
+- A profile without `cycles` is accepted, and so is one with only an acclimation or only a treatment.
+- **Import only the day**: slots, presets, moon, seasons, weather and cycles, on a device that keeps its pins and network. The app exports it too.
+- **Weather, only what you want**: `effects` may list some of it, or none with `[]`. New files from the configurator start with none.
+- **More in the YAML**: `slider_step`, the light for pictures, and how clouds, ripples and lightning move each channel.
+
+**Files and lamps you already have work as before**: whatever a file does not say stays as it was.
 
 **Changed**
 
+- The last colour keeps its decimals across a restart: moonlight at 0.3 % is no longer saved as 0.
 - Commands retained by the broker are ignored: one of them came back at every connection.
 - A profile with `year`, `moon` or `min_duty` is refused by older firmware, instead of losing them without a word.
 
@@ -26,8 +32,9 @@ The firmware has these versions. App and simulator follow `main` and change with
 - Home and the parts of the day follow the season.
 - **A slider moved during an acclimation no longer ends it.** Before, the light came back at full strength.
 - The log of the device, from **Options**.
+- The sliders move by 0.1 whatever the number of channels: it was so only on lamps with three.
 
-**Documentation:** guides for the [first light](docs/getting-started.md), [the app](docs/app.md), [Home Assistant](docs/home-assistant.md),
+**Documentation:** [how to write the YAML](docs/yaml.md), a shorter README, and guides for the [first light](docs/getting-started.md), [the app](docs/app.md), [Home Assistant](docs/home-assistant.md),
 [HTTP](docs/http-api.md) and [what does not work](docs/troubleshooting.md).
 
 ## 1.9.1, 26 December 2026

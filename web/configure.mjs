@@ -8,7 +8,7 @@ import { paintDay, tone } from './strip.mjs';
 
 const $ = (id) => document.getElementById(`c-${id}`), el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const NAMES = { reef: 'Reef', planted: 'Freshwater', desert: 'Reptiles', rainforest: 'Rainforest', greenhouse: 'Plants' };
-const CHIP = { esp32: 'ESP32', esp32s3: 'ESP32-S3', esp32c3: 'ESP32-C3' };
+const CHIP = { esp32: 'ESP32', esp32s3: 'ESP32-S3', esp32c3: 'ESP32-C3', esp32c6: 'ESP32-C6' };
 const CROSS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 const usual = (board) => (board.model === 'domraem-pwm5' ? { freq_hz: 19531, relay: { pin: 12 } } : {}); // as WLED drives it
 const capital = (s) => s[0].toUpperCase() + s.slice(1);

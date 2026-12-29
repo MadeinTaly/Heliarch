@@ -158,6 +158,10 @@ export function check(profile) {
     if (list.length && !(hasLight && schedule)) err.push(`${name}: need a light and a schedule`);
   }
   if (effects && !outputs.some((o) => o.role === 'light' && o.type === 'pwm')) err.push('effects: need a pwm light');
+  for (const [id, v] of Object.entries(typeof p.features?.photo === 'object' ? p.features.photo : {})) {
+    checkValue(id, v, 'features.photo');
+    if (!isLight(id)) err.push(`features.photo: "${id}" is not a light`);
+  }
   for (const [id, v] of Object.entries(moon?.values ?? {})) {
     checkValue(id, v, 'moon');
     if (!isLight(id)) err.push(`moon: "${id}" is not a light`);

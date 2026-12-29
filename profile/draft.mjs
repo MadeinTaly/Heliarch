@@ -1,7 +1,7 @@
 // The configurator: a few choices become a profile. Whoever wants more goes on from the YAML, or from the app.
 import { BOARDS, CHIPS, expand } from './read.mjs';
 
-export const RUNS = ['esp32', 'esp32s3', 'esp32c3']; // the chips with an image in the latest release: esp32c6 joins them with 1.10.0
+export const RUNS = ['esp32', 'esp32s3', 'esp32c3', 'esp32c6']; // the chips with an image in the latest release
 // What each habitat starts from: colours and levels at midday, low enough for a first day.
 export const STARTS = {
   reef: { kind: 'marine', lights: [['royal blue', 60], ['cold white', 30]] },
@@ -40,6 +40,7 @@ export function draft({ name, habitat, board, lights, on, off, fade, lamp, butto
   return {
     heliarch: 1, id: slug(name), name: name.trim() || 'My light', kind: STARTS[habitat].kind, habitat, board, channels,
     ...(lamp && Object.keys(lamp).length && { lamp }), ...(buttons?.length && { buttons }),
+    effects: [],
     schedule: { points: [
       { at: on, name: 'Sunrise', values: at(false) },
       { at: clock(from + ramp), name: 'Daylight', values: at(true), ramp_min: ramp },

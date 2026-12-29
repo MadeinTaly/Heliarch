@@ -23,10 +23,10 @@ The sections answer five questions, in this order. An export always writes them 
 | `tank` | optional: the keeper's own tank, drawn instead of the sample one. A drawing: it moves no output. Its words are in [skills/heliarch-tank](skills/heliarch-tank/SKILL.md) |
 | `theme` | optional: colours and emblem, `heliarch`, `marine` or `discus` |
 | `tank.icon` | optional: the emblem without the theme: `none`, `marine`, `discus` or a small picture as a data URI, up to 4096 characters |
-| `features` | optional: `effects`, `cycles`, `preview`, `photo`, `updates`. All on; `false` takes one out of the app, and stops effects and cycles in the device too |
+| `features` | optional: `effects`, `cycles`, `preview`, `photo`, `updates`. All on; `false` takes one out of the app, and stops effects and cycles in the device too. `photo` also takes the level of each light. `slider_step`, 0.1 if missing, is how far the sliders of the outputs move in the app |
 | | **What is wired** |
 | `board` | `model`, one of [boards.json](boards.json), or just `chip` for a board not listed there. With a model, pins may be written as printed on the board: `pin: D5` |
-| `channels` | the lights, the short way: one `{pin, color}` for each PWM channel, as many as are wired. `color` is a name (`red`, `royal blue`, `warm white`…), a wavelength (`660nm`) or a white (`4000K`); `name`, `max_w` and `min_duty` are optional. Each becomes an entry of `outputs`, and a missing schedule becomes a plain day to start from. Behind a Bluetooth gateway each takes `ble`, a colour of the lamp or up to 4, in place of `pin` |
+| `channels` | the lights, the short way: one `{pin, color}` for each PWM channel, as many as are wired. `color` is a name (`red`, `royal blue`, `warm white`…), a wavelength (`660nm`) or a white (`4000K`); `name`, `max_w`, `min_duty` and how weather moves it, `shade`, `ripple` and `flash` in %, are optional. Each becomes an entry of `outputs`, and a missing schedule becomes a plain day to start from. Behind a Bluetooth gateway each takes `ble`, a colour of the lamp or up to 4, in place of `pin` |
 | `ble_gateway` | optional: `{device}`, a lamp of [ble.json](ble.json) that speaks only Bluetooth, commanded without wires; `tank` picks one of several Mobius tanks. What the lamp cannot do, `without` in ble.json, is neither accepted in the profile nor offered by the app |
 | `outputs` | everything the device drives, the long way: `pwm` (0–100 %) or `relay` (on/off), each with a `role` and a `safe` value, on a `pin` or on an expander `channel` |
 | `lamp` | optional: what all the lights share, see [The lamp](#the-lamp) |
@@ -40,7 +40,7 @@ The sections answer five questions, in this order. An export always writes them 
 | | **What it does** |
 | `schedule` | the day: outputs it drives and default points |
 | `presets` | optional: named light days |
-| `effects` | optional: weather the lights can play |
+| `effects` | optional: the weather the lights can play: only what is listed, `[]` for none. Left out with `channels`, all of it. The `moon` of a point is not weather and needs no mention |
 | `moon` | optional: night light that follows the lunar phase, as each light's value at full moon |
 | `year` | optional: day length and intensity through the seasons |
 | `cycles` | optional: intensity programmes lasting days, such as acclimation or blackout |

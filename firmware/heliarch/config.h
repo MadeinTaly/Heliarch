@@ -97,6 +97,10 @@ inline const char *readConfig(JsonVariantConst j, const char *chip, Config &c) {
     s.start = at; s.delta = len;
     for (int k = 0; k < c.n; k++) if (!readNum(o[2][k], s.from[k]) || !readNum(o[3][k], s.to[k])) return "day: numbers required";
   }
+  if (!j["effects"].isNull()) {
+    c.effects = 0;
+    for (JsonVariantConst o : j["effects"].as<JsonArrayConst>()) { const int id = fxId(o | ""); if (id < 0 || id >= FX_COUNT) return "effects: unknown name"; c.effects |= 1 << id; }
+  }
   if (fx.size() > MAX_FX) return "fx: at most 32";
   for (JsonVariantConst o : fx) {
     int at = 0, len = 0, in = 0, sp = 0; const int id = fxId(o[2] | "");

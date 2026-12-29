@@ -33,6 +33,16 @@ export function fromYaml(text, { runs = true } = {}) {
   return { errors, profile, body: { config, profile, days, ...(Object.keys(secrets).length && { secrets }) } };
 }
 
+// The day alone: a file with only these keys goes over the configuration a device has. What it does not name stays as it is.
+export const DAY = ['schedule', 'presets', 'effects', 'moon', 'year', 'cycles'];
+export const isDay = (source) => { const keys = Object.keys(source ?? {}); return keys.length > 0 && typeof source === 'object' && keys.every((k) => DAY.includes(k)); };
+export const dayOf = (profile) => Object.fromEntries(DAY.filter((k) => profile[k] !== undefined).map((k) => [k, profile[k]]));
+// text of a day + profile of the device -> text of the whole; any other text comes back as it is.
+export function overDay(text, profile) {
+  let source; try { source = parse(text, { maxAliasCount: 20 }); } catch { return text; }
+  return isDay(source) ? toYaml({ ...profile, ...source }) : text;
+}
+
 // The drawing alone, from a file that holds only `tank` or from a whole profile.
 export function readTank(text) {
   let tank; try { tank = parse(text)?.tank; } catch (e) { return { errors: [e.message] }; }
@@ -47,7 +57,7 @@ export const ORDER = ['$schema', 'heliarch', 'id', 'name', 'nickname', 'kind', '
 // One line for each output, sensor and point, as in the example profiles.
 export function toYaml(source) {
   const profile = Object.fromEntries(Object.entries(tidy(source)).sort(([a], [b]) => ORDER.indexOf(a) - ORDER.indexOf(b))), doc = new Document(profile);
-  doc.commentBefore = ' yaml-language-server: $schema=https://raw.githubusercontent.com/MadeinTaly/Heliarch/main/profile.schema.json\n Exported by the device. Wi-Fi and passwords are left out.';
+  doc.commentBefore = isDay(profile) ? ' The day alone, exported by the device. Import it on any lamp with channels of the same names: pins and network stay as they are.' : ' yaml-language-server: $schema=https://raw.githubusercontent.com/MadeinTaly/Heliarch/main/profile.schema.json\n Exported by the device. Wi-Fi and passwords are left out.';
   const inline = (...path) => { const list = doc.getIn(path); for (const x of list?.items ?? []) (x.value ?? x).flow = true; };
   for (const k of ['channels', 'buttons', 'outputs', 'sensors', 'controls', 'protections', 'year', 'cycles', 'expanders', 'watch']) inline(k);
   for (const k of ['board', 'ble_gateway', 'lamp', 'cooling', 'moon', 'effects']) { const x = doc.get(k); if (x) x.flow = true; }

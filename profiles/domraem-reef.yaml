@@ -1,5 +1,7 @@
 # yaml-language-server: $schema=../profile.schema.json
-# A reef light with two channels, white and blue, on a DOMRAEM ESP32 controller sold with WLED. How to install it over WLED:
+# A reef light with two channels, white and blue, on a DOMRAEM ESP32 controller sold with WLED, wired like the author's
+# marine tank: two modified clip lamps. The day and the cycles are those of the author's
+# Xaqua Utopya, adapted to two colours: strong light, so start with the acclimation. How to install it over WLED:
 # references/from-wled.md
 heliarch: 1
 id: domraem-reef
@@ -14,14 +16,17 @@ channels:
 lamp: {freq_hz: 19531, relay: {pin: 12}}
 buttons:
   - {pin: IO0, note: Opt button}
+effects: []  # no weather. To have some: [clouds, ripple], and rain, fog, storm, lightning
 schedule:
   points:
-    - {at: "10:00", name: Sunrise, values: {cold_white: 0, royal_blue: 20}, ramp_min: 30}
-    - {at: "13:00", name: Daylight, values: {cold_white: 30, royal_blue: 60}, ramp_min: 180}
-    - {at: "17:00", name: Afternoon, values: {cold_white: 30, royal_blue: 60}}
-    - {at: "20:00", name: Sunset, values: {cold_white: 0, royal_blue: 15}, ramp_min: 150}
-    - {at: "21:00", name: Night, values: {cold_white: 0, royal_blue: 0}, ramp_min: 45}
-effects: [clouds, rain, lightning, storm, ripple, fog]
+    - {at: "09:00", name: Sunrise, values: {cold_white: 20, royal_blue: 60}, ramp_min: 30}
+    - {at: "10:00", name: Morning, values: {cold_white: 50, royal_blue: 100}, ramp_min: 60}
+    - {at: "12:00", name: Daylight, values: {cold_white: 80, royal_blue: 100}, ramp_min: 120}
+    - {at: "16:45", name: Afternoon, values: {cold_white: 50, royal_blue: 100}, ramp_min: 285}
+    - {at: "18:35", name: Sunset, values: {cold_white: 3, royal_blue: 25}, ramp_min: 110}
+    - {at: "19:55", name: Moonlight, values: {cold_white: 0, royal_blue: 0.3}, ramp_min: 80, effect: {name: moon}}  # follows the phase
+    - {at: "23:00", name: Night, values: {cold_white: 0, royal_blue: 0}, ramp_min: 30}
 cycles:
-  - {id: acclimation, label: Coral acclimation, steps: [{days: 28, from: 40, to: 100}]}
-  - {id: blackout, label: Algae blackout, steps: [{days: 3, from: 0, to: 0}, {days: 7, from: 40, to: 100}]}
+  - {id: acclimation, label: Coral acclimation, steps: [{days: 28, from: 30, to: 100}]}
+  - {id: cyano, label: Cyanobacteria, steps: [{days: 3, from: 0, to: 0}, {days: 4, from: 0, to: 100, shorter_min: 120}]}
+  - {id: dino, label: Dinoflagellates, steps: [{days: 3, from: 0, to: 0}, {days: 7, from: 50, to: 100, shorter_min: 240}]}

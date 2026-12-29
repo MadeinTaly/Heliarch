@@ -71,9 +71,11 @@ struct Config {
   Season year[MAX_YEAR] = {};  // in order of day; none = the same day all year
   float moon[MAXCH] = {};      // least light of each channel with a full moon
   int nDay = 0, nFx = 0;
+  uint8_t effects = (1 << FX_COUNT) - 1;  // one bit for each effect the profile offers
   Step day[MAX_STEPS] = {};
   FxWin fx[MAX_FX] = {};
 };
+inline bool fxOffered(const Config &c, int id) { return id >= 0 && id < FX_COUNT && c.effects >> id & 1; }
 static const int MAX_PINS = 16;
 inline bool pinInUse(const Config &c, int pin) {
   for (int i = 0; i < c.n; i++) if (c.light[i].pin == pin) return true;

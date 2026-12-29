@@ -37,7 +37,7 @@ Nothing changes until **Save the day**. **Undo changes** goes back to the day th
 
 A day you may want again, for example the one of the holidays: give it a name and choose **Keep this day**. Touch it later to see it in the
 editor, then save it to run it. Days are kept on the device, about 3.8 KB of them: from three to ten, according to how many channels and
-slots they have. **Importing a YAML clears them.**
+slots they have. **Importing a whole YAML clears them**; one with only the day does not.
 
 ### The year and the moon
 
@@ -68,8 +68,9 @@ Readings, protections and state: `Uptime` says when it last restarted, `Wi-Fi si
 | **Cycle** | acclimation starts low and rises over weeks; blackout keeps the light off for days, then brings it back. While one runs there are no effects and no other preset. A level by hand does not stop it, a new day saved does |
 | **Mode** | `off` turns off everything the device drives, **heaters and pumps too** |
 | **Who can change things** | off at first. Choose a password of your own, then let others change only the light, or only look |
-| **Export YAML** | everything the device does now, day included, without passwords. Keep it: it is the backup |
-| **Import YAML** | replaces configuration and day. The device checks the file first, then restarts with its lights off |
+| **Export everything** | all the device does now, day included, without passwords. Keep it: it is the backup |
+| **Export only the day** | slots, presets, moon, seasons, weather and cycles: to share, or to use on another lamp |
+| **Import YAML** | takes [both files](yaml.md#two-kinds-of-file). It is checked first, then the device restarts with its lights off |
 | **Updates** | the browser carries the new firmware to the device. If it cannot reach the network again, the old one returns by itself |
 | **Log of the device** | the last 150 lines. [What to look for](troubleshooting.md) |
 

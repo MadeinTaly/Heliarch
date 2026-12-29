@@ -25,4 +25,3 @@ schedule:
     - {at: "11:00", values: {uvb: true}}
     - {at: "13:00", values: {uvb: false}}
     - {at: "20:00", values: {daylight: 0}, ramp_min: 150}
-effects: [clouds]

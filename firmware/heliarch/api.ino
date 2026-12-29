@@ -39,7 +39,7 @@ void apiEffect() {
   int id = fxId(d["name"] | ""), in = d["intensity"] | 50, sp = d["speed"] | 50;
   long dur = d["duration_s"] | (id == FX_STORM ? 1200L : 0L);
   if (gateway()) return bad("this lamp cannot do effects");
-  if (id < 0 || id == FX_MOON) return bad("name: clouds|rain|lightning|storm|ripple|fog");
+  if (!fxOffered(cfg, id)) return bad("name: one of the effects of this device");
   if (in < 0 || in > 100 || sp < 0 || sp > 100) return bad("intensity/speed 0..100");
   if (dur < 0 || dur > 7 * 86400L) return bad("duration_s 0..604800");
   if (expActive()) { sendJson(409, "{\"error\":\"experimental active: no effects\"}"); return; }
@@ -184,7 +184,7 @@ const char *writeFields(JsonVariantConst d, String &field) {
       if (!strcmp(name, "none")) continue;
       fxWanted = fxId(name);
       if (gateway()) return "this lamp cannot do effects";
-      if (fxWanted < 0 || fxWanted == FX_MOON) return "none, clouds, rain, lightning, storm, ripple or fog";
+      if (!fxOffered(cfg, fxWanted)) return "none, or one of the effects of this device";
       if (expActive()) return "a cycle is running: no effects";
     } else return "unknown field";
   }

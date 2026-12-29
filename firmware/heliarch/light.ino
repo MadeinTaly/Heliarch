@@ -210,7 +210,7 @@ size_t colorSize() { return cfg.n * sizeof(float); }
 void saveLast(bool force, const Color *src) {  // src: destination colour (out is still ramping)
   const Color &o = src ? *src : out;
   Color c;
-  for (int i = 0; i < cfg.n; i++) c.v[i] = roundf(o.v[i]);
+  for (int i = 0; i < cfg.n; i++) c.v[i] = roundf(o.v[i] * 10) / 10;
   if (!force && memcmp(&c, &lastSaved, sizeof c) == 0) return;
   lastSaved = c;
   prefs.putBytes("last2", lastSaved.v, colorSize());

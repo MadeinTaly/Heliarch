@@ -9,5 +9,5 @@ cable at hand.
 - **Update of a device with Heliarch:** the file of your chip, with `-ble` or without as it is now. Without `-ble` there is no Bluetooth, and it is
   small enough to be installed over WLED. On a new board these two do not start.
 - The image contains no configuration: at the first start it drives no output, opens the access point `Heliarch`
-  (password `heliarch`) and waits for a [YAML profile](https://github.com/MadeinTaly/Heliarch#your-channels-your-pins).
+  (password `heliarch`) and waits for a [YAML profile](https://github.com/MadeinTaly/Heliarch/blob/main/docs/yaml.md).
 - Coming from WLED, and going back: [references/from-wled.md](https://github.com/MadeinTaly/Heliarch/blob/main/references/from-wled.md).

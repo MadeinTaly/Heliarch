@@ -119,7 +119,7 @@ export async function start(root, request, speak = (l) => { setLang(l); location
     updates.push((s) => { out.hidden = s.access === 'open' || !s.owner; });
     return [el('section', { id: 'access-section' }, el('h2', { textContent: t('Who can change things') }), el('div', { className: 'row' }, el('span', { textContent: t('Without password') }), choose), change, el('p', { className: 'note', textContent: t('The first password is heliarch. It is also that of updates and of the access point.') }), out, note)];
   }
-  const photo = () => write(Object.fromEntries(dimmers.map((f) => [f.id, f.cct_k ? 90 : f.peak_nm < 500 ? 25 : 40])), 3);
+  const photo = () => write(Object.fromEntries(dimmers.map((f) => [f.id, typeof device.features?.photo === 'object' ? device.features.photo[f.id] ?? 0 : f.cct_k ? 90 : f.peak_nm < 500 ? 25 : 40])), 3);
 
   function control(f) {
     const text = el('b'), hand = el('small', { className: 'hand', textContent: t('By hand'), hidden: true }), row = el('div', { className: 'row' }, el('span', { textContent: t(f.label) }));
@@ -127,7 +127,7 @@ export async function start(root, request, speak = (l) => { setLang(l); location
     if (f.type === 'enum') { input = el('select', {}, ...f.options.map((o) => el('option', { value: o, textContent: word(o), disabled: o === 'custom' }))); input.onchange = () => { if (f.id === 'preset' && state.fields.preset === 'custom' && !confirm(t('The day you changed will be lost. To have it back, keep it first from the Day page. Go on?'))) input.value = 'custom'; else write({ [f.id]: input.value }); }; row.append(input); }
     else if (f.type === 'boolean') { input = el('input', { type: 'checkbox', onchange: () => write({ [f.id]: input.checked }) }); input.setAttribute('role', 'switch'); row.append(text, input); }
     else if (f.role === 'threshold') { input = el('input', { type: 'number', min: f.min, max: f.max, step: f.step, onchange: () => write({ [f.id]: Number(input.value) }) }); row.firstChild.append(` (${f.unit})`); row.append(input); }
-    else { input = el('input', { type: 'range', min: f.min, max: f.max, step: 1, oninput: () => { text.textContent = show(f, Number(input.value)); drag(f.id, Number(input.value)); } }); row.append(text, input); if (lamps.includes(f)) input.style.setProperty('--c', tint(f)); }
+    else { input = el('input', { type: 'range', min: f.min, max: f.max, step: f.step, oninput: () => { text.textContent = show(f, Number(input.value)); drag(f.id, Number(input.value)); } }); row.append(text, input); if (lamps.includes(f)) input.style.setProperty('--c', tint(f)); }
     row.firstChild.append(hand);
     input.setAttribute('aria-label', t(f.label));
     updates.push((s) => {
@@ -274,12 +274,12 @@ export async function start(root, request, speak = (l) => { setLang(l); location
       if (!day.length) return [title, el('p', { className: 'note', textContent: t('This device has no schedule.') })];
       const range = kinds.steady.some((f) => f.type === 'number');
       const fieldsOf = [
-        ...kinds.steady.map((f) => (f.type === 'number' ? { key: f.id, type: 'range', label: t(f.label), min: 0, max: 100, step: lamps.length === 3 ? 0.1 : 1, unit: '%', default: 0, accent: tint(f) } : { key: f.id, type: 'toggle', label: t(f.label), default: false })),
+        ...kinds.steady.map((f) => (f.type === 'number' ? { key: f.id, type: 'range', label: t(f.label), min: 0, max: 100, step: f.step, unit: '%', default: 0, accent: tint(f) } : { key: f.id, type: 'toggle', label: t(f.label), default: false })),
         ...(range ? [['before', 'Before'], ['after', 'After']].map(([key, label]) => ({ key, type: 'select', label: t(label), default: '0', options: [...new Set([0, 5, 15, 30, 60, 90, 120, 180, 240, ...day.map((x) => x.ramp_min ?? 0)])].sort((a, b) => a - b).map((m) => ({ value: String(m), label: m ? brief(m) : t('No ramp') })).concat({ value: FULL, label: t('Whole slot') }) })) : []),
         ...kinds.pulsed.map((f) => ({ key: pulseKey(f.id), type: 'number', label: t('{0}, pulse (s)', t(f.label)), min: 0, max: 3600, step: 1, default: 0 })),
-        ...(effects.length && range ? [
+        ...((effects.length || !device.gateway) && range ? [
           { key: 'fx', type: 'select', label: t('Kind'), default: '', options: [['', t('None')], ...effects.map((e) => [e, word(e)]), ['moon', t('Moonlight')]].map(([value, label]) => ({ value, label })) },
-          ...[['much', 'Strength', ['Light', 'Medium', 'Strong'], (e) => e.intensity], ['fast', 'Speed', ['Slow', 'Normal', 'Quick'], (e) => e.speed]].map(([key, label, words, of]) => ({ key, type: 'select', label: t(label), default: '50', options: [...new Set([30, 50, 80, ...day.flatMap((x) => (x.effect && of(x.effect)) ?? [])])].sort((a, b) => a - b).map((n) => ({ value: String(n), label: [30, 50, 80].includes(n) ? t(words[[30, 50, 80].indexOf(n)]) : `${n}%` })) }))
+          ...(effects.length ? [['much', 'Strength', ['Light', 'Medium', 'Strong'], (e) => e.intensity], ['fast', 'Speed', ['Slow', 'Normal', 'Quick'], (e) => e.speed]] : []).map(([key, label, words, of]) => ({ key, type: 'select', label: t(label), default: '50', options: [...new Set([30, 50, 80, ...day.flatMap((x) => (x.effect && of(x.effect)) ?? [])])].sort((a, b) => a - b).map((n) => ({ value: String(n), label: [30, 50, 80].includes(n) ? t(words[[30, 50, 80].indexOf(n)]) : `${n}%` })) }))
         ] : [])
       ];
       let slots = toSlots(day, kinds), given = slots; // given: what the editor has, which stays behind while a slot is open

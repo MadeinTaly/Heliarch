@@ -15,8 +15,9 @@ void mqttDiscovery() {
     mqttPub((String("homeassistant/") + kind + "/" + id + "_" + leaf + "/config").c_str(), String("{\"name\":\"") + name + "\",\"uniq_id\":\"" + id + "_" + leaf + "\"," + rest + "," + dev, true);
   };
   const String st = "\"stat_t\":\"" + id + "/state\",\"val_tpl\":\"{{ ", cmd = "\"cmd_t\":\"" + id;
+  String weather; for (int i = 0; i < FX_COUNT; i++) if (fxOffered(cfg, i)) weather += String(",\"") + FXN[i] + "\"";
   mqttPub(("homeassistant/light/" + id + "/config").c_str(), String("{\"name\":\"") + cfg.names[N_LIGHT] + "\",\"uniq_id\":\"" + id + "_light\",\"schema\":\"json\"," + cmd + "/light/set\",\"stat_t\":\"" + id + "/light/state\",\"brightness\":true," +
-    (gateway() ? "" : "\"effect\":true,\"effect_list\":[\"none\",\"clouds\",\"rain\",\"lightning\",\"storm\",\"ripple\",\"fog\"],") + dev, true);
+    (gateway() ? "" : "\"effect\":true,\"effect_list\":[\"none\"" + weather + "],") + dev, true);
   auto sensor = [&](const char *leaf, const char *name, const char *key, const char *unit, const char *dc) {
     String c = st + "value_json." + key + " }}\"";
     if (*unit) c += String(",\"unit_of_meas\":\"") + unit + "\",\"stat_cla\":\"measurement\"";
@@ -136,7 +137,7 @@ void mqttCommand() {
     if (!strcmp(st, "OFF")) lightsOff("MQTT");
     else if (!strcmp(st, "ON") && manualIsOff()) goAuto("MQTT on");
     if (!j["brightness"].isNull()) { Settings next = live; next.masterPower = constrain((int)roundf((float)j["brightness"] / 2.55f), 1, 100); applySettings(next); }
-    if (!j["effect"].isNull()) { int id = fxId(j["effect"] | ""); if (id >= 0 && id != FX_MOON) { if (expActive()) logf("MQTT: effect refused, experimental active"); else fxStart(id, 50, 50, 0, true); } else { fxStop("MQTT"); fx.manual = false; } }
+    if (!j["effect"].isNull()) { int id = fxId(j["effect"] | ""); if (fxOffered(cfg, id)) { if (expActive()) logf("MQTT: effect refused, experimental active"); else fxStart(id, 50, 50, 0, true); } else { fxStop("MQTT"); fx.manual = false; } }
   }
   mqttState();
 }

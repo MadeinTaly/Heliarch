@@ -8,7 +8,7 @@ import { dayOfYear } from '../tools/sim.mjs';
 const DAY = 86400, NAMES = { light: 'Light', temperature: 'Temperature', fan_rpm: 'Fan speed', fan: 'Fan', cooling: 'Cooling health', rssi: 'Wi-Fi signal', mode: 'Mode', effect: 'Effect', output: 'Light output', log: 'Last event', overheat: 'Overheating', lock: 'Thermal lock', fan_mode: 'Fan mode', fan_margin: 'Fan margin', auto: 'Back to schedule' };
 const EFFECTS = ['clouds', 'rain', 'lightning', 'storm', 'ripple', 'fog'];
 
-// How each kind of light reacts to weather: clouds take more amber than blue, and a flash is mostly cold light.
+// How each kind of light reacts to weather when the profile does not say: clouds take more amber than blue, and a flash is mostly cold light.
 const tint = (o) => o.peak_nm >= 560 ? { shade: 1.12, ripple: 0.8, flash: 20 } : o.peak_nm <= 500 ? { shade: 0.68, ripple: 0.5, flash: 100 } : { shade: 1, ripple: 1, flash: 100 };
 
 export function steps(points, lights) {
@@ -48,7 +48,6 @@ export function compile(profile) {
   no(!!fan !== !!cooling || (fan && (!temp || cooling.sensor !== temp.id || cooling.output !== fan.id)), 'a tc664 fan needs a tcn75a and a cooling section that joins them');
   no(fan && (fan.sda !== temp?.sda || fan.scl !== temp?.scl), 'fan and sensor must share one I2C bus');
   if (cooling) no(cooling.target > cooling.max_target || cooling.full < cooling.from + 2 || cooling.max_target >= hot?.above, 'cooling: expected target <= max_target < protection, and full at least 2 above from');
-  no(p.effects && EFFECTS.some((e) => !p.effects.includes(e)), 'effects come all together');
   const keys = lights.map((o) => o.key ?? o.id);
   no(new Set(keys.map((k) => k.toLowerCase())).size !== keys.length, 'light keys must differ, ignoring case');
   no(lights.length > 8, 'at most 8 lights');
@@ -56,8 +55,8 @@ export function compile(profile) {
   no(pts.length > 32, 'at most 32 schedule points');
   no(!pts.length || [pts, ...(p.presets ?? []).map((x) => x.points)].flat().some((x) => x.for_s || Object.keys(x.values).length !== lights.length || lights.some((o) => typeof x.values[o.id] !== 'number')), 'every schedule point must name every light and nothing else');
   // A cycle of one step is the acclimation; blackout then recovery is a treatment.
-  // Without cycles in the profile the firmware still wants its own: nothing offers them.
-  const list = cycles.length ? cycles : CYCLES, acc = list.filter((c) => c.steps.length === 1), tr = list.filter((c) => c.steps.length === 2);
+  // The firmware wants both kinds: the one the profile leaves out is filled in, and nothing offers it.
+  const kinds = [1, 2], list = [...cycles, ...CYCLES.filter((d) => kinds.includes(d.steps.length) && !cycles.some((c) => c.steps.length === d.steps.length))], acc = list.filter((c) => c.steps.length === 1), tr = list.filter((c) => c.steps.length === 2);
   no(acc.length !== 1 || acc[0].steps[0].days % 7 || acc[0].steps[0].days > 182 || acc[0].steps[0].from < 5 || acc[0].steps[0].to !== 100, 'needs one acclimation cycle: a single step of 1 to 26 whole weeks, from at least 5 to 100');
   no(tr.length + acc.length !== list.length || !tr.length || tr.some(({ steps: [a, b] }) => a.from || a.to || a.shorter_min || b.to !== 100 || (b.shorter_min ?? 0) % 60), 'needs at least one treatment cycle: a step at 0, then one up to 100 with shorter_min in whole hours');
   if (err.length) return { err };
@@ -74,7 +73,7 @@ export function compile(profile) {
     led: p.board.led ?? -1, pwm_hz: shared.freq_hz ?? 1000, gamma: shared.gamma ?? 1, max_duty: shared.max_duty ?? 100,
     ...(gateway && { ble: { device: gateway.device, ...(gateway.tank && { tank: gateway.tank.toUpperCase() }), ...(gateway.hold_min && { hold_min: gateway.hold_min }) } }),
     ...(relay && { relay: { pin: relay.pin, low: !!relay.active_low } }),
-    lights: lights.map((o, i) => ({ pin: o.pin ?? -1, ...(gateway && { ble: bleList(o).map((c) => BLE[gateway.device].channels[c]) }), key: keys[i], id: o.id[0].toUpperCase() + o.id.slice(1), label: o.label, shade: tint(o).shade, ripple: tint(o).ripple, flash: (o.flash ?? tint(o).flash) / 100, ...(o.min_duty && { min: o.min_duty }) })),
+    lights: lights.map((o, i) => ({ pin: o.pin ?? -1, ...(gateway && { ble: bleList(o).map((c) => BLE[gateway.device].channels[c]) }), key: keys[i], id: o.id[0].toUpperCase() + o.id.slice(1), label: o.label, shade: o.shade === undefined ? tint(o).shade : o.shade / 100, ripple: o.ripple === undefined ? tint(o).ripple : o.ripple / 100, flash: (o.flash ?? tint(o).flash) / 100, ...(o.min_duty && { min: o.min_duty }) })),
     ...(temp && { i2c: { sda: temp.sda, scl: temp.scl, temp: Number(temp.address ?? 0x48), ...(fan && { fan: Number(fan.address) }) }, thermal: { crit: hot.above, ok: hot.clear, trips: hot.latch_after ?? 1000000 } }),
     ...(cooling && { cooling: { target: cooling.target, max: cooling.max_target, from: cooling.from, full: cooling.full, min_on: fan.min_on ?? 35 } }),
     watch: watch.map((w) => ({ pin: w.pin, analog: w.read === 'analog' })),
@@ -84,6 +83,7 @@ export function compile(profile) {
     names: { ...NAMES, ...f.names },
     ...(p.year && { year: p.year.map((y) => [dayOfYear(y.on), y.day_min, y.intensity]).sort((a, b) => a[0] - b[0]) }),
     ...(p.moon && { moon: lights.map((o) => p.moon.values[o.id] ?? 0) }),
+    ...(!gateway && p.effects && EFFECTS.some((e) => !p.effects.includes(e)) && { effects: p.effects }),
     day: steps(pts, lights),
     fx: sorted.flatMap((x, i) => (x.effect ? [[sec(x.at), (sec(sorted[(i + 1) % sorted.length].at) - sec(x.at) + DAY) % DAY || DAY, x.effect.name, x.effect.intensity ?? 50, x.effect.speed ?? 50]] : []))
   };
