@@ -2,6 +2,10 @@
 
 The firmware has these versions. App and simulator follow `main` and change without a number.
 
+## In the app, 30 December 2026
+
+- **Thin slots open.** In the day, a slot narrower than the grips of its edges could not be touched. A touch that drags nothing now opens the nearest one, and a trembling finger no longer moves its time.
+
 ## 1.10.0, 29 December 2026
 
 **New**
